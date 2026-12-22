@@ -1,10 +1,30 @@
 {
-    "syncedAt": "2026-12-05T14:21:24.182Z",
+    "syncedAt": "2026-12-22T12:41:22.636Z",
     "merged": [
         {
             "repo": "apache/superset",
             "project": "Apache Superset",
-            "stars": "75k",
+            "stars": "76k",
+            "number": 47541,
+            "title": "Cancel running Trino chart queries when Stop is clicked",
+            "url": "https://github.com/apache/superset/pull/47541",
+            "merged": "2026-12-17",
+            "summary": "Refs #35347. This is the Trino follow-up to #44552. Clicking Stop in Explore stops the chart update, but the Trino query keeps running because its query ID isn't available until execute() has already started waiting for results."
+        },
+        {
+            "repo": "apache/superset",
+            "project": "Apache Superset",
+            "stars": "76k",
+            "number": 46163,
+            "title": "Apply a deletion policy to user references",
+            "url": "https://github.com/apache/superset/pull/46163",
+            "merged": "2026-12-08",
+            "summary": "I picked this issue because deleting a user from Settings → List Users fails as soon as they have created something, like a dashboard, and the error shown in the UI doesn't explain what's wrong."
+        },
+        {
+            "repo": "apache/superset",
+            "project": "Apache Superset",
+            "stars": "76k",
             "number": 46446,
             "title": "Let a save that only adds metrics or columns move the dataset version",
             "url": "https://github.com/apache/superset/pull/46446",
@@ -54,7 +74,7 @@
         {
             "repo": "apache/superset",
             "project": "Apache Superset",
-            "stars": "75k",
+            "stars": "76k",
             "number": 44248,
             "title": "Fall back to the lean Dockerfile target when publishing a pre-#44100 release",
             "url": "https://github.com/apache/superset/pull/44248",
@@ -64,7 +84,7 @@
         {
             "repo": "apache/superset",
             "project": "Apache Superset",
-            "stars": "75k",
+            "stars": "76k",
             "number": 43985,
             "title": "Vary SQL Lab ad-hoc query cache key by effective RLS predicates",
             "url": "https://github.com/apache/superset/pull/43985",
@@ -74,7 +94,7 @@
         {
             "repo": "apache/superset",
             "project": "Apache Superset",
-            "stars": "75k",
+            "stars": "76k",
             "number": 44142,
             "title": "Delete deprecated permissions left over after upgrades",
             "url": "https://github.com/apache/superset/pull/44142",
@@ -84,7 +104,7 @@
         {
             "repo": "apache/superset",
             "project": "Apache Superset",
-            "stars": "75k",
+            "stars": "76k",
             "number": 44237,
             "title": "Add configurable display format for time filters",
             "url": "https://github.com/apache/superset/pull/44237",
@@ -94,7 +114,7 @@
         {
             "repo": "apache/superset",
             "project": "Apache Superset",
-            "stars": "75k",
+            "stars": "76k",
             "number": 43974,
             "title": "Handle self-referential catalog qualifiers",
             "url": "https://github.com/apache/superset/pull/43974",
@@ -104,7 +124,7 @@
         {
             "repo": "apache/superset",
             "project": "Apache Superset",
-            "stars": "75k",
+            "stars": "76k",
             "number": 38910,
             "title": "Use FILTER_STATE_CACHE_CONFIG timeout for dynamic filter option queries",
             "url": "https://github.com/apache/superset/pull/38910",
@@ -114,7 +134,7 @@
         {
             "repo": "apache/superset",
             "project": "Apache Superset",
-            "stars": "75k",
+            "stars": "76k",
             "number": 37978,
             "title": "Restore arrow key navigation in modal inputs opened from dropdown",
             "url": "https://github.com/apache/superset/pull/37978",
@@ -124,7 +144,7 @@
         {
             "repo": "apache/superset",
             "project": "Apache Superset",
-            "stars": "75k",
+            "stars": "76k",
             "number": 38229,
             "title": "Safely render database URIs in startup warnings",
             "url": "https://github.com/apache/superset/pull/38229",
@@ -134,7 +154,7 @@
         {
             "repo": "apache/superset",
             "project": "Apache Superset",
-            "stars": "75k",
+            "stars": "76k",
             "number": 37982,
             "title": "Resolve SECRET_KEY lazily to fix silent re-encrypt-secrets failures",
             "url": "https://github.com/apache/superset/pull/37982",
@@ -164,7 +184,7 @@
         {
             "repo": "appwrite/appwrite",
             "project": "Appwrite",
-            "stars": "58k",
+            "stars": "59k",
             "number": 10925,
             "title": "Resolve MFA recovery code validation in 1.8.0",
             "url": "https://github.com/appwrite/appwrite/pull/10925",
@@ -176,11 +196,11 @@
         {
             "repo": "apache/superset",
             "project": "Apache Superset",
-            "stars": "75k",
-            "number": 46163,
-            "title": "Apply a deletion policy to user references",
-            "url": "https://github.com/apache/superset/pull/46163",
-            "note": "Opened Nov 11, 2026, last activity Dec 5, 2026. Waiting for review."
+            "stars": "76k",
+            "number": 48373,
+            "title": "Resolve relative ranges on the dataset timezone's clock",
+            "url": "https://github.com/apache/superset/pull/48373",
+            "note": "Opened Dec 22, 2026. Waiting for review."
         },
         {
             "repo": "apache/airavata-custos",
@@ -199,6 +219,15 @@
             "title": "Retry failed AMIE packets from the admin API",
             "url": "https://github.com/apache/airavata-custos/pull/772",
             "note": "Opened Nov 24, 2026. Waiting for review."
+        },
+        {
+            "repo": "seebom-labs/BOMHort",
+            "project": "BOMHort",
+            "stars": "98",
+            "number": 700,
+            "title": "Walk protobom scoped edges and PACKAGE_OF / OPTIONAL_COMPONENT_OF backward",
+            "url": "https://github.com/seebom-labs/BOMHort/pull/700",
+            "note": "Opened Dec 6, 2026, last activity Dec 8, 2026. Waiting for review."
         }
     ],
     "repos": {
@@ -207,7 +236,7 @@
             "archived": false
         },
         "Ujjwaljain16/Warrant": {
-            "committed": "2026-11-21",
+            "committed": "2026-12-18",
             "archived": false
         },
         "Ujjwaljain16/MiniDB": {
@@ -215,35 +244,35 @@
             "archived": false
         },
         "Ujjwaljain16/Fuze": {
-            "committed": "2026-11-25",
+            "committed": "2026-12-22",
             "archived": false
         },
         "Ujjwaljain16/SSE-Observatory": {
-            "committed": "2026-11-24",
+            "committed": "2026-12-18",
             "archived": false
         },
         "Ujjwaljain16/FlashFlow": {
-            "committed": "2026-09-07",
+            "committed": "2026-12-18",
             "archived": false
         },
         "Ujjwaljain16/TypeAheadX": {
-            "committed": "2026-10-15",
+            "committed": "2026-12-18",
             "archived": false
         },
         "Ujjwaljain16/AgentBrake": {
-            "committed": "2026-11-17",
+            "committed": "2026-12-18",
             "archived": false
         },
         "Ujjwaljain16/CampusSync": {
-            "committed": "2026-10-15",
+            "committed": "2026-12-18",
             "archived": false
         },
         "Ujjwaljain16/campusslot": {
-            "committed": "2026-11-29",
+            "committed": "2026-12-18",
             "archived": false
         },
         "Ujjwaljain16/VaultTabs": {
-            "committed": "2026-11-16",
+            "committed": "2026-12-18",
             "archived": false
         },
         "Ujjwaljain16/E-commerce-Backend": {
@@ -251,7 +280,7 @@
             "archived": false
         },
         "Ujjwaljain16/SpentSmart": {
-            "committed": "2026-11-22",
+            "committed": "2026-12-18",
             "archived": false
         },
         "Ujjwaljain16/LEXIS": {
