@@ -62,7 +62,7 @@ function recordBlock(r: EngineeringRecord): string {
                   `Result: ${r.result}`,
                   r.numbers?.length ? `Numbers:\n${list(r.numbers.map((n) => `${n.label} = ${n.value}`))}` : "",
               ];
-    return [head, meta, ...body, `How it was checked: ${r.verification}`].filter(Boolean).join("\n");
+    return [head, meta, ...body].filter(Boolean).join("\n");
 }
 
 function postBlock(post: (typeof BLOG_POSTS)[number]): string {
