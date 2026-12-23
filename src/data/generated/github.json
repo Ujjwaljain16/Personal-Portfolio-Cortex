@@ -1,5 +1,5 @@
 {
-    "syncedAt": "2026-12-22T12:41:22.636Z",
+    "syncedAt": "2026-12-23T12:18:42.096Z",
     "merged": [
         {
             "repo": "apache/superset",
@@ -197,10 +197,19 @@
             "repo": "apache/superset",
             "project": "Apache Superset",
             "stars": "76k",
+            "number": 48382,
+            "title": "Make concurrent user deletes take turns",
+            "url": "https://github.com/apache/superset/pull/48382",
+            "note": "Opened Dec 22, 2026, last activity Dec 23, 2026. Approved, waiting to merge."
+        },
+        {
+            "repo": "apache/superset",
+            "project": "Apache Superset",
+            "stars": "76k",
             "number": 48373,
             "title": "Resolve relative ranges on the dataset timezone's clock",
             "url": "https://github.com/apache/superset/pull/48373",
-            "note": "Opened Dec 22, 2026. Waiting for review."
+            "note": "Opened Dec 22, 2026, last activity Dec 23, 2026. Approved, waiting to merge."
         },
         {
             "repo": "apache/airavata-custos",
@@ -223,7 +232,7 @@
         {
             "repo": "seebom-labs/BOMHort",
             "project": "BOMHort",
-            "stars": "98",
+            "stars": "99",
             "number": 700,
             "title": "Walk protobom scoped edges and PACKAGE_OF / OPTIONAL_COMPONENT_OF backward",
             "url": "https://github.com/seebom-labs/BOMHort/pull/700",
