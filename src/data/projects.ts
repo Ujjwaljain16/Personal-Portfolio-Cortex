@@ -770,8 +770,8 @@ export const projects: Project[] = [
         tier: "more",
         tagline: "I took a course project, autocomplete over three Redis nodes, and tried to break it: I lost a node, froze the database and ran writes at the same time, then measured each fix.",
         status: "prototype",
-        origin: "Course project (the original app), audited and hardened afterwards",
-        period: "Jun 2026 – Oct 2026 · 15 original commits over two days, then an audit",
+        origin: "Course project (the original app), hardened afterwards",
+        period: "Jun 2026 – Oct 2026 · 15 original commits over two days, then a round of fixes",
         problem: "Autocomplete sends a query for almost every keystroke and has to answer quickly. A few popular searches get most of the traffic, so a single Redis instance becomes the bottleneck.",
         approach: [
             "FastAPI serves suggestions from PostgreSQL behind a Redis cache. A consistent-hash ring (128-bit MD5, 500 virtual nodes) spreads prefixes across three Redis nodes, and a Next.js frontend calls the API directly.",

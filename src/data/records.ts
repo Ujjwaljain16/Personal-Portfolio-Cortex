@@ -3447,7 +3447,7 @@ export const records: EngineeringRecord[] = [
         "featured": false,
         "question": "When a 4th node is added, how many of 100,000 cache keys change owner under hash(key) % N, and how many under the 500-vnode ring?",
         "method": "scripts/rebalance_experiment.py generates 100,000 unique random keys of the form 'suggestion:<4-10 random lowercase letters>' (unseeded). It maps them with MD5 modulo over 3 then 4 nodes, then with ConsistentHashRing(virtual_nodes=500) over 3 nodes and again after add_node('redis-d'), and counts how many changed owner. The script was run three times. How much of the 4-node ring redis-d owns was computed separately (that part is deterministic). This is a course project.",
-        "result": "Three re-runs landed close to what README.md and Project_Report.md say, which is 74.88% of keys moved with modulo and 26.44% with the ring. Modulo moved 74,963 / 74,741 / 74,800 keys (74.96%, 74.74%, 74.80%) and the ring moved 26,391 / 26,626 / 26,200 (26.39%, 26.63%, 26.20%). The values change from run to run because the keys are unseeded, and the repo's figures are within that spread. A later audit script (benchmarks/exp_claims.py, committed) reports 26.36% of keys moving when a fourth node is added, against an ideal of 25%. How much the ring moves is about the new node's share of it: redis-d owns 26.27% of the 128-bit space with 500 vnodes (versus the ideal 25%), and the 4-node ownership is 24.54 / 25.18 / 24.01 / 26.27. Earlier versions of the docs had 75.00% and 24.64% at 1000 vnodes (66845c0), then 74.97% and 26.18% at 500 (b116d06). One caveat: the keys are uniformly random with no traffic skew, and no runtime code path ever adds a node.",
+        "result": "Three re-runs landed close to what README.md and Project_Report.md say, which is 74.88% of keys moved with modulo and 26.44% with the ring. Modulo moved 74,963 / 74,741 / 74,800 keys (74.96%, 74.74%, 74.80%) and the ring moved 26,391 / 26,626 / 26,200 (26.39%, 26.63%, 26.20%). The values change from run to run because the keys are unseeded, and the repo's figures are within that spread. A later script that re-checks the documented figures (benchmarks/exp_claims.py, committed) reports 26.36% of keys moving when a fourth node is added, against an ideal of 25%. How much the ring moves is about the new node's share of it: redis-d owns 26.27% of the 128-bit space with 500 vnodes (versus the ideal 25%), and the 4-node ownership is 24.54 / 25.18 / 24.01 / 26.27. Earlier versions of the docs had 75.00% and 24.64% at 1000 vnodes (66845c0), then 74.97% and 26.18% at 500 (b116d06). One caveat: the keys are uniformly random with no traffic skew, and no runtime code path ever adds a node.",
         "measured": true,
         "numbers": [
             {
@@ -5968,7 +5968,7 @@ export const records: EngineeringRecord[] = [
                 "type": "pr",
                 "label": "Pull request #1",
                 "href": "https://github.com/Ujjwaljain16/TypeAheadX/pull/1",
-                "note": "Audit: fix correctness and reliability defects, trending ranking, DB guard, CI, benchmarks and reports (squash commit b5d2a76)"
+                "note": "Fixes for correctness and reliability, trending ranking and the database guard, plus CI, benchmarks and reports (squash commit b5d2a76)"
             },
             {
                 "type": "test",
@@ -5989,7 +5989,7 @@ export const records: EngineeringRecord[] = [
                 "note": "symptom, root cause, fix, trade-off and lesson for each finding"
             }
         ],
-        "verification": "Checked by reading postmortems.md finding 1 and the two test names in the repository. I did not re-run the loop. The audit's mutation check (benchmarks/mutation_smoke.py, mutant M1) puts this exact defect back in, and the suite fails."
+        "verification": "Checked by reading postmortems.md finding 1 and the two test names in the repository. I did not re-run the loop. The repository's mutation check (benchmarks/mutation_smoke.py, mutant M1) puts this exact defect back in, and the suite fails."
     },
     {
         "id": "typeaheadx-one-redis-node-down-took-the-api-down",
@@ -6038,7 +6038,7 @@ export const records: EngineeringRecord[] = [
                 "type": "pr",
                 "label": "Pull request #1",
                 "href": "https://github.com/Ujjwaljain16/TypeAheadX/pull/1",
-                "note": "Audit: fix correctness and reliability defects, trending ranking, DB guard, CI, benchmarks and reports (squash commit b5d2a76)"
+                "note": "Fixes for correctness and reliability, trending ranking and the database guard, plus CI, benchmarks and reports (squash commit b5d2a76)"
             },
             {
                 "type": "doc",
@@ -6109,7 +6109,7 @@ export const records: EngineeringRecord[] = [
                 "type": "pr",
                 "label": "Pull request #1",
                 "href": "https://github.com/Ujjwaljain16/TypeAheadX/pull/1",
-                "note": "Audit: fix correctness and reliability defects, trending ranking, DB guard, CI, benchmarks and reports (squash commit b5d2a76)"
+                "note": "Fixes for correctness and reliability, trending ranking and the database guard, plus CI, benchmarks and reports (squash commit b5d2a76)"
             },
             {
                 "type": "test",
@@ -6155,7 +6155,7 @@ export const records: EngineeringRecord[] = [
         "featured": false,
         "question": "What does the API do when PostgreSQL stops answering but doesn't close its connections, like a frozen process or a stuck failover would?",
         "method": "I ran docker pause on the PostgreSQL container for 20 s at about 60 requests per second, two repetitions per variant, with a per-second timeline. Then I measured what the protection costs when everything is healthy, in four interleaved repetitions at 400 requests per second of all-miss traffic.",
-        "result": "The original went 14 s with zero successful requests, and requests hung for about 6 s, even ones that could have been answered from the cache. You can't interrupt a synchronous driver call from the client side. When a server freezes, the kernel still ACKs, so no TCP timeout ever fires, and every cache miss holds one of the 40 request threads. Reads now go through a 2 s deadline, a bulkhead of at most 15 calls with a 50 ms wait for a slot, and a circuit breaker. Misses fail instantly with 503 and Retry-After while cache hits keep being served. That gave 0 seconds without a success, a slowest request of 2.0 s and a p99 of 12-18 ms. The error rate hasn't changed (about 26-32%, because misses can't be answered), but the errors come back immediately. When everything is healthy, it costs about 0.4 ms median on the miss path. The audit also introduced a regression, then measured it away. The first guard rejected instantly at 12 slots and let saturation open the breaker, which produced spurious 503s in 3 of 6 runs. Raising the limit to the pool size and not letting saturation trip the breaker gave 0 of 4. The setup was one Windows laptop (16 logical CPUs, 16 GB), with Docker Desktop running PostgreSQL 15 and three Redis 7 nodes, one uvicorn worker, loopback, and synthetic keystroke traffic drawn from a 150,000-row dataset. There's no production traffic.",
+        "result": "The original went 14 s with zero successful requests, and requests hung for about 6 s, even ones that could have been answered from the cache. You can't interrupt a synchronous driver call from the client side. When a server freezes, the kernel still ACKs, so no TCP timeout ever fires, and every cache miss holds one of the 40 request threads. Reads now go through a 2 s deadline, a bulkhead of at most 15 calls with a 50 ms wait for a slot, and a circuit breaker. Misses fail instantly with 503 and Retry-After while cache hits keep being served. That gave 0 seconds without a success, a slowest request of 2.0 s and a p99 of 12-18 ms. The error rate hasn't changed (about 26-32%, because misses can't be answered), but the errors come back immediately. When everything is healthy, it costs about 0.4 ms median on the miss path. The fix also introduced a regression, which was then measured away. The first guard rejected instantly at 12 slots and let saturation open the breaker, which produced spurious 503s in 3 of 6 runs. Raising the limit to the pool size and not letting saturation trip the breaker gave 0 of 4. The setup was one Windows laptop (16 logical CPUs, 16 GB), with Docker Desktop running PostgreSQL 15 and three Redis 7 nodes, one uvicorn worker, loopback, and synthetic keystroke traffic drawn from a 150,000-row dataset. There's no production traffic.",
         "measured": true,
         "numbers": [
             {
@@ -6185,7 +6185,7 @@ export const records: EngineeringRecord[] = [
                 "type": "pr",
                 "label": "Pull request #1",
                 "href": "https://github.com/Ujjwaljain16/TypeAheadX/pull/1",
-                "note": "Audit: fix correctness and reliability defects, trending ranking, DB guard, CI, benchmarks and reports (squash commit b5d2a76)"
+                "note": "Fixes for correctness and reliability, trending ranking and the database guard, plus CI, benchmarks and reports (squash commit b5d2a76)"
             },
             {
                 "type": "doc",
@@ -6251,7 +6251,7 @@ export const records: EngineeringRecord[] = [
                 "type": "pr",
                 "label": "Pull request #1",
                 "href": "https://github.com/Ujjwaljain16/TypeAheadX/pull/1",
-                "note": "Audit: fix correctness and reliability defects, trending ranking, DB guard, CI, benchmarks and reports (squash commit b5d2a76)"
+                "note": "Fixes for correctness and reliability, trending ranking and the database guard, plus CI, benchmarks and reports (squash commit b5d2a76)"
             },
             {
                 "type": "doc",
@@ -6316,7 +6316,7 @@ export const records: EngineeringRecord[] = [
                 "type": "pr",
                 "label": "Pull request #1",
                 "href": "https://github.com/Ujjwaljain16/TypeAheadX/pull/1",
-                "note": "Audit: fix correctness and reliability defects, trending ranking, DB guard, CI, benchmarks and reports (squash commit b5d2a76)"
+                "note": "Fixes for correctness and reliability, trending ranking and the database guard, plus CI, benchmarks and reports (squash commit b5d2a76)"
             },
             {
                 "type": "file",
@@ -6376,7 +6376,7 @@ export const records: EngineeringRecord[] = [
                 "type": "pr",
                 "label": "Pull request #1",
                 "href": "https://github.com/Ujjwaljain16/TypeAheadX/pull/1",
-                "note": "Audit: fix correctness and reliability defects, trending ranking, DB guard, CI, benchmarks and reports (squash commit b5d2a76)"
+                "note": "Fixes for correctness and reliability, trending ranking and the database guard, plus CI, benchmarks and reports (squash commit b5d2a76)"
             },
             {
                 "type": "doc",
@@ -6408,7 +6408,7 @@ export const records: EngineeringRecord[] = [
         "date": "2026-10-15",
         "dateSource": "pull request #1 (squash commit b5d2a76), 2026-10-16 IST (2026-10-15 UTC); finding 10 in docs/postmortems.md and docs/benchmarks.md",
         "featured": false,
-        "question": "Are the original benchmark's numbers, and the audit's first replacement numbers, measuring the service or the instrument?",
+        "question": "Are the original benchmark's numbers, and the first numbers that replaced them, measuring the service or the instrument?",
         "method": "I calibrated the load generator against /health and repeated identical code across hours. Every original-versus-current pair was compared in interleaved order (A, B, A, B), with three repetitions per point, medians with ranges, and block-bootstrap confidence intervals on the raw per-request data.",
         "result": "There were four problems with the measurements, and each one is now fixed or avoided. (1) The original benchmark was closed-loop. It sent chunks of 100 and waited, so '100,000 concurrent requests' never had more than 100 in flight, and a slow server simply received fewer requests. The new generator is open-loop: it schedules arrivals at a fixed rate and measures latency from the intended send time, so queueing isn't hidden (coordinated omission). (2) The first replacement generator lied too. asyncio.sleep(1 ms) took 12-15 ms on Windows (a power-throttled timer), which inflated every latency by up to 15 ms, and a psutil call holding the GIL added jitter. Spinning before each send, persistent connections and recording dispatch lag fixed it. (3) The machine drifts. Identical baseline code measured 3.5-4 ms p50 in one hour and 1.8-2 ms two hours later, with a knee at 300 rps against 650 rps. That's why every headline comparison is interleaved. (4) One result confirmed the hypothesis too neatly, and it was wrong. An early 'about 99% data loss' during a database freeze was a measurement bug, so the claim was deleted. The first matrix wasn't interleaved, so the drift made it invalid, and it's kept only as a sanity set.",
         "measured": true,
@@ -6430,7 +6430,7 @@ export const records: EngineeringRecord[] = [
                 "type": "pr",
                 "label": "Pull request #1",
                 "href": "https://github.com/Ujjwaljain16/TypeAheadX/pull/1",
-                "note": "Audit: fix correctness and reliability defects, trending ranking, DB guard, CI, benchmarks and reports (squash commit b5d2a76)"
+                "note": "Fixes for correctness and reliability, trending ranking and the database guard, plus CI, benchmarks and reports (squash commit b5d2a76)"
             },
             {
                 "type": "file",
@@ -6557,7 +6557,7 @@ export const records: EngineeringRecord[] = [
                 "type": "pr",
                 "label": "Pull request #1",
                 "href": "https://github.com/Ujjwaljain16/TypeAheadX/pull/1",
-                "note": "Audit: fix correctness and reliability defects, trending ranking, DB guard, CI, benchmarks and reports (squash commit b5d2a76)"
+                "note": "Fixes for correctness and reliability, trending ranking and the database guard, plus CI, benchmarks and reports (squash commit b5d2a76)"
             },
             {
                 "type": "file",
@@ -6622,7 +6622,7 @@ export const records: EngineeringRecord[] = [
                 "type": "pr",
                 "label": "Pull request #1",
                 "href": "https://github.com/Ujjwaljain16/TypeAheadX/pull/1",
-                "note": "Audit: fix correctness and reliability defects, trending ranking, DB guard, CI, benchmarks and reports (squash commit b5d2a76)"
+                "note": "Fixes for correctness and reliability, trending ranking and the database guard, plus CI, benchmarks and reports (squash commit b5d2a76)"
             },
             {
                 "type": "file",
@@ -6683,7 +6683,7 @@ export const records: EngineeringRecord[] = [
                 "type": "pr",
                 "label": "Pull request #1",
                 "href": "https://github.com/Ujjwaljain16/TypeAheadX/pull/1",
-                "note": "Audit: fix correctness and reliability defects, trending ranking, DB guard, CI, benchmarks and reports (squash commit b5d2a76)"
+                "note": "Fixes for correctness and reliability, trending ranking and the database guard, plus CI, benchmarks and reports (squash commit b5d2a76)"
             },
             {
                 "type": "test",
@@ -6779,7 +6779,7 @@ export const records: EngineeringRecord[] = [
         "title": "Close the hosted site's open SSE relay and put one guarded proxy behind both servers",
         "date": "2026-10-19",
         "dateSource": "commit d8542b5 (2026-10-19); it is on main, so it is part of v1.0.0",
-        "context": "My hosted site relayed SSE through an unprotected proxy (api/sse.js) and had ticket endpoints that could be forged. This commit is a live-site hotfix for what a security audit found.",
+        "context": "My hosted site relayed SSE through an unprotected proxy (api/sse.js) and had ticket endpoints that could be forged. This commit is the live-site hotfix that closed both.",
         "decision": "I removed the legacy relay and the unused ticket endpoints. One shared proxy core now serves both the Express server and the Vercel functions. In production it's closed by default (you need an allow-list or an explicit open switch). It has a same-origin check, and an SSRF guard that checks every DNS answer and pins the connection to the address it validated. It follows no redirects, takes http and https only, and allows no credentials in URLs. The upstream must answer 200 text/event-stream, and there are caps on bytes, duration and concurrency. The mock API is off in production unless enabled.",
         "alternatives": [
             {
