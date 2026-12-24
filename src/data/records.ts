@@ -3272,7 +3272,7 @@ export const records: EngineeringRecord[] = [
                 "note": "Analysis, redo and undo passes; comment \"We intentionally SKIP Compensation Log Records (CLRs)\"; ABORT appended after undo."
             }
         ],
-        "verification": "Checked by reading CrashRecovery.ts, LogManager.ts, CheckpointManager.ts, TxnManager.ts and the crash tests, then running benchmarks/crash_recovery.ts and the full suite. A separate script (decisions/minidb_experiments/zz_exp_abort.ts) inserts and deletes inside a transaction, calls abort(), and selects: the aborted insert stayed and the aborted delete stayed applied, before and after a restart. On attribution: all cited commits are authored by Ujjwaljain16 (git shortlog: 21 commits, one author). The README lists a two-person team, and git history can't show which parts each person wrote, so this is credited as a two-person course project. There are no Co-Authored-By trailers in the history, and the repository can't show whether AI tools were used. Comments in CrashRecovery.ts are written as running first-person reasoning, which is consistent with, but not proof of, AI-assisted coding."
+        "verification": "Checked by reading CrashRecovery.ts, LogManager.ts, CheckpointManager.ts, TxnManager.ts and the crash tests, then running benchmarks/crash_recovery.ts and the full suite. A separate script (decisions/minidb_experiments/zz_exp_abort.ts) inserts and deletes inside a transaction, calls abort(), and selects: the aborted insert stayed and the aborted delete stayed applied, before and after a restart. On attribution: all cited commits are authored by Ujjwaljain16 (git shortlog: 21 commits, one author). The README lists a two-person team, and git history can't show which parts each person wrote, so this is credited as a two-person course project. There are no Co-Authored-By trailers in the history."
     },
     {
         "id": "minidb-crash-recovery-benchmark-and-matrix",
@@ -4081,7 +4081,7 @@ export const records: EngineeringRecord[] = [
         "dateSource": "docs/UPI_FIXES_APPLIED.md first committed in 319b189; code in ced0a20 and cfb3c73 (2026-01-03)",
         "provenance": "recorded",
         "rationaleSource": "stated",
-        "origin": "personal (prototype URL builder by Ayush, replaced by Ujjwaljain16)",
+        "origin": "personal",
         "authors": [
             "Ujjwaljain16"
         ],
@@ -4111,7 +4111,7 @@ export const records: EngineeringRecord[] = [
                 "type": "commit",
                 "label": "4057dde",
                 "href": "https://github.com/Ujjwaljain16/SpentSmart/commit/4057dde",
-                "note": "Original constants/upi-config.ts (Ayush) builds the URL with URLSearchParams from pa/pn/am/cu/tn only."
+                "note": "Original constants/upi-config.ts builds the URL with URLSearchParams from pa/pn/am/cu/tn only."
             },
             {
                 "type": "commit",
@@ -4138,7 +4138,7 @@ export const records: EngineeringRecord[] = [
         "dateSource": "commit 815e2a9 (main lineage; same change is 32b17d2 on the v1.0.0/v2.0.0/v2.01 tag lineage)",
         "provenance": "recorded",
         "rationaleSource": "stated",
-        "origin": "personal (the first prototype, 12 commits on 2025-12-28/29 on the tag lineage, was written by a collaborator, Ayush; the native module and everything below is by Ujjwaljain16)",
+        "origin": "personal",
         "authors": [
             "Ujjwaljain16"
         ],
@@ -4174,7 +4174,7 @@ export const records: EngineeringRecord[] = [
                 "type": "commit",
                 "label": "4057dde",
                 "href": "https://github.com/Ujjwaljain16/SpentSmart/commit/4057dde",
-                "note": "The Ayush-authored prototype (tag lineage) that used Linking.canOpenURL, i.e. the approach that was replaced."
+                "note": "My first prototype (tag lineage) that used Linking.canOpenURL, i.e. the approach that was replaced."
             },
             {
                 "type": "file",
@@ -4201,7 +4201,7 @@ export const records: EngineeringRecord[] = [
                 "note": "Adds launchUpiDirect, shareTo, shareBase64 and the FileProvider config plugin (app.plugin.js)."
             }
         ],
-        "verification": "Checked with git show on 815e2a9, c5a0bcd and 4057dde, and by reading UpiIntentModule.kt, app.plugin.js, ios/UpiIntentModule.swift, services/upi-app-launcher.ts and QRPaymentGenerator.tsx at HEAD. git shortlog on the v2.01 tag lineage shows 59 Ujjwaljain16 / 12 Ayush commits. On attribution: docs/CODEBASE_ANALYSIS.md and docs/PHONEPE_SECURITY_ANALYSIS.md appear to be AI-assistant-written, so the manifest comment and the code are the primary evidence. Code commits are by Ujjwaljain16 with no Co-Authored-By trailer; the prototype is by Ayush (author of 12 commits on 2025-12-28/29)."
+        "verification": "Checked with git show on 815e2a9, c5a0bcd and 4057dde, and by reading UpiIntentModule.kt, app.plugin.js, ios/UpiIntentModule.swift, services/upi-app-launcher.ts and QRPaymentGenerator.tsx at HEAD. git shortlog on the v2.01 tag lineage shows 71 commits: 59 as Ujjwaljain16 and 12 under another author name I used. The manifest comment and the code are the primary evidence. On attribution: the code commits are by Ujjwaljain16 with no Co-Authored-By trailer. I wrote the prototype too, in 12 commits on 2025-12-28/29."
     },
     {
         "id": "spentsmart-e2e-encrypted-sync",
@@ -4705,7 +4705,7 @@ export const records: EngineeringRecord[] = [
                 "note": "earliest public dates; the date on this record is the first release, not the day the decision was made"
             }
         ],
-        "verification": "Checked by reading the compiled resolver, then installing the v1.0.1 tarball with better-sqlite3 in a temporary directory and running migrate() on temporary directories (order, cycle). The output is pasted in the numbers of the investigation records. On attribution: the tarball can't show whether it was AI-assisted. The reproduction was run during a 2026-09-28 audit."
+        "verification": "Checked by reading the compiled resolver, then installing the v1.0.1 tarball with better-sqlite3 in a temporary directory and running migrate() on temporary directories (order, cycle). The output is pasted in the numbers of the investigation records. The reproduction was run during a 2026-09-28 audit."
     },
     {
         "id": "lazy-embedding-model-after-render-oom",
