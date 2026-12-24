@@ -1,5 +1,5 @@
 {
-    "syncedAt": "2026-12-23T12:18:42.096Z",
+    "syncedAt": "2026-12-24T15:16:03.189Z",
     "merged": [
         {
             "repo": "apache/superset",
@@ -200,7 +200,7 @@
             "number": 48382,
             "title": "Make concurrent user deletes take turns",
             "url": "https://github.com/apache/superset/pull/48382",
-            "note": "Opened Dec 22, 2026, last activity Dec 23, 2026. Approved, waiting to merge."
+            "note": "Opened Dec 22, 2026, last activity Dec 24, 2026. Approved, waiting to merge."
         },
         {
             "repo": "apache/superset",
@@ -209,7 +209,7 @@
             "number": 48373,
             "title": "Resolve relative ranges on the dataset timezone's clock",
             "url": "https://github.com/apache/superset/pull/48373",
-            "note": "Opened Dec 22, 2026, last activity Dec 23, 2026. Approved, waiting to merge."
+            "note": "Opened Dec 22, 2026, last activity Dec 24, 2026. Approved, waiting to merge."
         },
         {
             "repo": "apache/airavata-custos",
@@ -244,16 +244,20 @@
             "committed": "2026-10-15",
             "archived": false
         },
+        "Ujjwaljain16/firebreak": {
+            "committed": "2026-12-24",
+            "archived": false
+        },
         "Ujjwaljain16/Warrant": {
             "committed": "2026-12-18",
             "archived": false
         },
         "Ujjwaljain16/MiniDB": {
-            "committed": "2026-11-22",
+            "committed": "2026-12-24",
             "archived": false
         },
         "Ujjwaljain16/Fuze": {
-            "committed": "2026-12-22",
+            "committed": "2026-12-23",
             "archived": false
         },
         "Ujjwaljain16/SSE-Observatory": {
