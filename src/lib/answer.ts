@@ -17,6 +17,14 @@ export const DEFAULT_TOTAL_PEEK_BUDGET_MS = 20_000;
 /** No single model may hold up the fallback loop for more than this, even if budget remains. */
 const MAX_PEEK_PER_MODEL_MS = 10_000;
 
+/** Thrown when the last model never sent anything: there is no error to pass on, and its stream would end as an empty answer. */
+export class NoAnswerError extends Error {
+    constructor() {
+        super("no model started answering in time");
+        this.name = "NoAnswerError";
+    }
+}
+
 /**
  * Whether the model started answering within `timeoutMs`. Reads the stream only until the
  * first piece of text, an error, or the timeout; the same result can still be read in full
@@ -27,7 +35,7 @@ const MAX_PEEK_PER_MODEL_MS = 10_000;
  * it, a single stuck model can sit here for the rest of the request's execution time, and the
  * function is then killed mid-answer with only a partial response delivered to the visitor.
  */
-async function startsCleanly(result: ReturnType<typeof streamText>, timeoutMs: number): Promise<boolean> {
+async function startsCleanly(result: ReturnType<typeof streamText>, timeoutMs: number): Promise<"started" | "failed" | "silent"> {
     const reader = result.fullStream.getReader();
     const timedOut: unique symbol = Symbol("timed out");
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -37,13 +45,13 @@ async function startsCleanly(result: ReturnType<typeof streamText>, timeoutMs: n
     try {
         for (;;) {
             const outcome = await Promise.race([reader.read(), timeout]);
-            if (outcome === timedOut) return false;
-            if (outcome.done) return true;
-            if (outcome.value.type === "error") return false;
-            if (outcome.value.type === "text-delta" || outcome.value.type === "finish") return true;
+            if (outcome === timedOut || (!outcome.done && outcome.value.type === "abort")) return "silent";
+            if (outcome.done) return "started";
+            if (outcome.value.type === "error") return "failed";
+            if (outcome.value.type === "text-delta" || outcome.value.type === "finish") return "started";
         }
     } catch {
-        return false;
+        return "failed";
     } finally {
         clearTimeout(timer);
         await reader.cancel().catch(() => {});
@@ -76,20 +84,23 @@ export function friendlyStreamError(error: unknown): string {
  * keeps a slow or stuck model from eating the request's whole execution time and leaving the
  * function killed mid-answer; the actual generation, once a model has started, is not subject
  * to it. If every model fails, the last result is returned so the caller's own error handling
- * can report it.
+ * can report it; if the last one stayed silent, there is nothing to report and this throws.
  */
 export async function streamWithFallback(models: LanguageModel[], params: AnswerParams, options: { totalPeekBudgetMs?: number } = {}) {
     if (models.length === 0) throw new Error("no model configured");
     const deadline = Date.now() + (options.totalPeekBudgetMs ?? DEFAULT_TOTAL_PEEK_BUDGET_MS);
     let last: ReturnType<typeof streamText> | undefined;
+    let outcome: Awaited<ReturnType<typeof startsCleanly>> | undefined;
     for (const [index, model] of models.entries()) {
         const remainingModels = models.length - index;
         const share = Math.max(1000, Math.floor((deadline - Date.now()) / remainingModels));
         const timeoutMs = Math.min(share, MAX_PEEK_PER_MODEL_MS);
         const result = streamText({ ...params, model, maxRetries: 0 });
         last = result;
-        if (await startsCleanly(result, timeoutMs)) return result;
+        outcome = await startsCleanly(result, timeoutMs);
+        if (outcome === "started") return result;
         console.error(`[ask] model ${index + 1} of ${models.length} did not start within ${timeoutMs}ms; ${index + 1 < models.length ? "trying the next" : "giving up"}`);
     }
+    if (outcome === "silent") throw new NoAnswerError();
     return last as ReturnType<typeof streamText>;
 }

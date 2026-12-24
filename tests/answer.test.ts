@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { APICallError, simulateReadableStream } from "ai";
 import { MockLanguageModelV3 } from "ai/test";
-import { friendlyStreamError, streamWithFallback } from "@/lib/answer";
+import { friendlyStreamError, NoAnswerError, streamWithFallback } from "@/lib/answer";
 
 /** A model whose stream never emits and never closes: the failure a hung/stuck provider looks like. */
 const hangs = () => new MockLanguageModelV3({ doStream: async () => ({ stream: new ReadableStream() }) });
@@ -116,13 +116,12 @@ describe("streamWithFallback", () => {
         }
     });
 
-    it("still returns something (for the caller's error handling) when every model hangs", async () => {
+    it("throws when every model stays silent, so the visitor gets an error and not an empty answer", async () => {
         vi.useFakeTimers();
         try {
-            const promise = streamWithFallback([hangs(), hangs()], params, { totalPeekBudgetMs: 2000 });
+            const answer = expect(streamWithFallback([hangs(), hangs()], params, { totalPeekBudgetMs: 2000 })).rejects.toThrow(NoAnswerError);
             await vi.advanceTimersByTimeAsync(2100);
-            const result = await promise;
-            expect(result).toBeDefined();
+            await answer;
         } finally {
             vi.useRealTimers();
         }
