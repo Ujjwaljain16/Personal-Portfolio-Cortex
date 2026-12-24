@@ -18,23 +18,23 @@ export interface Principle {
 
 export const playbook: Principle[] = [
     {
-        title: "Measure first, and publish the number I got",
-        detail: "A target is a hypothesis. I run the benchmark, report the measured result even when it misses, and withdraw a claim my own data does not support.",
+        title: "I publish the number I got",
+        detail: "I set a target, measure, and say so when I miss.",
         recordIds: ["minidb-volcano-vs-vectorized-benchmark", "flagship-worst-p99-claim-retracted", "campus-credential-lookup-json-scan-benchmark"],
     },
     {
-        title: "Check where an improvement comes from before trusting it",
-        detail: "A lift or a tuned threshold gets traced to its cause; if it came from the data or from fitting to known outcomes, I say so and keep the simpler option.",
+        title: "I don't trust good news straight away",
+        detail: "When something suddenly looks better, I find out why first. Once it was just duplicated data.",
         recordIds: ["lightgbm-lift-was-duplicate-rows", "classifier-thresholds-calibrated-to-six"],
     },
     {
-        title: "Test against the real thing, not only the mock",
-        detail: "Mocks and a passing suite can hide what breaks in the real image, database or rollout, so I run the real stack and watch what actually happens.",
+        title: "I test on the real thing",
+        detail: "Mocks can pass while the real app is broken, so I build it, run it and watch.",
         recordIds: ["verify-against-real-infrastructure", "campusslot-rolling-updates-dropped-requests"],
     },
     {
-        title: "When in doubt, refuse rather than pass through",
-        detail: "If a component cannot classify an input or its configuration is invalid, it should fail closed instead of letting the request through unchecked.",
+        title: "If my code isn't sure, it says no",
+        detail: "If it can't tell whether something is safe, it blocks it.",
         recordIds: ["ab-fail-closed-framing-and-config", "superset-catalog-self-reference-fail-closed"],
     },
     {

@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { cn } from "@/lib/utils";
 
 /**
  * The area filter on /projects. The list itself is rendered on the server; this hides the items whose data-areas does
@@ -49,31 +48,24 @@ export function AreaFilter({ areas, total }: { areas: { id: string; label: strin
         window.history.replaceState(null, "", url);
     };
 
-    const chip = (id: string | null, label: string, count: number) => (
+    const option = (id: string | null, label: string, count: number) => (
         <li key={id ?? "all"}>
-            <button
-                type="button"
-                aria-pressed={active === id}
-                onClick={() => choose(id)}
-                className={cn(
-                    "inline-flex min-h-9 items-center gap-2 rounded-full border px-3.5 text-[13px] transition-colors",
-                    active === id
-                        ? "border-(--text-primary) bg-(--text-primary) text-(--bg-primary)"
-                        : "border-(--border-default) text-(--text-secondary) hover:border-(--border-hover) hover:text-foreground",
-                )}
-            >
+            <button type="button" aria-pressed={active === id} onClick={() => choose(id)}>
                 {label}
-                <span className={cn("font-mono text-[11px]", active === id ? "opacity-70" : "text-(--text-muted)")}>{count}</span>
+                <span>{count}</span>
             </button>
         </li>
     );
 
     return (
-        <nav aria-label="Filter projects by area">
-            <ul className="flex flex-wrap gap-2">
-                {chip(null, "All", total)}
-                {areas.map((a) => chip(a.id, a.label, a.count))}
+        <nav aria-label="Filter projects by area" className="area-filter needs-js">
+            <ul>
+                {option(null, "All", total)}
+                {areas.map((a) => option(a.id, a.label, a.count))}
             </ul>
+            <p data-filter-count className="sr-only" role="status">
+                {total} projects
+            </p>
         </nav>
     );
 }

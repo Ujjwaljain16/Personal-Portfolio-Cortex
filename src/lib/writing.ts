@@ -39,13 +39,29 @@ function fromNative(post: (typeof BLOG_POSTS)[number]): WritingItem {
     };
 }
 
+/** Medium shortens these two titles, and their excerpts only repeat them. */
+const PREVIEWS: Record<string, string> = {
+    "Anatomy of a Colab Disaster": "Most machine learning projects fail in predictable ways. This one was a Fashion-MNIST assignment.",
+    "Your Tabs Are None of My Server’s Business": "What if tab sync worked like a password manager?",
+};
+
+/** Feed excerpts stop mid-sentence, and some start by repeating the title. This keeps the sentences that finish. */
+export function tidyExcerpt(title: string, text: string): string {
+    const own = Object.entries(PREVIEWS).find(([start]) => title.startsWith(start));
+    if (own) return own[1];
+    const start = title.replace(/(…|\.\.\.)$/, "");
+    const body = text.startsWith(`${start} `) && !title.endsWith("…") ? text.slice(start.length).trim() : text;
+    if (!/(…|\.\.\.)$/.test(body)) return body;
+    return (body.match(/^.*[.?!](?=\s)/)?.[0] ?? body).replace(/ \.$/, ".");
+}
+
 function fromMedium(post: MediumPost): WritingItem {
     return {
         title: post.title,
         date: displayDate(post.published),
         published: post.published,
         readTime: post.readTime,
-        excerpt: post.excerpt,
+        excerpt: tidyExcerpt(post.title, post.excerpt),
         tags: post.tags,
         href: post.url,
         external: true,

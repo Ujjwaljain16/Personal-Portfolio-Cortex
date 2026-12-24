@@ -15,9 +15,8 @@ export default function DeploymentsPage() {
 
     return (
         <div className="pb-16">
-            <div className="max-w-[62rem] space-y-14">
+            <div className="page-stack">
                 <RecordsHeader
-                    kicker="Deployments"
                     title="Where it runs"
                     facts={[
                         { label: "Systems", value: deployments.length, note: "web apps, an Android app and packages" },
@@ -27,8 +26,7 @@ export default function DeploymentsPage() {
                     ]}
                 >
                     <p>
-                        Web apps, a mobile app and published packages, with what is and isn&apos;t live. Only facts that could be checked
-                        are listed: no uptime or latency claims. Open a row for how it runs; the work itself is under{" "}
+                        Web apps, a mobile app and published packages, with what is and isn&apos;t live. Open a row for how it runs; the work itself is under{" "}
                         <Link
                             href="/projects"
                             className="text-foreground underline decoration-(--border-hover) underline-offset-4 hover:decoration-(--accent-primary)"

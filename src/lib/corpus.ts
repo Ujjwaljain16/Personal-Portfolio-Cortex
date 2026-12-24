@@ -8,7 +8,9 @@ import { nowItems, nowSyncedAt, nowUpdated } from "@/data/now";
 import { profile } from "@/data/profile";
 import { aboutMe } from "@/data/about";
 import { playbook } from "@/data/playbook";
+import { measurements, miss, reduction } from "@/data/work";
 import { mentionedProjects } from "@/lib/askRouting";
+import { readNumbers } from "@/lib/readNumbers";
 import type { EngineeringRecord } from "@/data/records";
 
 /**
@@ -24,6 +26,7 @@ import type { EngineeringRecord } from "@/data/records";
  */
 
 const list = (items: string[], prefix = "- ") => items.map((i) => `${prefix}${i}`).join("\n");
+const originOf = new Map(projects.map((p) => [p.id, p.origin]));
 const recordPath = (r: EngineeringRecord) => `/${r.kind === "decision" ? "decisions" : "investigations"}#${r.id}`;
 
 function projectBlock(p: (typeof projects)[number]): string {
@@ -47,7 +50,8 @@ function projectBlock(p: (typeof projects)[number]): string {
 function recordBlock(r: EngineeringRecord): string {
     const outcome = r.kind === "decision" ? r.status : r.verdict;
     const head = `## ${r.kind.toUpperCase()} ${r.id}: ${r.title} [${recordPath(r)}]`;
-    const meta = `Project: ${r.project}. Date: ${r.date}. Outcome: ${outcome}. Reasoning was ${r.provenance === "recorded" ? "written down at the time" : "reconstructed from history"}.`;
+    const origin = originOf.get(r.projectId ?? "");
+    const meta = `Project: ${r.project}${origin ? ` (${origin})` : ""}. Date: ${r.date}. Outcome: ${outcome}. Reasoning was ${r.provenance === "recorded" ? "written down at the time" : "reconstructed from history"}.`;
     const body =
         r.kind === "decision"
             ? [
@@ -60,7 +64,12 @@ function recordBlock(r: EngineeringRecord): string {
                   `Question: ${r.question}`,
                   `Method: ${r.method}`,
                   `Result: ${r.result}`,
-                  r.numbers?.length ? `Numbers:\n${list(r.numbers.map((n) => `${n.label} = ${n.value}`))}` : "",
+                  r.numbers?.length ? `Numbers:\n${list(
+                            r.numbers.map((n) => {
+                                const reading = readNumbers(n.label, n.value);
+                                return `${n.label} = ${n.value}${reading ? ` [${reading}]` : ""}`;
+                            })
+                        )}` : "",
               ];
     return [head, meta, ...body].filter(Boolean).join("\n");
 }
@@ -78,6 +87,7 @@ const aboutBlock = () =>
         "## ABOUT",
         `${profile.name}. ${profile.role}.`,
         `Education: ${profile.degree}, ${profile.school}, ${profile.years}. CGPA ${profile.cgpa}. Based in ${profile.location}.`,
+        `AI use: ${profile.aiUse}`,
         `${profile.lookingFor}.`,
         "A student building personal, course, team and hackathon projects and contributing to open source; no full-time industry employment is recorded here.",
         "Everything below was checked against the source repositories. Things that are unfinished, unmeasured or later found to be wrong are stated as such.",
@@ -119,6 +129,23 @@ function skillsBlock(): string {
     ].join("\n");
 }
 
+/** The numbers visitors ask about most, each with its direction and conditions. Always sent, so a vague question still gets them right. */
+const measurementsBlock = () =>
+    [
+        "## HEADLINE MEASUREMENTS (the percentage is relative to the first value; quote the conditions with the number)",
+        list([
+            ...measurements.map((m) => `${projectName(m.projectId)}, ${m.what}: ${m.beforeText} before, ${m.afterText} after. ${reduction(m)}. ${m.context} [${m.href.replace("#evidence", "")}]`),
+            `${projectName(miss.projectId)}, vectorized against Volcano execution: ${miss.low.toFixed(1)} to ${miss.best} times as fast. The goal of ${miss.goalFrom} to ${miss.goalTo} times was missed. [/investigations#minidb-volcano-vs-vectorized-benchmark]`,
+        ]),
+    ].join("\n");
+const projectName = (id: string) => projects.find((p) => p.id === id)!.name;
+
+/** Counted from the lists, so the model never has to count. Always sent. */
+const contributionCounts = () => {
+    const repos = new Set(mergedPRs.map((p) => p.project));
+    return `Open-source pull requests: ${mergedPRs.length} merged across ${repos.size} projects (${[...repos].map((name) => `${name} ${mergedPRs.filter((p) => p.project === name).length}`).join(", ")}) and ${openPRs.length} still open. Open ones are not merged work. [/#open-source]`;
+};
+
 const smallerBlock = () => (alsoBuilt.length ? ["## SMALLER PROJECTS", list(alsoBuilt.map((a) => `${a.name} (${a.repo}): ${a.line}`))].join("\n") : "");
 
 /**
@@ -134,7 +161,8 @@ const aboutMeBlock = () =>
 
 const openSourceBlock = () =>
     [
-        "## OPEN SOURCE [/]",
+        "## OPEN SOURCE [/#open-source]",
+        contributionCounts(),
         "Merged pull requests:",
         list(mergedPRs.map((p) => `${p.project} #${p.number} (${p.merged}): ${p.title}.${p.summary ? ` ${p.summary}` : ""}`)),
         "Open pull requests right now:",
@@ -144,7 +172,7 @@ const openSourceBlock = () =>
 const deploymentsBlock = () =>
     ["## WHERE THINGS RUN [/deployments]", list(deployments.map((d) => `${d.repo}: ${d.summary}. ${d.impact}${d.liveUrl ? ` Live: ${d.liveUrl}` : ""}`))].join("\n");
 
-const nowBlock = () => [`## NOW (pull requests and commit dates synced from GitHub ${nowSyncedAt}; other items reviewed ${nowUpdated}) [/]`, list(nowItems.map((n) => `${n.status}: ${n.text}`))].join("\n");
+const nowBlock = () => [`## NOW (pull requests and commit dates synced from GitHub ${nowSyncedAt}; other items reviewed ${nowUpdated}; shown on the home page) [/]`, list(nowItems.map((n) => `${n.status}: ${n.text}`))].join("\n");
 
 /** One line per item: enough to know it exists, what it concluded, and where to link. */
 function indexBlock(): string {
@@ -157,6 +185,7 @@ function indexBlock(): string {
         list(records.map((r) => `${r.project} (${r.kind}, ${outcome(r)}): ${r.title} [${recordPath(r)}]`)),
         "Posts:",
         list(BLOG_POSTS.map((p) => `${p.title} [/blogs/${p.slug}]`)),
+        contributionCounts(),
     ].join("\n");
 }
 
@@ -168,6 +197,7 @@ export function buildCorpus(): string {
         aboutMeBlock(),
         playbookBlock(),
         skillsBlock(),
+        measurementsBlock(),
         ...projects.map(projectBlock),
         smallerBlock(),
         ...records.map(recordBlock),
@@ -201,6 +231,7 @@ interface Pieces {
     aboutMe: string;
     playbook: string;
     skills: string;
+    measured: string;
     smaller: string;
 }
 
@@ -218,6 +249,7 @@ function pieces(): Pieces {
         aboutMe: aboutMeBlock(),
         playbook: playbookBlock(),
         skills: skillsBlock(),
+        measured: measurementsBlock(),
         smaller: smallerBlock(),
     });
 }
@@ -311,14 +343,14 @@ export function selectCorpus(question: string, previous: string | null = null): 
     }
     if (named.length === 0 && projectIds.length === 0) add(p.smaller);
 
-    const text = [p.about, p.aboutMe, p.playbook, p.skills, p.index, "## DETAIL (the parts most relevant to this question)", ...detail].filter(Boolean).join("\n\n");
+    const text = [p.about, p.aboutMe, p.playbook, p.skills, p.index, p.measured, "## DETAIL (the parts most relevant to this question)", ...detail].filter(Boolean).join("\n\n");
     return { text, projects: projectIds, records: includedRecords, posts: post ? [post.post.slug] : [] };
 }
 
 /** Every page path the assistant may link to. Anything else in an answer is shown as plain text. */
 export function validLinkPaths(): string[] {
     return [
-        "/",
+        "/", "/#open-source",
         "/projects",
         "/decisions",
         "/investigations",

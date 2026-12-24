@@ -49,15 +49,15 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
                 <header className="space-y-6 pb-10 mb-10 border-b border-(--border-default)">
                     <Link
                         href="/blogs"
-                        className="inline-flex items-center gap-2 min-h-11 text-[13px] font-mono text-(--text-muted) hover:text-foreground transition-colors group"
+                        className="inline-flex items-center gap-2 min-h-11 text-[14px] font-mono text-(--text-muted) hover:text-foreground transition-colors group"
                     >
                         <ArrowLeft className="w-3.5 h-3.5 transition-transform group-hover:-translate-x-0.5" aria-hidden="true" />
                         All writing
                     </Link>
-                    <p className="font-mono text-[12px] uppercase tracking-[0.14em] text-(--text-muted)">{post.tags.slice(0, 3).join(" · ")}</p>
-                    <h1 className="text-[2.1rem] leading-[1.1] md:text-[2.75rem] font-semibold tracking-[-0.03em] text-foreground">{post.title}</h1>
+                    <p className="font-mono text-[14px] text-(--text-muted)">{post.tags.slice(0, 3).join(" · ")}</p>
+                    <h1 className="page-title">{post.title}</h1>
                     {post.excerpt && <p className="text-[18px] md:text-[19px] leading-[1.55] text-(--text-secondary)">{post.excerpt}</p>}
-                    <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-[12px] text-(--text-muted)">
+                    <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-[14px] text-(--text-muted)">
                         <time dateTime={post.published}>{post.date}</time>
                         <span aria-hidden="true">·</span>
                         <span>{post.readTime}</span>
@@ -73,7 +73,7 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
                 <footer className="mt-16 border-t border-(--border-default) pt-6">
                     <Link
                         href="/blogs"
-                        className="inline-flex items-center gap-2 min-h-11 text-[13px] font-mono text-(--text-muted) hover:text-foreground transition-colors"
+                        className="inline-flex items-center gap-2 min-h-11 text-[14px] font-mono text-(--text-muted) hover:text-foreground transition-colors"
                     >
                         <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
                         All writing

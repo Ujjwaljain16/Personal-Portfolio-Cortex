@@ -7,6 +7,8 @@
 export interface DiagramStep {
     title: string;
     detail: string;
+    /** What the thing being followed has become by the end of this step. */
+    holds?: string;
 }
 
 export interface Diagram {
@@ -23,6 +25,16 @@ export const diagrams: Record<string, Diagram> = {
             { title: "Policy and expected-value engine", detail: "Deterministic. Decides whether the action is allowed." },
             { title: "Idempotent executor", detail: "Idempotency key plus a PostgreSQL advisory lock. Replans from the outcome." },
             { title: "Audit trail and dashboard", detail: "Control tower, per-payment replanning and an audit explorer." },
+        ],
+    },
+    firebreak: {
+        caption: "Investigating only ever reads. Acting is a separate path: a policy decides, a person approves in staging and production, and a ledger makes sure each fix lands once.",
+        steps: [
+            { title: "Alert", detail: "A signed webhook. Repeats of an active alert are folded into one run, queued in PostgreSQL." },
+            { title: "Investigate", detail: "A LangGraph agent queries metrics, logs, traces and recent deploys with read-only tools. Every result is stored as evidence." },
+            { title: "Diagnose", detail: "Causes ranked by confidence. A citation that doesn't match stored evidence is rejected, and a lost backend makes the run inconclusive." },
+            { title: "Approve", detail: "The policy parks a rollback until a person agrees. The request expires after 15 minutes and escalates." },
+            { title: "Fix and check", detail: "The ledger applies the change once, then the alert's own condition is checked three times. A fix that doesn't help is undone." },
         ],
     },
     warrant: {
@@ -46,13 +58,13 @@ export const diagrams: Record<string, Diagram> = {
         ],
     },
     fuze: {
-        caption: "One engine ranks by meaning only. The page text is acquired without a browser on the server, and a weak match is flagged, never silently dropped.",
+        caption: "I never run a browser on the server to get a page's text, and a weak match is flagged, never silently dropped.",
         steps: [
-            { title: "Save a page", detail: "From the browser extension, which can send the text the browser already rendered, or from a URL." },
-            { title: "Acquire the text", detail: "Ordered tiers: extension capture, official site APIs, the backend's own fetch, a remote reader, then the Wayback Machine, with SSRF and robots.txt checks first." },
-            { title: "RQ workers on Redis", detail: "Split the text into overlapping passages of about 200 words and embed them with bge-small (384 dimensions); Gemini adds a content profile." },
-            { title: "PostgreSQL with pgvector", detail: "Passages and profiles stored with HNSW indexes; every vector records its embedding model." },
-            { title: "Retrieve and rank", detail: "Nearest passages for your project and task, diversified with MMR; a cross-encoder flags weak matches." },
+            { title: "Save a page", detail: "From the browser extension, which can send the text the browser already rendered, or from a URL.", holds: "A URL or captured page text" },
+            { title: "Acquire the text", detail: "Tries the extension's capture first, then official site APIs, the backend's own fetch, a remote reader and the Wayback Machine, with SSRF and robots.txt checks before any fetch.", holds: "Extracted page content" },
+            { title: "RQ workers on Redis", detail: "Split the text into overlapping passages of about 200 words and embed them with bge-small (384 dimensions); Gemini adds a content profile.", holds: "Overlapping passages, each converted into a 384-dimensional embedding" },
+            { title: "PostgreSQL with pgvector", detail: "Passages and profiles stored with HNSW indexes; every vector records its embedding model.", holds: "Indexed passages in PostgreSQL" },
+            { title: "Retrieve and rank", detail: "Nearest passages for your project and task, diversified with MMR; a cross-encoder flags weak matches.", holds: "Ranked recommendations" },
         ],
     },
     "sse-observatory": {

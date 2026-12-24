@@ -37,6 +37,11 @@ export interface OpenPR {
 
 /** Hand-written summaries and titles for pull requests worth explaining better than their own description does. */
 const CURATED: Record<string, { title?: string; summary: string }> = {
+    // Apache Superset #46163
+    "https://github.com/apache/superset/pull/46163": {
+        summary:
+            "You couldn't delete a user who had created anything, even one dashboard, and the error didn't say why. I picked it up and fixed it.",
+    },
     // Metacog Hypergraph #92
     "https://github.com/metacoglabs/hypergraph/pull/92": {
         summary:

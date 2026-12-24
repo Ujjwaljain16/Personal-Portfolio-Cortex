@@ -16,9 +16,7 @@ export default async function Image({ params }: { params: Promise<{ slug: string
     const post = BLOG_POSTS.find((p) => p.slug === slug);
     if (!post) notFound();
     return renderCard({
-        eyebrow: "WRITING",
         title: post.title,
         subtitle: post.excerpt,
-        chips: [post.date, post.readTime],
     });
 }

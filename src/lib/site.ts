@@ -1,4 +1,4 @@
-const DEFAULT_SITE_URL = "https://ujjwaljain.vercel.app";
+const DEFAULT_SITE_URL = "https://www.ujjwaljain16.me";
 
 /**
  * The canonical origin from a raw setting: https only, no path, no trailing slash.
@@ -18,7 +18,7 @@ export function resolveSiteUrl(raw: string | undefined): string {
 
 /**
  * Canonical origin of the deployed site (no trailing slash). Moving to another domain is a
- * setting, not a code change: set NEXT_PUBLIC_SITE_URL (for example https://ujjwaljain16.me)
+ * setting, not a code change: set NEXT_PUBLIC_SITE_URL (for example https://example.com)
  * in the host's environment and redeploy. It is read at build time.
  */
 export const SITE_URL = resolveSiteUrl(process.env.NEXT_PUBLIC_SITE_URL);

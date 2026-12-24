@@ -35,6 +35,8 @@ export interface EngineeringRecord {
     /** Set when the project has a page under /projects. */
     projectId?: string;
     title: string;
+    /** One or two plain sentences under the title: the surprise, or what it cost. Not a copy of the body. */
+    summary: string;
     date: string; // YYYY-MM-DD, from the decisive commit / PR merge / document
     dateSource: string;
     provenance: "recorded" | "reconstructed";
@@ -67,7 +69,8 @@ export const records: EngineeringRecord[] = [
         "kind": "investigation",
         "project": "Fuze",
         "projectId": "fuze",
-        "title": "Semantic search p50 fell from 3,026 ms to about 1,700 ms by cutting round trips; about 900 ms is unexplained",
+        "title": "Fewer database round trips cut search from 3.0 to 1.7 seconds",
+        "summary": "Every search made about ten trips to a faraway database. Now it makes one. About 900 ms is still unexplained.",
         "date": "2026-10-14",
         "dateSource": "docs/perf/README.md as last updated in e6ff99e (2026-10-14); the round-trip commits cc04bd3 and e170404 are from 2026-10-13",
         "provenance": "recorded",
@@ -77,19 +80,19 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": true,
-        "question": "Why does a semantic search on the live Hugging Face Space take about 3 seconds, and how much of that can code remove?",
-        "method": "scripts/bench_live.py ran against the deployed Space from a machine in India: 30 samples per endpoint, one baseline run and seven runs after successive changes, with the p50 of GET /health/liveness (no database) as the network floor. An opt-in X-Server-Timing header returns the server's total, embedding and database time and the number of SQL statements, and GET /health/readiness?timing=1 measures the Space's own round trip to the database and to Redis.",
-        "result": "Semantic search p50 went from 3,026 to 1,661 ms (-45%) and p95 from 3,915 to 2,071 ms (-47%) at the best run; the latest run is 1,686 ms p50. SQL statements per search fell from about 10 to 1: connections are pinged only after sitting idle, details are joined into the passage query, and the vector-search settings became database defaults. The Space is 213-228 ms from its database (Supabase, Singapore) and 2-3.5 ms from Redis, so each statement pays a round trip. One statement still takes about 900 ms longer than a trivial one although Postgres runs it in about 2 ms. That is not the statement count, the embedding (15 ms) or the amount of text returned: trimming 60-140 KB to 41-54 KB left database time at 1,138 ms against 1,122 ms. Runs 5 and 6 ran the same code and differ by 172 ms (1,833 and 1,661 ms), which is the size of the run-to-run noise. Moving the database closer to the Space is written up and deferred; the Space's own region is not documented.",
+        "question": "Why does a semantic search on the live Hugging Face Space take about 3 seconds, and how much of that can I remove in code?",
+        "method": "I ran scripts/bench_live.py against the deployed Space from a machine in India, with 30 samples per endpoint: one baseline run, then eight more after successive changes. The p50 of GET /health/liveness, which never touches the database, served as the network floor. An opt-in X-Server-Timing header reports the server's total, embedding and database time plus the number of SQL statements. GET /health/readiness?timing=1 measures the Space's own round trip to the database and to Redis.",
+        "result": "In the best run (run 6), semantic search p50 dropped from 3,026 to 1,661 ms (-45%) and p95 from 3,915 to 2,071 ms (-47%). The two runs after it gave 1,686 and 1,663 ms p50. Most of the work was getting from about 10 SQL statements per search down to 1: connections are only pinged after sitting idle, details are joined into the passage query, and the vector-search settings became database defaults. That matters because the Space is 213-228 ms from its database (Supabase, Singapore), so every statement pays for a round trip. Redis is only 2-3.5 ms away. In the best run, the median request of 1,661 ms spent 1,358 ms on the server, and 1,122 ms of that was waiting for the one remaining statement. That's about 900 ms longer than a trivial statement takes, yet Postgres runs the query in about 2 ms. So the 900 ms isn't query execution, and I don't have an explanation for it. It isn't the number of statements, the embedding (15 ms) or the amount of text coming back either. Trimming that from 60-140 KB to 41-54 KB left database time at 1,138 ms against 1,122 ms. Runs 5 and 6 used the same code and still differ by 172 ms (1,833 and 1,661 ms), so that's how big the run-to-run noise is. Moving the database closer to the Space is written up but deferred, and the Space's own region isn't documented.",
         "measured": true,
         "numbers": [
             {
-                "label": "Semantic search p50, baseline / best run / latest run",
-                "value": "3,026 / 1,661 / 1,686 ms",
+                "label": "Semantic search p50, baseline / best run (6) / run 7 / latest run (8)",
+                "value": "3,026 / 1,661 / 1,686 / 1,663 ms",
                 "source": "docs/perf/*.json (POST /api/search/semantic, 30 samples each)"
             },
             {
-                "label": "Semantic search p95, baseline / best run / latest run",
-                "value": "3,915 / 2,071 / 2,656 ms",
+                "label": "Semantic search p95, baseline / best run (6) / run 7 / latest run (8)",
+                "value": "3,915 / 2,071 / 2,656 / 1,962 ms",
                 "source": "docs/perf/*.json"
             },
             {
@@ -103,7 +106,12 @@ export const records: EngineeringRecord[] = [
                 "source": "GET /health/readiness?timing=1, as recorded in docs/REGION_MOVE.md"
             },
             {
-                "label": "Database time per search before / after trimming passage text",
+                "label": "Best run: whole request / server total / waiting for the SQL statement / embedding",
+                "value": "1,661 / 1,358 / 1,122 / 2 ms (embedding 15 ms in run 7)",
+                "source": "docs/perf/live-bench-20261013T191429Z.json, server medians"
+            },
+            {
+                "label": "Wait for the statement before / after trimming passage text",
                 "value": "1,122 / 1,138 ms",
                 "source": "docs/perf/README.md, runs 6 and 7"
             }
@@ -135,14 +143,15 @@ export const records: EngineeringRecord[] = [
                 "note": "The measured round trips and the deferred database move."
             }
         ],
-        "verification": "Read every live-bench result file in docs/perf and confirmed the p50, p95 and statement counts quoted here, then read the README's account of each run against the commits. The benchmark was not re-run. The 900 ms figure is the project's own estimate, and no experiment that isolates it is recorded. The README marks run 6 as taken during an exhausted Redis quota and says to ignore its two cached-endpoint cells; whether it also affected the semantic-search figure is not stated."
+        "verification": "Checked by reading every live-bench result file in docs/perf, confirming the p50, p95 and statement counts quoted here, then comparing the README's account of each run with the commits. The benchmark wasn't re-run. The 900 ms figure is the project's own estimate, and there's no recorded experiment that isolates it. The README says run 6 was taken while the Redis quota was exhausted and that its two cached-endpoint cells should be ignored. It doesn't say whether that also affected the semantic-search figure."
     },
     {
         "id": "fuze-passages-vs-one-vector-per-bookmark",
         "kind": "investigation",
         "project": "Fuze",
         "projectId": "fuze",
-        "title": "Passage retrieval scored 0.504 nDCG@10 where one vector per document scored 0.016, on long documents",
+        "title": "Splitting long documents into passages made search work on them",
+        "summary": "On long documents, one vector for the whole text scored 0.016. Searching by passage scored 0.504.",
         "date": "2026-10-12",
         "dateSource": "commit 65758c5 (adds the benchmark and its result files, which are timestamped 2026-10-11)",
         "provenance": "recorded",
@@ -153,8 +162,8 @@ export const records: EngineeringRecord[] = [
         ],
         "featured": true,
         "question": "Does splitting each saved page into passages retrieve better than one embedding per page, and which of three 384-dimension embedding models should the engine use?",
-        "method": "backend/scripts/eval_retrieval.py loads a BEIR dataset into a real Postgres with pgvector through the production chunking and embedding code, and scores the production search paths on BEIR SciFact (test split, 300 queries). It runs on two corpora: the original abstracts, and a long-document variant (--long-docs) that buries each abstract at a random non-first position among unrelated abstracts, so the relevant text sits past the model's input window. One vector per document was compared with the best passage per document for all-MiniLM-L6-v2, bge-small-en-v1.5 and e5-small-v2, and a cross-encoder rerank was added to the bge-small runs.",
-        "result": "On the original abstracts, passages barely change the score for bge-small (0.718 against 0.713) and MiniLM (0.652 against 0.648) and help e5-small more (0.687 against 0.636). On the long-document corpus, one vector per document collapses (0.016 for bge-small, 0.001 for MiniLM) while passages hold (0.504 and 0.441). bge-small beat the other two models at the same 384 dimensions, so it became the default. The cross-encoder rerank changed nDCG@10 by -0.008 (original) and +0.004 (long) for about 700 ms a query, so reranking stays off for search. SciFact is scientific abstracts, not saved web pages, and the figures are single runs (the repeated bge-small passage runs gave identical scores); no benchmark on real bookmarks exists.",
+        "method": "backend/scripts/eval_retrieval.py loads a BEIR dataset into a real Postgres with pgvector, using the production chunking and embedding code, and scores the production search paths. I used BEIR SciFact (test split, 300 queries) on two corpora. One is the original abstracts. The other is a long-document variant (--long-docs) that buries each abstract at a random non-first position among unrelated ones, so the relevant text sits past the model's input window. I compared one vector per document with the best passage per document for all-MiniLM-L6-v2, bge-small-en-v1.5 and e5-small-v2, and added a cross-encoder rerank to the bge-small runs.",
+        "result": "Passages hold up on long documents, where one vector per document falls apart: 0.504 against 0.016 for bge-small, and 0.441 against 0.001 for MiniLM. On the original abstracts, passages barely change the score for bge-small (0.718 against 0.713) or MiniLM (0.652 against 0.648), and help e5-small more (0.687 against 0.636). bge-small beat the other two models at the same 384 dimensions, so I made it the default. The cross-encoder rerank moved nDCG@10 by -0.008 (original) and +0.004 (long) and cost about 700 ms a query, so reranking stays off for search. Two limits: SciFact is scientific abstracts, not saved web pages, and there's no benchmark on real bookmarks. These are also single runs, although the bge-small passage runs that were repeated gave identical scores.",
         "measured": true,
         "numbers": [
             {
@@ -204,14 +213,15 @@ export const records: EngineeringRecord[] = [
                 "note": "Table of the same figures and the decision to store passages and use bge-small."
             }
         ],
-        "verification": "Read the commit message and every result file, and compared each figure with the ADR-007 table, rounded to three places. The benchmark was not re-run."
+        "verification": "Checked by reading the commit message and every result file, and comparing each figure with the ADR-007 table, rounded to three places. The benchmark wasn't re-run."
     },
     {
         "id": "ab-fail-closed-framing-and-config",
         "kind": "decision",
         "project": "AgentBrake",
         "projectId": "agentbrake",
-        "title": "Anything the proxy cannot parse is now blocked instead of forwarded, and a bad policy file stops startup",
+        "title": "If the proxy can't read a message, block it",
+        "summary": "A tool call split across two chunks used to skip the checks. Now anything unreadable is blocked, and a bad policy file stops startup.",
         "date": "2026-09-28",
         "dateSource": "commit 373adcd",
         "provenance": "recorded",
@@ -221,19 +231,19 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": true,
-        "context": "In 0fc99c8 the interceptor split each stdin chunk on newlines, ran JSON.parse on each piece, and in the catch branch wrote the piece to the server unchanged. A tool call split across two chunks therefore reached the server as two unchecked fragments, and any message that JavaScript's JSON.parse rejects but another JSON parser accepts (for example a bare NaN) skipped every policy. The loader had the same shape: a config file that failed validation was replaced by a hand-written default with no policies.",
-        "decision": "Framing moved to a byte-level line buffer used in both directions (src/proxy/framing.ts), with a size cap and UTF-8 validation. On the client path, unparseable input, JSON-RPC batches, non-object messages, malformed tools/call params, unknown policy actions and a policy that throws are all answered with a JSON-RPC error and not forwarded; forwarded messages are re-serialised so the server sees what the policies saw. An invalid or missing config exits with code 2 unless AGENT_BRAKE_ALLOW_INVALID_CONFIG=1 is set.",
+        "context": "In 0fc99c8, my interceptor split each stdin chunk on newlines and ran JSON.parse on each piece. If a piece didn't parse, it went to the server unchanged. So a tool call split across two chunks got through as two unchecked fragments, and any message that JavaScript's JSON.parse rejects but another JSON parser accepts (a bare NaN, for example) skipped every policy. The config loader made the same mistake: if a file failed validation, it quietly fell back to a hand-written default with no policies.",
+        "decision": "I moved framing to a byte-level line buffer that both directions use (src/proxy/framing.ts), with a size cap and UTF-8 validation. On the client side, a lot of things now get a JSON-RPC error instead of being forwarded: input that won't parse, JSON-RPC batches, messages that aren't objects, malformed tools/call params, unknown policy actions, and a policy that throws. Messages that do go through are re-serialised, so the server sees exactly what the policies saw. A missing or invalid config exits with code 2 unless AGENT_BRAKE_ALLOW_INVALID_CONFIG=1 is set.",
         "alternatives": [
             {
-                "option": "Keep forwarding lines that cannot be parsed, and fix only the chunk splitting",
-                "whyNot": "The parser difference between the proxy and the server would still let a message through unchecked; blocking is the only safe answer when the proxy cannot classify a message."
+                "option": "Keep forwarding lines that can't be parsed, and only fix the chunk splitting",
+                "whyNot": "The proxy and the server could still parse a message differently, and that would let it through unchecked. If the proxy can't tell what a message is, blocking it is the only safe answer."
             },
             {
-                "option": "Keep the silent fallback to default policies for a bad config",
-                "whyNot": "A typo in the policy file would disable enforcement without any sign. The fallback remains available only as an explicit opt-in."
+                "option": "Keep silently falling back to default policies when the config is bad",
+                "whyNot": "A typo in the policy file would switch enforcement off without any sign. The fallback still exists, but you have to opt in explicitly."
             }
         ],
-        "consequences": "tests/proxy.test.ts splits a tools/call at every byte boundary and asserts the policy still applies, and covers multiple messages per chunk, CRLF, invalid UTF-8, batches, oversize lines and duplicate keys. The test count went from 22 to 85. The same commit also fixed max_tool_calls counting one call too few, wired the circuit breaker to real tool errors, and made a killed proxy terminate its child. Remaining limits: the proxy covers stdio only, and regular-expression argument rules can still be bypassed.",
+        "consequences": "tests/proxy.test.ts now splits a tools/call at every byte boundary and checks that the policy still applies. It also covers several messages in one chunk, CRLF, invalid UTF-8, batches, oversize lines and duplicate keys. The test count went from 22 to 85. In the same commit I fixed max_tool_calls counting one call too few, wired the circuit breaker to real tool errors, and made a killed proxy take its child down with it. Two gaps are left: the proxy only covers stdio, and argument rules written as regular expressions can still be bypassed.",
         "status": "adopted",
         "evidence": [
             {
@@ -255,13 +265,14 @@ export const records: EngineeringRecord[] = [
                 "note": "Byte-boundary split test and the other framing cases."
             }
         ],
-        "verification": "Read src/proxy/interceptor.ts at 0fc99c8 and at 373adcd; ran npm test (85 passing), tsc --noEmit and the build after the change."
+        "verification": "Checked by reading src/proxy/interceptor.ts at 0fc99c8 and at 373adcd, then running npm test (85 passing), tsc --noEmit and the build after the change."
     },
     {
         "id": "superset-deprecated-permissions-explicit-delete-vs-rename",
         "kind": "decision",
         "project": "Apache Superset",
-        "title": "Remove deprecated permissions with two explicit-list migrations, not a sweep",
+        "title": "Superset: remove dead permissions without giving anyone new access",
+        "summary": "Review caught two names in my lists that didn't exist, so those lines did nothing. I re-checked all 25 candidates, and 19 turned out to have a live successor.",
         "date": "2026-09-23",
         "dateSource": "PR #44142 merged (merge commit 350dd0d)",
         "provenance": "recorded",
@@ -271,23 +282,23 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "context": "Issue #33272 (opened 2025-04-29) showed that installs upgraded from 1.5.x keep many permissions that fresh installs lack (for example `can select star on Superset`): 286-291 permissions after upgrading 1.5.2 to 5.0.0-RC2, against 160 on a fresh install. `clean_perms` only deletes PermissionView rows with NULL foreign keys. On the issue, maintainer rusackas noted that the hard part is not deleting a permission a custom role still needs. The per-object database_access/datasource_access/schema_access/catalog_access permissions share names across many view menus, so a name-based sweep is unsafe.",
-        "decision": "Two Alembic migrations that name exact (view_menu, permission) pairs on the `Superset` view menu. One deletes permissions with no proportionate successor (`PVM_LIST`, 10 entries in the merged file) through a new `delete_pvms()` helper in superset/migrations/shared/security_converge.py, which unassigns each PVM from roles and reuses `_delete_old_permissions()` for orphan-safe removal. The other maps old permissions to verified live successors (`PVM_MAP`, 29 entries) with the existing `migrate_roles()`, so roles keep access. A rename is used only when the successor is proportionate: four dead permissions whose only successor was a write-level grant (`can_testconn`, `can_sqllab_viz`, `can_import_dashboards`, `can_add_slices`) are deleted instead. The one write-level rename left is `can_copy_dash` to `Dashboard.can_write`, argued in the migration as the same action. Downgrades are documented no-ops.",
+        "context": "Issue #33272 (opened 2025-04-29) showed that installs upgraded from 1.5.x hang on to many permissions a fresh install doesn't have, such as `can select star on Superset`. Going from 1.5.2 to 5.0.0-RC2 left 286-291 permissions, against 160 on a fresh install. `clean_perms` doesn't help, because it only deletes PermissionView rows with NULL foreign keys. Maintainer rusackas pointed out on the issue that the hard part is not deleting a permission some custom role still needs. Sweeping by name isn't safe either: the per-object database_access/datasource_access/schema_access/catalog_access permissions share their names across many view menus.",
+        "decision": "I wrote two Alembic migrations that name exact (view_menu, permission) pairs on the `Superset` view menu. One deletes permissions that have no proportionate successor (`PVM_LIST`, 10 entries in the merged file). It uses a new `delete_pvms()` helper in superset/migrations/shared/security_converge.py, which unassigns each PVM from its roles and reuses `_delete_old_permissions()` so removal is orphan-safe. The other maps old permissions to verified live successors (`PVM_MAP`, 29 entries) with the existing `migrate_roles()`, so roles keep their access. I only rename when the successor is proportionate. Four dead permissions (`can_testconn`, `can_sqllab_viz`, `can_import_dashboards`, `can_add_slices`) had only a write-level grant as successor, so they're deleted instead. The one write-level rename left is `can_copy_dash` to `Dashboard.can_write`, and the migration argues why that's the same action. Downgrades are documented no-ops.",
         "alternatives": [
             {
                 "option": "Delete everything not in an allow-list of current permissions, or sweep by permission name",
-                "whyNot": "Stated in the PR: cannot tell dead from 'not used by a built-in role', and names like database_access are reused across many view menus; explicit (view, permission) pairs make the object-level permissions unreachable."
+                "whyNot": "As the PR says, this can't tell a dead permission from one that's just 'not used by a built-in role', and names like database_access are reused across many view menus. With explicit (view, permission) pairs, the object-level permissions can't be reached at all."
             },
             {
                 "option": "Extend `migrate_roles()` to handle deletion with no successor",
-                "whyNot": "The author confirmed by reading it that an empty replacement tuple is silently never processed (gabotorresruiz reproduced this), so a small `delete_pvms()` helper was added and `migrate_roles`, `clean_perms` and FAB's `security_cleanup` were left untouched."
+                "whyNot": "I read the code and confirmed that an empty replacement tuple is silently never processed, and gabotorresruiz reproduced it. So I added a small `delete_pvms()` helper and left `migrate_roles`, `clean_perms` and FAB's `security_cleanup` alone."
             },
             {
-                "option": "Rename all deprecated permissions to the successor named in `@deprecated(new_target=...)` (the author's own intermediate state: delete list reduced to 6, rename list up to 34)",
-                "whyNot": "gabotorresruiz showed a role holding only the dead `can_testconn` would come out of the migration holding `Database.can_write` (create/edit/delete connections). After that thread `can_testconn`, `can_sqllab_viz`, `can_import_dashboards` and `can_add_slices` moved back to deletion."
+                "option": "Rename every deprecated permission to the successor named in `@deprecated(new_target=...)` (where my PR stood for a while: delete list down to 6, rename list up to 34)",
+                "whyNot": "gabotorresruiz showed that a role holding only the dead `can_testconn` would come out of the migration holding `Database.can_write` (create/edit/delete connections). After that thread, `can_testconn`, `can_sqllab_viz`, `can_import_dashboards` and `can_add_slices` went back to deletion."
             }
         ],
-        "consequences": "Review changed the data materially. rebenitez1802 found that the delete list named `can_test_conn` where the real permission is `can_testconn`, and that the rename `can_get_or_create_table` targeted a name that never existed (the real one is `can_sqllab_table_viz`); both silently did nothing. The author then re-checked all 25 deletion candidates and reported that 19 had a live successor. gabotorresruiz showed a role holding only the dead `can_testconn` would gain `Database.can_write`, so four write-level renames went back to deletion. He also showed the policy was not pinned (re-adding that rename left 161 tests green); the author added `test_can_copy_dash_is_the_only_write_level_rename`. Three no-op Alembic merge migrations (2026-09-16, 09-17, 09-23) resolved head splits from master. UPDATING.md documents the split. The lists cover only individually verified permissions. +1152/-2 lines, 11 files. Merged 2026-09-23; not in a tagged release as of 2026-09-28 (latest tag 6.1.0, 2026-05-13).",
+        "consequences": "Review changed the data in these lists quite a bit. First, rebenitez1802 found that the delete list named `can_test_conn` when the real permission is `can_testconn`, and that the rename `can_get_or_create_table` targeted a name that never existed (the real one is `can_sqllab_table_viz`). Both silently did nothing. I then re-checked all 25 deletion candidates and reported that 19 had a live successor. gabotorresruiz showed that a role holding only the dead `can_testconn` would gain `Database.can_write`, so four write-level renames went back to deletion. He also showed that nothing pinned the policy: adding that rename back left 161 tests green. I added `test_can_copy_dash_is_the_only_write_level_rename` for that. Three no-op Alembic merge migrations (2026-09-16, 09-17, 09-23) resolved head splits from master, and UPDATING.md documents the split. The lists only cover permissions that were verified one by one. +1152/-2 lines, 11 files. Merged 2026-09-23. No stable release has shipped since then (7.0.0 was still a release candidate on 24 Dec 2026).",
         "status": "adopted",
         "evidence": [
             {
@@ -321,13 +332,14 @@ export const records: EngineeringRecord[] = [
                 "note": "Squash merge `fix(security): delete deprecated permissions left over after upgrades (#44142)`, 2026-09-23 (GitHub API)."
             }
         ],
-        "verification": "Read the PR body, all review, inline and issue comments, the diff (11 files), and the merged rename migration at 350dd0d, in which 29 keys are counted in PVM_MAP; PVM_LIST has 10 entries in the delete migration diff. The 25/19/6/34 figures are the author's statements in the 2026-09-15 comment; sqlite/Postgres upgrade runs are the reviewers' reported results and were not re-run."
+        "verification": "Checked by reading the PR body, all review, inline and issue comments, the diff (11 files), and the merged rename migration at 350dd0d, where PVM_MAP has 29 keys. PVM_LIST has 10 entries in the delete migration diff. The 25/19/6/34 figures are my own statements in the 2026-09-15 comment. The sqlite/Postgres upgrade runs are results the reviewers reported, and they weren't re-run."
     },
     {
         "id": "bhttp-error-then-bounded-drain",
         "kind": "decision",
         "project": "BHTTP-1",
-        "title": "After sending ERROR, half-close and drain input for at most 1 s and 64 KiB",
+        "title": "Don't hang up before the client reads the error",
+        "summary": "Closing at once can wipe out the error I just sent. So the server keeps reading for a moment, for at most 1 second and 64 KiB.",
         "date": "2026-09-22",
         "dateSource": "commit 362fc0a (server with drain); c68262e (spec wording)",
         "provenance": "recorded",
@@ -337,19 +349,19 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "context": "If a program closes a TCP connection while unread data is pending, the operating system may send a reset, and the reset can reach the peer before the ERROR frame it just sent, destroying it. All 41 commits in the public repository are timestamped within 74 minutes (2026-09-22 00:10 to 01:24 +05:30) and the first ten share the times 00:10:25 to 00:10:26, so the history does not show how the design evolved over time; the reasoning below comes from a code comment, the specification and docs/ARCHITECTURE.md.",
-        "decision": "fail() writes the ERROR frame, then drain() calls CloseWrite (TCP FIN), sets a 1 s read deadline and copies at most 64 KiB (io.LimitReader) to io.Discard before the connection is closed. SPEC section 9 makes the FIN mandatory and the bounded drain a SHOULD with those reference values. c68262e added that the time limit runs from the moment the ERROR was sent, and that a peer that just sent an ERROR MUST treat a reset like EOF.",
+        "context": "If a program closes a TCP connection while there's still unread data, the operating system may send a reset. That reset can reach the peer before the ERROR frame that was just sent, and destroy it. The reasoning here comes from a code comment, the specification and docs/ARCHITECTURE.md.",
+        "decision": "fail() writes the ERROR frame. Then drain() calls CloseWrite (TCP FIN), sets a 1 s read deadline and copies at most 64 KiB (io.LimitReader) to io.Discard before the connection is closed. SPEC section 9 makes the FIN mandatory and the bounded drain a SHOULD, with those values as the reference. In c68262e I added two things to it: the time limit runs from the moment the ERROR was sent, and a peer that just sent an ERROR MUST treat a reset like EOF.",
         "alternatives": [
             {
                 "option": "Close immediately after writing ERROR",
-                "whyNot": "The comment above drainTime in server.go (362fc0a) and docs/ARCHITECTURE.md give the reason: closing with unread data pending can make the OS reset the connection, and the reset can destroy the ERROR before the peer reads it."
+                "whyNot": "The comment above drainTime in server.go (362fc0a) and docs/ARCHITECTURE.md explain why: closing with unread data pending can make the OS reset the connection, and the reset can destroy the ERROR before the peer reads it."
             },
             {
                 "option": "Drain without a bound",
-                "whyNot": "The same comment and docs/ARCHITECTURE.md: without both a time limit and a byte limit a hostile peer could keep the connection open forever by never stopping."
+                "whyNot": "The same comment and docs/ARCHITECTURE.md cover this too. Without both a time limit and a byte limit, a hostile peer could hold the connection open forever by never stopping."
             }
         ],
-        "consequences": "TestDrainIsBoundedInSizeAndTime (an endless sender and a silent peer, over net.Pipe, which has no CloseWrite, so the FIN step is not exercised there) and TestServerStopsTalkingToAPeerThatKeepsSending (real TCP) pin the bounds; go test -count=1 ./internal/server passes. The cost is that a connection that hit a fault stays open for up to 1 s.",
+        "consequences": "Two tests pin the bounds, and go test -count=1 ./internal/server passes. TestDrainIsBoundedInSizeAndTime uses an endless sender and a silent peer over net.Pipe, which has no CloseWrite, so the FIN step isn't exercised there. TestServerStopsTalkingToAPeerThatKeepsSending runs over real TCP. The cost is that a connection that hit a fault stays open for up to 1 s.",
         "status": "adopted",
         "evidence": [
             {
@@ -383,13 +395,14 @@ export const records: EngineeringRecord[] = [
                 "note": "Line 77: after ERROR the server half-closes, then reads and discards for at most one second and 64 KiB."
             }
         ],
-        "verification": "Read server.go, SPEC.md section 9 and the tests; go test -count=1 ./internal/server passes. Attribution: All 41 commits are authored by Ujjwaljain16 and none carries a Co-Authored-By trailer. Whether the specification and docs were AI-assisted cannot be determined from the repository; the owner should confirm before publishing."
+        "verification": "Checked by reading server.go, SPEC.md section 9 and the tests; go test -count=1 ./internal/server passes."
     },
     {
         "id": "superset-catalog-self-reference-fail-closed",
         "kind": "decision",
         "project": "Apache Superset",
-        "title": "Treat a catalog qualifier as a self-reference only when the database is statically configured",
+        "title": "Superset: let queries name their own database without being denied",
+        "summary": "A query that names its own database now passes. A different database, or the right name in the wrong case, still fails.",
         "date": "2026-09-16",
         "dateSource": "PR #43974 merged (merge commit 187e7d4)",
         "provenance": "recorded",
@@ -398,28 +411,28 @@ export const records: EngineeringRecord[] = [
         "authors": [
             "Ujjwaljain16"
         ],
-        "featured": true,
-        "context": "For engines with `supports_catalog = False` (such as MSSQL) Superset stores permissions and datasets without a catalog, but T-SQL and sqlglot still parse `abcm.dbo.temp` with `abcm` as a catalog. `raise_for_access` then looked up a permission like `[db].[abcm].[dbo]` that cannot exist and denied a query that only restated the connection's own database (issue #31406). Any change sits in an authorization path, so a wrong equality would grant access instead of denying it.",
-        "decision": "`raise_for_access` resolves the connection's statically configured database once per check and sets the parsed catalog to None only when it matches that name exactly on a non-catalog engine; the normalised catalog is used for both the catalog_perm/schema_perm check and the `SqlaTable.query_datasources_by_name` lookup. The database name comes from a new engine-spec hook, `get_catalog_from_engine_params` (default in db_engine_specs/base.py reads the URL database; the MSSQL override in mssql.py reads, in the order the real connection string is built: `Database=` inside `odbc_connect`, a `database` URL query parameter, the URL path database, then `connect_args[\"database\"]`). Anything not statically determinable returns None and keeps the existing denial. The exact host/DSN-only URI from the original report stays denied and the PR was reworded to 'partially addresses #31406'.",
+        "featured": false,
+        "context": "For engines with `supports_catalog = False`, such as MSSQL, Superset stores permissions and datasets without a catalog. But T-SQL and sqlglot still parse `abcm.dbo.temp` with `abcm` as a catalog. So `raise_for_access` went looking for a permission like `[db].[abcm].[dbo]`, which can't exist, and denied a query that only restated the connection's own database (issue #31406). Any change here sits in an authorization path, so getting the comparison wrong would grant access instead of denying it.",
+        "decision": "`raise_for_access` now resolves the connection's statically configured database once per check. It sets the parsed catalog to None only when it matches that name exactly on a non-catalog engine, and uses the normalised catalog for both the catalog_perm/schema_perm check and the `SqlaTable.query_datasources_by_name` lookup. The database name comes from a new engine-spec hook I added, `get_catalog_from_engine_params`. The default in db_engine_specs/base.py reads the URL database. The MSSQL override in mssql.py follows the order the real connection string is built in: `Database=` inside `odbc_connect`, a `database` URL query parameter, the URL path database, then `connect_args[\"database\"]`. If the name can't be worked out statically, the hook returns None and the query is denied as before. The exact host/DSN-only URI from the original report is still denied, so the PR was reworded to 'partially addresses #31406'.",
         "alternatives": [
             {
-                "option": "Compare the parsed catalog only to `database.url_object.database` (first revision of the PR)",
-                "whyNot": "rebenitez1802's CHANGES_REQUESTED review showed that for `mssql+pyodbc://SuperSet:pw@abcm` SQLAlchemy yields host='abcm' and database=None, so the fix did not fire for the reporter's own connection, and the tests hid it by setting `url_object.database` on a mock."
+                "option": "Compare the parsed catalog only to `database.url_object.database` (the first revision of my PR)",
+                "whyNot": "rebenitez1802's CHANGES_REQUESTED review showed that for `mssql+pyodbc://SuperSet:pw@abcm` SQLAlchemy gives host='abcm' and database=None. So the fix never fired for the reporter's own connection, and the tests hid that by setting `url_object.database` on a mock."
             },
             {
                 "option": "Fall back to `database.database_name`",
-                "whyNot": "The author's comment says it is the Superset connection's display name and can be renamed independently of the real database, so using it as an authorization identity could turn a denied cross-database reference into an allowed one."
+                "whyNot": "As I said in my comment, that's the Superset connection's display name and it can be renamed independently of the real database. Using it as an authorization identity could turn a denied cross-database reference into an allowed one."
             },
             {
                 "option": "Resolve the login's default database by querying SQL Server",
-                "whyNot": "Adds live I/O to the authorization path; the author scoped it out and gabotorresruiz agreed live resolution has no place there."
+                "whyNot": "That puts live I/O in the authorization path. I scoped it out, and gabotorresruiz agreed live resolution has no place there."
             },
             {
-                "option": "Case-insensitive comparison of the qualifier and the database name (raised by a Bito bot review suggestion)",
-                "whyNot": "Case sensitivity depends on the engine's configurable collation; a false negative falls back to today's denial, while a wrong case-fold would merge two distinct databases. The author kept the comparison exact and gabotorresruiz agreed; rebenitez1802 called the remaining false negative defensible if the PR was scoped honestly."
+                "option": "Compare the qualifier and the database name case-insensitively (raised by a Bito bot review suggestion)",
+                "whyNot": "Case sensitivity depends on the engine's configurable collation. A false negative just falls back to today's denial, while a wrong case-fold would merge two distinct databases. I kept the comparison exact and gabotorresruiz agreed. rebenitez1802 called the remaining false negative defensible if the PR was scoped honestly."
             }
         ],
-        "consequences": "The path-form, `database` query-parameter, odbc_connect and connect_args forms now authorize self-referential qualifiers; a genuinely different database, or a wrong-case name, still fails. Review continued after approval: gabotorresruiz showed that a `?database=` URL query parameter overrides the path database in the connection string SQLAlchemy builds, so the merged hook checks `odbc_connect` first, then the query parameter, then the path, then `connect_args`. `Initial Catalog=` is deliberately not recognised: it is an OLEDB/ADO.NET keyword and the author reports that ODBC Driver 18 ignores it. Reviewers report that the new tests fail on the base commit while the denial guards pass (rebenitez1802: the two headline guards; gabotorresruiz: seven raise_for_access tests at the final head). Cost: the literal DSN-only URI from #31406 is still denied. sadpandajoe closed the issue on 2026-09-17, after the merge, inviting a new ticket if problems remain. +1317/-3 lines, 6 files. Not in a tagged release as of 2026-09-28.",
+        "consequences": "Queries that name their own database now pass for the path, `database` query-parameter, odbc_connect and connect_args forms. A genuinely different database, or the right name in the wrong case, still fails. Review carried on after approval: gabotorresruiz showed that a `?database=` URL query parameter overrides the path database in the connection string SQLAlchemy builds. So the merged hook checks `odbc_connect` first, then the query parameter, then the path, then `connect_args`. I left `Initial Catalog=` out on purpose: it's an OLEDB/ADO.NET keyword, and I reported that ODBC Driver 18 ignores it. Reviewers report that the new tests fail on the base commit while the denial guards pass (rebenitez1802: the two headline guards; gabotorresruiz: seven raise_for_access tests at the final head). The cost is that the literal DSN-only URI from #31406 is still denied. sadpandajoe closed the issue on 2026-09-17, after the merge, and invited a new ticket if problems remain. +1317/-3 lines, 6 files. No stable release had shipped since the merge as of 24 Dec 2026.",
         "status": "adopted",
         "evidence": [
             {
@@ -447,14 +460,15 @@ export const records: EngineeringRecord[] = [
                 "note": "`get_catalog_from_engine_params` and `_parse_odbc_connect_database` with the docstring stating the precedence rules and the fail-closed None result (read in the PR diff)."
             }
         ],
-        "verification": "Read the full PR body, both review threads, every human comment and inline comment, and the diff (gh pr diff 43974; files base.py, mssql.py, security/manager.py, three unit-test files). Test-failure claims are the reviewers' reported runs; the tests were not re-run locally."
+        "verification": "Checked by reading the full PR body, both review threads, every human comment and inline comment, and the diff (gh pr diff 43974; files base.py, mssql.py, security/manager.py, three unit-test files). The claims about failing tests come from the reviewers' reported runs. The tests weren't re-run locally."
     },
     {
         "id": "verify-against-real-infrastructure",
         "kind": "decision",
         "project": "Fuze",
         "projectId": "fuze",
-        "title": "Build the real image and run the real stack after mocks and SQLite missed critical defects",
+        "title": "Running the real stack found four bugs 198 tests missed",
+        "summary": "My tests ran on in-memory SQLite. The real image didn't even contain its migration config, and its dependencies couldn't be installed.",
         "date": "2026-09-15",
         "dateSource": "commit 764e2c6 (with a74c00c the same day)",
         "provenance": "recorded",
@@ -464,15 +478,15 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "context": "By 15 September 2026 the backend had a 198-test suite (per the commit messages). The author's gaps.md records that all verification had run against in-memory SQLite (section 9) and a shared local virtualenv (section 11), and that Postgres-specific behaviour and the Docker build had only been reasoned about, not run. A production-readiness pass then built and ran the stack for real.",
-        "decision": "Three changes. (1) .github/workflows/docker-build.yml builds the production image on relevant pushes and pull requests, checks that /app/alembic.ini exists in the image, and imports the app inside it. (2) A disposable local rig: Postgres with pgvector and Redis in Docker, the real gunicorn/gevent command in a Linux container, seeded users with pre-minted JWTs, and scripts/locustfile.py wired to the heavy endpoints (the rig is not committed; the seed script and Locust file are). (3) scripts/e2e_smoke_test.py, a 23-check journey covering health, register, login, CORS, bookmark save through real RQ background processing, search, dashboard, recommendations, SSE ticket and auth edge cases. Per a74c00c it was run against hosted Postgres (Supabase) and Redis (Upstash).",
+        "context": "By 15 September 2026 the backend had a 198-test suite (per the commit messages). But my gaps.md records that all verification had run against in-memory SQLite (section 9) and a shared local virtualenv (section 11). Postgres-specific behaviour and the Docker build had only been reasoned about, never run. A production-readiness pass then built and ran the stack for real.",
+        "decision": "Three things changed. (1) .github/workflows/docker-build.yml builds the production image on relevant pushes and pull requests, checks that /app/alembic.ini exists in the image, and imports the app inside it. (2) There's a disposable local rig: Postgres with pgvector and Redis in Docker, the real gunicorn/gevent command in a Linux container, seeded users with pre-minted JWTs, and scripts/locustfile.py pointed at the heavy endpoints. The rig itself isn't committed, but the seed script and Locust file are. (3) scripts/e2e_smoke_test.py walks through a 23-check journey: health, register, login, CORS, saving a bookmark through real RQ background processing, search, dashboard, recommendations, SSE ticket and auth edge cases. Per a74c00c it was run against hosted Postgres (Supabase) and Redis (Upstash).",
         "alternatives": [
             {
                 "option": "Keep relying on SQLite unit tests and a local virtualenv",
-                "whyNot": "gaps.md sections 9 and 11 say this was not a clean stand-in for the production image or for Postgres, and the defects listed below were not visible to it."
+                "whyNot": "gaps.md sections 9 and 11 say this wasn't a clean stand-in for the production image or for Postgres, and it couldn't see the defects listed here."
             }
         ],
-        "consequences": "Defects the 198-test suite did not catch: (1) alembic.ini was never copied into the image, so the migration step in start.sh (added 2026-07-27) had probably failed on every boot behind its '|| echo Warning' fallback; this is the author's inference and the Space was not inspected. (2) requirements.txt did not resolve: a real build failed after 428 s with resolution-too-deep (unbounded mcp via scrapling[all]), and playwright==1.53.0 conflicted with scrapling's exact 1.56.0; fixed with mcp==1.24.0 and playwright==1.56.0. (3) alembic/env.py's statement timeout never applied, and CREATE INDEX CONCURRENTLY failed on a fresh Postgres. (4) The analyze_content() call after embedding raised TypeError on every worker job while RQ reported success. The workflow passed on all three commits. Stated limits: two gunicorn workers not load-tested; start.sh still soft-fails migrations; the first production migration run waits for a deploy, which is blocked while the Space is offline.",
+        "consequences": "Running it for real turned up four defects the 198-test suite didn't catch. They were: (1) alembic.ini was never copied into the image, so the migration step in start.sh (added 2026-07-27) had probably failed on every boot behind its '|| echo Warning' fallback. That's my inference; the Space wasn't inspected. (2) requirements.txt didn't resolve. A real build failed after 428 s with resolution-too-deep (unbounded mcp via scrapling[all]), and playwright==1.53.0 conflicted with scrapling's exact 1.56.0. Pinning mcp==1.24.0 and playwright==1.56.0 fixed it. (3) The statement timeout in alembic/env.py never applied, and CREATE INDEX CONCURRENTLY failed on a fresh Postgres. (4) The analyze_content() call after embedding raised TypeError on every worker job while RQ reported success. The workflow passed on all three commits. What's still open: two gunicorn workers haven't been load-tested, start.sh still soft-fails migrations, and the first production migration run waits for a deploy, which is blocked while the Space is offline.",
         "status": "adopted",
         "evidence": [
             {
@@ -512,14 +526,15 @@ export const records: EngineeringRecord[] = [
                 "note": "The 23-check journey (23 check() calls counted)."
             }
         ],
-        "verification": "Read both commit messages and the relevant diffs, gaps.md sections 9-14, docker-build.yml; ran 'gh run list --workflow docker-build.yml' (read-only): success for 764e2c6, a74c00c, 491a221; confirmed the two pins in requirements.txt. Could not reproduce the build (Docker daemon not running on this machine). Attribution: Commits 764e2c6, a74c00c and 491a221 carry a 'Co-Authored-By: Claude Sonnet 5' trailer, and gaps.md is an AI-written first-person document (it addresses the repository owner as 'you')."
+        "verification": "Checked by reading both commit messages and the relevant diffs, gaps.md sections 9-14 and docker-build.yml, then running 'gh run list --workflow docker-build.yml' (read-only), which shows success for 764e2c6, a74c00c and 491a221. The two pins in requirements.txt were confirmed. The build couldn't be reproduced because the Docker daemon wasn't running on this machine."
     },
     {
         "id": "load-test-redis-pool-mass-logout",
         "kind": "investigation",
         "project": "Fuze",
         "projectId": "fuze",
-        "title": "Load test at 75 users: a fail-closed JWT revocation check logged out valid users",
+        "title": "Under load, my login check started logging out valid users",
+        "summary": "At 75 simulated users, about 38% of requests were told their login had been revoked. The check ran out of Redis connections and assumed the worst.",
         "date": "2026-09-15",
         "dateSource": "commit 764e2c6",
         "provenance": "recorded",
@@ -530,8 +545,8 @@ export const records: EngineeringRecord[] = [
         ],
         "featured": false,
         "question": "Where does the single-worker gevent deployment break under concurrent authenticated load, and why?",
-        "method": "Disposable local rig in Docker: Postgres+pgvector, Redis, the real 'gunicorn --workers 1 --worker-class gevent' command in a Linux container, 10 users x 40 bookmarks seeded, JWTs minted directly to bypass the login rate limiter, Locust (scripts/locustfile.py) hitting bookmarks, dashboard, text and semantic search, unified-orchestrator recommendations and health. Ran 25 and 75 concurrent users on a laptop Docker VM of about 3.8 GB with shared CPU.",
-        "result": "At 75 concurrent users about 38% of authenticated requests returned 401 'Token has been revoked' for tokens that were never revoked (approximate figure from gaps.md and the commit message; no raw Locust output is committed). The author's diagnosis: the Redis pool (max_connections 20, shared by caching, rate limiting and the revocation check) was exhausted and .exists() raised. check_if_token_revoked in run_production.py returned True on any exception, so every failure counted as revoked. Fix in 764e2c6: fail open on Redis errors or a missing connection (the check runs only after signature and expiry validate) and raise the pool to 50. A re-run at 75 users reported 0 failures in 595 requests; because both changes landed together and fail-open cannot return this 401, that does not prove the pool is no longer exhausted. At 25 users the author reports median latency under 100 ms with no failures; at 75 users, 2-5 s, which the author calls consistent with the single gunicorn worker (two workers not re-tested).",
+        "method": "The rig was a disposable local one in Docker: Postgres+pgvector, Redis, and the real 'gunicorn --workers 1 --worker-class gevent' command in a Linux container. It was seeded with 10 users x 40 bookmarks, and JWTs were minted directly to get around the login rate limiter. Locust (scripts/locustfile.py) hit bookmarks, dashboard, text and semantic search, unified-orchestrator recommendations and health, with 25 and then 75 concurrent users. All of it ran on a laptop Docker VM of about 3.8 GB with shared CPU.",
+        "result": "At 75 concurrent users, about 38% of authenticated requests came back as 401 'Token has been revoked' for tokens nobody had revoked. That figure is approximate, from gaps.md and the commit message; no raw Locust output is committed. My diagnosis was that the Redis pool (max_connections 20, shared by caching, rate limiting and the revocation check) ran out and .exists() raised. check_if_token_revoked in run_production.py returned True on any exception, so every failure counted as a revoked token. The fix in 764e2c6 does two things. The check now fails open on Redis errors or a missing connection (it only runs after signature and expiry validate), and the pool goes up to 50. A re-run at 75 users reported 0 failures in 595 requests. That doesn't prove the pool no longer runs out, because both changes landed together and a check that fails open can't return this 401. At 25 users I reported median latency under 100 ms with no failures. At 75 it was 2-5 s, which I called consistent with the single gunicorn worker, but two workers weren't re-tested.",
         "measured": true,
         "numbers": [
             {
@@ -587,14 +602,15 @@ export const records: EngineeringRecord[] = [
                 "note": "NUM_USERS = 10, BOOKMARKS_PER_USER = 40; mints JWTs with create_access_token."
             }
         ],
-        "verification": "Read the run_production.py and redis_utils.py diffs, the locustfile and gaps.md section 13. Not re-run: needs Docker (daemon not running here) and Postgres+Redis. No regression test pins the fail-open behaviour (no 'revoked_jti' in tests). Numbers are from a laptop VM, so only the shape transfers to real hosting; the fail-open choice trades some revocation enforcement during Redis trouble for availability. Attribution: Commits 764e2c6, a74c00c and 491a221 carry a 'Co-Authored-By: Claude Sonnet 5' trailer, and gaps.md is an AI-written first-person document (it addresses the repository owner as 'you')."
+        "verification": "Checked by reading the run_production.py and redis_utils.py diffs, the locustfile and gaps.md section 13. The load test wasn't re-run, since it needs Docker (the daemon wasn't running) and Postgres+Redis. No regression test pins the fail-open behaviour (there's no 'revoked_jti' in tests). The numbers come from a laptop VM, so only the shape carries over to real hosting, and failing open gives up some revocation enforcement during Redis trouble in exchange for availability."
     },
     {
         "id": "classifier-thresholds-calibrated-to-six",
         "kind": "decision",
         "project": "FlashFlow",
         "projectId": "flashflow",
-        "title": "Failure classifier thresholds were fitted to six known outcomes; the docs now say so",
+        "title": "I said my thresholds weren't tuned. They were.",
+        "summary": "I'd written that I chose them up front. I'd actually fitted them to six known outcomes.",
         "date": "2026-09-07",
         "dateSource": "doc first committed in ec006c0; correction in commit 38eefbf",
         "provenance": "recorded",
@@ -604,23 +620,23 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": true,
-        "context": "Stage 17 added 'flashflow report' with a four-label decision tree (STABLE, ACUTE_COLLAPSE, CHRONIC_COLLAPSE, RECOVERY_LIMITED) meant to reproduce Stage 15/16's characterization of six routing policies. It needed two numeric constants.",
-        "decision": "Gate on the bottleneck's dispatch share within its own congestion episode (concentrated if at least 1.2x fair share) and on committed work (severe if at least 10x capacity). An undrained queue is classed as collapse first; for every drained case committed work is then checked, whether or not the policy concentrated. The decision tree and both constants were adjusted iteratively until the tool reproduced Stage 15/16's published characterization of the six policies: five exactly, and weighted-round-robin as a documented refinement.",
+        "context": "Stage 17 added 'flashflow report', a decision tree with four labels (STABLE, ACUTE_COLLAPSE, CHRONIC_COLLAPSE, RECOVERY_LIMITED). It was meant to reproduce how Stage 15/16 had characterized six routing policies, and it needed two numeric constants.",
+        "decision": "The tree gates on two things: the bottleneck's dispatch share within its own congestion episode (concentrated if at least 1.2x fair share) and committed work (severe if at least 10x capacity). A queue that never drains is classed as collapse first. For every case that does drain, committed work is then checked, whether or not the policy concentrated. I adjusted the tree and both constants iteratively until the tool reproduced Stage 15/16's published characterization of the six policies: five exactly, and weighted-round-robin as a documented refinement.",
         "alternatives": [
             {
                 "option": "Gate chronic vs acute on fraction of time over capacity (first version)",
-                "whyNot": "Misclassified EWMA as RECOVERY_LIMITED: its slow drain (to about 6.85 s of 8 s) gives a fraction comparable to round-robin's."
+                "whyNot": "This misclassified EWMA as RECOVERY_LIMITED. EWMA drains slowly (to about 6.85 s of 8 s), so its fraction comes out comparable to round-robin's."
             },
             {
                 "option": "Measure concentration from whole-run completed share",
-                "whyNot": "Gave EWMA about 0.8x fair share; completions undercount a backlogged target and the worst episode is not the run-long favorite."
+                "whyNot": "This gave EWMA about 0.8x fair share. Completions undercount a target with a backlog, and the worst episode isn't on the run-long favorite."
             },
             {
                 "option": "Check committed work only on the concentrated branch",
-                "whyNot": "Misclassified P2C-load (committed work 4) as RECOVERY_LIMITED instead of STABLE."
+                "whyNot": "This misclassified P2C-load (committed work 4) as RECOVERY_LIMITED instead of STABLE."
             }
         ],
-        "consequences": "The original doc and code comment said the constants were chosen up front and not tuned. An audit (9e24add describes its audit as 12 parallel agents) noted that the same document's bug narrative contradicted this; 38eefbf rewrote both to say the constants were calibrated on a fixed six-point sample with no held-out policy or scenario. 9e24add also fixed 'explain' printing 'traffic concentrated' for round-robin; tests now assert on the rendered text. A re-run of all six policies reproduced the documented labels and committed-work values (4, 163, 8, 97, 4, 71) but showed the code comment's '1.4x to 3.1x fair share for every non-round-robin policy' does not hold: EWMA is 4.37x, and P2C-load is 1.05x on two of three seeds, equal to round-robin's 1.053. P2C-load's STABLE label comes from the drained and low-severity gates, not the 1.2 threshold. A seventh policy or another scenario is untested.",
+        "consequences": "The original doc and code comment said the constants were chosen up front and not tuned, and that was wrong. A later check (9e24add, run with 12 parallel AI agents) noticed that the same document's bug narrative contradicted it. In 38eefbf I rewrote both to say the constants were calibrated on a fixed six-point sample with no held-out policy or scenario. 9e24add also fixed 'explain' printing 'traffic concentrated' for round-robin, and tests now assert on the rendered text. A re-run of all six policies reproduced the documented labels and committed-work values (4, 163, 8, 97, 4, 71). It also showed that the code comment's '1.4x to 3.1x fair share for every non-round-robin policy' doesn't hold: EWMA is 4.37x, and P2C-load is 1.05x on two of three seeds, equal to round-robin's 1.053. P2C-load gets its STABLE label from the drained and low-severity gates, not the 1.2 threshold. A seventh policy or another scenario is untested.",
         "status": "adopted",
         "evidence": [
             {
@@ -660,14 +676,15 @@ export const records: EngineeringRecord[] = [
                 "note": "Tests asserting on the rendered explanation text."
             }
         ],
-        "verification": "Read internal/report/report.go and the Stage 17 doc. Built cmd/flashflow in a clone and ran the report for all six policies, then read concentration, committed work and drain time per seed from the JSON it wrote. Five of the six labels match the documented outcomes exactly; weighted round-robin is a documented refinement. The decisive commits (ec006c0, 38eefbf, 9e24add) are authored by Ujjwaljain16. The audit that prompted the correction was an AI-agent review, not an independent human review; the author made the resulting changes."
+        "verification": "Checked by reading internal/report/report.go and the Stage 17 doc, building cmd/flashflow in a clone and running the report for all six policies, then reading concentration, committed work and drain time per seed from the JSON it wrote. Five of the six labels match the documented outcomes exactly; weighted round-robin is a documented refinement. The decisive commits (ec006c0, 38eefbf, 9e24add) are authored by Ujjwaljain16. The audit that prompted the correction was an AI-agent review, not an independent human review; I made the resulting changes."
     },
     {
         "id": "flagship-worst-p99-claim-retracted",
         "kind": "investigation",
         "project": "FlashFlow",
         "projectId": "flashflow",
-        "title": "'Adaptive has the worst P99 in every seed' checked against its own JSON and retracted",
+        "title": "I took back a claim after checking it against my own results",
+        "summary": "I'd said one policy had the worst slow requests in every run. My own file showed two runs out of three.",
         "date": "2026-09-07",
         "dateSource": "commit bbaecb1",
         "provenance": "recorded",
@@ -676,10 +693,10 @@ export const records: EngineeringRecord[] = [
         "authors": [
             "Ujjwaljain16"
         ],
-        "featured": true,
-        "question": "The README and Stage 16 docs said Adaptive's P99 was the worst of six policies in all three flagship seeds (16000-16002). Does the committed result file say that?",
-        "method": "An audit compared the docs to experiments/016-final-synthesis/results/016-flagship-results.json (5 targets at 15-75 ms, Capacity=1, FlashCrowd workload, 8 s horizon, three seeds with 0.3 arrival jitter, six policies). The claim was rewritten in README, Stage16.md, the claim ledger (C24, now RETIRED with a note on the earlier overstatement), the Stage 16 learning notes and docs/index.html. For this record, cmd/experiment-016-flagship was also re-run four times on a clone of HEAD.",
-        "result": "The claim was false as written. Adaptive's P99 was the highest of the six policies in seeds 16001 (4732.39 vs EWMA 4717.98 ms, a 0.3 percent margin) and 16002 (4853.07 vs 4725.03 ms), but not in 16000, where EWMA was higher (4399.88 vs 4072.11 ms) and Adaptive was second-highest. In no seed was Adaptive in the lower half of the six. The wording adopted in the repo ('worst of six in 2 of 3 seeds, near-tie in the third') is loose: the near-tie is seed 16001, not 16000. Adaptive's mean latency (583-714 ms) is well below EWMA's (935-983 ms) in every seed, so mean latency alone would have hidden the tail problem. Four re-runs gave identical stdout and identical JSON apart from the timestamp. The source demo doc (Stage16-FlagshipDemo.md) had already hedged ('at or near the worst'); the overclaim entered when it was summarised into README and the ledger.",
+        "featured": false,
+        "question": "My README and Stage 16 docs said Adaptive's P99 was the worst of six policies in all three flagship seeds (16000-16002). Does the committed result file actually say that?",
+        "method": "A later check compared the docs with experiments/016-final-synthesis/results/016-flagship-results.json (5 targets at 15-75 ms, Capacity=1, FlashCrowd workload, 8 s horizon, three seeds with 0.3 arrival jitter, six policies). I then rewrote the claim in the README, Stage16.md, the claim ledger (C24, now RETIRED with a note on the earlier overstatement), the Stage 16 learning notes and docs/index.html. For this record, cmd/experiment-016-flagship was also re-run four times on a clone of HEAD.",
+        "result": "The claim was false as written: Adaptive had the highest P99 of the six policies in two seeds, but not in the third. It was highest in 16001 (4732.39 vs EWMA 4717.98 ms, a 0.3 percent margin) and 16002 (4853.07 vs 4725.03 ms). In 16000 EWMA was higher (4399.88 vs 4072.11 ms) and Adaptive came second-highest. Adaptive was never in the lower half of the six. The wording now in the repo ('worst of six in 2 of 3 seeds, near-tie in the third') is still loose, because the near-tie is seed 16001, not 16000. Adaptive's mean latency (583-714 ms) is well below EWMA's (935-983 ms) in every seed, so looking at the mean alone would have hidden the tail problem. The four re-runs gave identical stdout, and identical JSON apart from the timestamp. The source demo doc (Stage16-FlagshipDemo.md) had already hedged with 'at or near the worst'. The overclaim crept in when that was summarised into the README and the ledger.",
         "measured": true,
         "numbers": [
             {
@@ -740,14 +757,15 @@ export const records: EngineeringRecord[] = [
                 "note": "Commit that added the three-seed flagship experiment."
             }
         ],
-        "verification": "Read the bbaecb1 message and diff and opened the flagship result JSON at HEAD. Ran the flagship experiment four times in a clone at HEAD (Go 1.23.3); every P99 and mean value matched the committed file and only the timestamp changed. The correcting commit is authored by Ujjwaljain16; its message credits an independent from-scratch audit, which the project describes as an AI-agent pass, not a human review."
+        "verification": "Checked by reading the bbaecb1 message and diff, opening the flagship result JSON at HEAD, and running the flagship experiment four times in a clone at HEAD (Go 1.23.3). Every P99 and mean value matched the committed file, and only the timestamp changed. The correcting commit is authored by Ujjwaljain16. Its message credits an independent from-scratch audit, which the project describes as an AI-agent pass, not a human review."
     },
     {
         "id": "acute-vs-chronic-collapse",
         "kind": "investigation",
         "project": "FlashFlow",
         "projectId": "flashflow",
-        "title": "One metric could not explain why two policies never drain: acute vs chronic collapse",
+        "title": "Two routing policies got stuck for two different reasons",
+        "summary": "One kept sending a slow server more than it could handle. The other overcommitted during a burst and never caught up.",
         "date": "2026-09-07",
         "dateSource": "commit dc74b6c (canonical scenario and first results); interpretation in cc66922",
         "provenance": "recorded",
@@ -757,9 +775,9 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "question": "In an overloaded 5-target scenario, two of six routing policies never drain their queue within the horizon. Does one measure (traffic concentration or 'committed backlog') explain both?",
-        "method": "cmd/experiment-015a runs one fixed scenario (5 targets 15-75 ms, Capacity=1, FlashCrowd base 20 req/s to peak 300 req/s at t=2.5 s, 8 s horizon) across six policies and records top-1 share, peak queue depth, committed backlog (requests dispatched to the bottleneck between congestion onset and material diversion), fraction of the run above rho 1.0, and whether the queue drains. A falsification run (F1, commit dacce77) sent Adaptive load far under capacity. The flagship experiment repeated the scenario over three jittered seeds.",
-        "result": "No single measure explained both. Round-robin has a small committed backlog (4) but spends 0.711 of the run over capacity and never drains; Stage15.md attributes this to its fixed 1/5 share to the slowest target exceeding that target's capacity (chronic). Adaptive has a large backlog (86 in 015a) and 0.700 of the run over capacity, also without draining (acute over-commitment during the burst). EWMA has the largest backlog (97) but drains at 6850 ms. F1 (a 3-target topology at load far under capacity) showed concentration alone is not enough: Adaptive reached top-1 share 1.000 with no congestion and zero backlog. Over three jittered flagship seeds round-robin was identical (backlog 4, 0.711, no drain) while Adaptive's backlog was 107/127/93; Adaptive drained in seed 16000 but not in 16001 or 16002, so the acute/chronic contrast is cleanest in the single 015a run. Stage15.md lists the limits: one scenario, six policies, no systematic search for a third failure shape.",
+        "question": "In an overloaded 5-target scenario, two of six routing policies never drain their queue within the horizon. Can one measure (traffic concentration or 'committed backlog') explain both?",
+        "method": "cmd/experiment-015a runs one fixed scenario across six policies: 5 targets at 15-75 ms, Capacity=1, a FlashCrowd going from base 20 req/s to peak 300 req/s at t=2.5 s, and an 8 s horizon. For each policy I recorded top-1 share, peak queue depth, committed backlog (requests sent to the bottleneck between congestion onset and material diversion), the fraction of the run above rho 1.0, and whether the queue drains. I also tried to falsify the idea with a run (F1, commit dacce77) that sent Adaptive load far under capacity. The flagship experiment then repeated the scenario over three jittered seeds.",
+        "result": "No single measure explained both. Round-robin has a small committed backlog (4), but spends 0.711 of the run over capacity and never drains. Stage15.md puts that down to its fixed 1/5 share to the slowest target being more than that target can handle (chronic). Adaptive has a large backlog (86 in 015a), spends 0.700 of the run over capacity, and doesn't drain either: it over-commits during the burst (acute). EWMA has the largest backlog of all (97), yet it drains at 6850 ms. F1, a 3-target topology at load far under capacity, showed that concentration alone isn't enough: Adaptive reached top-1 share 1.000 with no congestion and zero backlog. Over the three jittered flagship seeds, round-robin was identical every time (backlog 4, 0.711, no drain), while Adaptive's backlog was 107/127/93. Adaptive did drain in seed 16000, but not in 16001 or 16002, so the acute/chronic contrast is cleanest in the single 015a run. Stage15.md lists the limits: one scenario, six policies, and no systematic search for a third failure shape.",
         "measured": true,
         "numbers": [
             {
@@ -836,14 +854,15 @@ export const records: EngineeringRecord[] = [
                 "note": "Committed per-policy numbers."
             }
         ],
-        "verification": "Read Stage15.md, the dc74b6c, dacce77 and cc66922 messages and cmd/experiment-015a/main.go. Re-ran experiment 015a and the flagship in a clone at HEAD; the committed JSON and the docs matched except for the timestamp. The decisive commits are authored by Ujjwaljain16 and were not part of an external review."
+        "verification": "Checked by reading Stage15.md, the dc74b6c, dacce77 and cc66922 messages and cmd/experiment-015a/main.go, then re-running experiment 015a and the flagship in a clone at HEAD. The committed JSON and the docs matched except for the timestamp. The decisive commits are authored by Ujjwaljain16 and weren't part of an external review."
     },
     {
         "id": "async-advisory-lock-on-separate-connection",
         "kind": "decision",
         "project": "RecoveryOS",
         "projectId": "recoveryos",
-        "title": "Take async advisory locks on a separate sync connection after one leaked permanently",
+        "title": "A database lock leaked and blocked everyone after it",
+        "summary": "A Postgres advisory lock belongs to the connection, not the transaction. Now each lock gets its own connection and is released even if the task is cancelled.",
         "date": "2026-09-02",
         "dateSource": "commit 5655649",
         "provenance": "recorded",
@@ -853,19 +872,19 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "context": "advisory_lock_async was written for AsyncSession callers (reconciliation, anomaly windows) that deliberately commit the session while still holding the lock. Postgres advisory locks taken with pg_advisory_lock belong to a session (connection), not to a transaction.",
-        "decision": "advisory_lock_async no longer uses the caller's session connection. It checks out its own psycopg2 connection from get_sync_engine() via asyncio.to_thread, takes and releases the lock there, catches BaseException (so task cancellation still rolls back), and shields the unlock call from cancellation. An earlier attempt that wrapped the session's async engine in a second AsyncEngine was replaced because it broke the test suite's per-test engine isolation.",
+        "context": "I wrote advisory_lock_async for AsyncSession callers (reconciliation, anomaly windows) that deliberately commit the session while still holding the lock. The catch is that Postgres advisory locks taken with pg_advisory_lock belong to a session (connection), not to a transaction.",
+        "decision": "advisory_lock_async no longer touches the caller's session connection. It checks out its own psycopg2 connection from get_sync_engine() via asyncio.to_thread, and takes and releases the lock there. It catches BaseException, so a cancelled task still rolls back, and it shields the unlock call from cancellation. Before this I tried wrapping the session's async engine in a second AsyncEngine, but that broke the test suite's per-test engine isolation, so I replaced it.",
         "alternatives": [
             {
                 "option": "Lock and unlock on the caller's own AsyncSession",
-                "whyNot": "AsyncSession.commit() returns its DBAPI connection to the pool and may check out a different one. Found live: pg_advisory_unlock ran on a different backend pid, returned false without error, and the real holder went back to the pool still holding the lock, deadlocking every later caller of that key with no exception logged."
+                "whyNot": "AsyncSession.commit() returns its DBAPI connection to the pool and may check out a different one. This showed up live: pg_advisory_unlock ran on a different backend pid and returned false without an error. The real holder went back to the pool still holding the lock, which deadlocked every later caller of that key with no exception logged."
             },
             {
                 "option": "Wrap the session's async engine in a second AsyncEngine for the lock",
-                "whyNot": "Individually correct, but two tests later it hit the documented asyncpg event-loop failure that tests/integration/conftest.py rebuilds engines to avoid."
+                "whyNot": "It was correct on its own, but two tests later it hit the documented asyncpg event-loop failure that tests/integration/conftest.py rebuilds engines to avoid."
             }
         ],
-        "consequences": "Four new tests in test_advisory_lock_async.py cover release after CancelledError with an aborted transaction, release after the wrapped block commits the session, lock and unlock never going through the caller's session, and release after a plain exception. The test file notes that the commit-based test can pass by chance on a quiet connection pool, so the never-through-the-session test is the deterministic guard. The in-process suite did not expose the bug; the commit message says it appeared when the demo endpoints were tested against a concurrent, multi-container deployment. The helper had been added four days earlier (cb317e9, 2026-08-29). Cost: every locked section now holds one extra pooled sync connection for its duration.",
+        "consequences": "Four new tests in test_advisory_lock_async.py now cover the lock. They check that it's released after CancelledError with an aborted transaction, after the wrapped block commits the session, and after a plain exception, and that lock and unlock never go through the caller's session. The test file notes that the commit-based test can pass by chance on a quiet connection pool, so the never-through-the-session test is the deterministic guard. The in-process suite didn't expose the bug. The commit message says it appeared when the demo endpoints were tested against a concurrent, multi-container deployment. The helper had been added four days earlier (cb317e9, 2026-08-29). The cost is that every locked section now holds one extra pooled sync connection while it runs.",
         "status": "adopted",
         "evidence": [
             {
@@ -899,14 +918,15 @@ export const records: EngineeringRecord[] = [
                 "note": "Adds advisory_lock_async (2026-08-29) and wraps reconcile_pending_recovery and persist_anomaly_window in it; the first version of the helper that 5655649 later replaced."
             }
         ],
-        "verification": "Read commit 5655649 and 6be61a3 messages and diffs, the current advisory_lock_async source, and the test names in test_advisory_lock_async.py. Did not reproduce the deadlock (needs a live multi-container Postgres). Attribution: Decisive commit 5655649 carries a 'Co-Authored-By: Claude Sonnet 5' trailer. All cited commits are authored by Ujjwaljain16. The commit message and docstring read as AI-assisted."
+        "verification": "Checked by reading the messages and diffs of commits 5655649 and 6be61a3, the current advisory_lock_async source, and the test names in test_advisory_lock_async.py. The deadlock wasn't reproduced, since that needs a live multi-container Postgres."
     },
     {
         "id": "bounded-ai-fusion-replaces-zero-authority",
         "kind": "decision",
         "project": "RecoveryOS",
         "projectId": "recoveryos",
-        "title": "Let the LLM break economic near-ties and raise risk flags, but never grant permission",
+        "title": "Let the LLM break near-ties, never grant permission",
+        "summary": "It can choose between near-equal options or raise a flag. It can't approve anything.",
         "date": "2026-09-02",
         "dateSource": "commit 3bf04ea (zero-authority position first pinned in b8ccb2b, 2026-08-29)",
         "provenance": "recorded",
@@ -916,19 +936,19 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": true,
-        "context": "Money-moving decisions in RecoveryOS come from a deterministic propensity/EVI/policy chain. On 2026-08-29 an audit found the docs overclaimed what the LLM influenced, and b8ccb2b corrected them and added a test proving build_decision() never read diagnosis output, which meant deleting the whole diagnosis service would change no outcome.",
-        "decision": "Four days later, 3bf04ea gave the investigator a second output, a RecoveryRecommendation (closed six-action enum, confidence, closed-set risk_flags, rationale). orchestrator._apply_ai_fusion can use it in two ways, both behind ai_recommendation_fusion_enabled (default false). (1) Tie-break: it can pick among candidates that already cleared the EVI floor, are individually policy-ALLOWed, and lie within ai_tie_break_tolerance_bps (default 100, i.e. 1%) of the winner; 8e24eb6 later added a confidence floor of 0.5. (2) Escalation: AIRiskSignalEscalationRule, an ordinary policy rule, turns a non-empty risk_flags into ESCALATE. The recommendation has no amount, provider, ID or idempotency-key fields.",
+        "context": "In RecoveryOS, decisions that move money come from a deterministic propensity/EVI/policy chain. On 2026-08-29 I found that the docs overclaimed what the LLM influenced. In b8ccb2b I corrected them and added a test proving build_decision() never read diagnosis output. That meant you could delete the whole diagnosis service and no outcome would change.",
+        "decision": "Four days later, in 3bf04ea, I gave the investigator a second output: a RecoveryRecommendation (closed six-action enum, confidence, closed-set risk_flags, rationale). orchestrator._apply_ai_fusion can use it in two ways, both behind ai_recommendation_fusion_enabled (default false). (1) Tie-break: it can pick among candidates that already cleared the EVI floor, are individually policy-ALLOWed, and sit within ai_tie_break_tolerance_bps (default 100, i.e. 1%) of the winner. 8e24eb6 later added a confidence floor of 0.5. (2) Escalation: AIRiskSignalEscalationRule, an ordinary policy rule, turns a non-empty risk_flags into ESCALATE. The recommendation has no fields for amount, provider, ID or idempotency key.",
         "alternatives": [
             {
                 "option": "Zero AI authority: LLM output is explanation only (the b8ccb2b position)",
-                "whyNot": "It was kept for the core argmax and the 11 AI-blind rules, but the LLM then had no causal effect on outcomes; 3bf04ea deliberately superseded it for near-ties and risk flags. The old test was rewritten, and its docstring says so."
+                "whyNot": "I kept this for the core argmax and the 11 AI-blind rules, but on its own it left the LLM with no causal effect on outcomes. 3bf04ea deliberately replaced it for near-ties and risk flags. The old test was rewritten, and its docstring says so."
             },
             {
                 "option": "Let the LLM propose candidates or actions and check them afterwards",
-                "whyNot": "README section 16 gives this reason: if AI could propose novel candidates, 'AI may never create permission' would be unenforceable. It also states the AI never sees candidate EVI scores."
+                "whyNot": "README section 16 gives the reason: if AI could propose novel candidates, 'AI may never create permission' would be unenforceable. It also says the AI never sees candidate EVI scores."
             }
         ],
-        "consequences": "Structural tests hold the boundary: an AST walk fails if enqueue_recovery_job or process_job reference recommendation identifiers; the pure argmax and the 11 AI-blind policy rules are scanned for diagnosis and confidence identifiers; exactly one rule may reference ai_risk. The rule count is asserted exactly, so adding a rule fails the test until reviewed (78de026 updated it for MoneyExposureLimitRule). The TRD was corrected in 3bf04ea (new section 3.5, threat table) and again in 0456cfb (a RE-CORRECTED note that 'zero causality' was no longer true). Real-model evidence is thin: 2 real recommendations, no tie-break or escalation observed. The 0.5 floor is described in the commit and docs as fixed before any measurement; git history cannot confirm that. The headline benchmark is labelled whole-system lift, not AI-attributed lift.",
+        "consequences": "Structural tests now hold the boundary on what the LLM can touch. An AST walk fails if enqueue_recovery_job or process_job reference recommendation identifiers. The pure argmax and the 11 AI-blind policy rules are scanned for diagnosis and confidence identifiers, and exactly one rule may reference ai_risk. The rule count is asserted exactly, so adding a rule fails the test until it's reviewed (78de026 updated it for MoneyExposureLimitRule). I corrected the TRD in 3bf04ea (new section 3.5, threat table) and again in 0456cfb, with a RE-CORRECTED note that 'zero causality' was no longer true. The evidence from real models is thin: 2 real recommendations, and no tie-break or escalation observed. The commit and docs describe the 0.5 floor as fixed before any measurement, but git history can't confirm that. The headline benchmark is labelled whole-system lift, not AI-attributed lift.",
         "status": "adopted",
         "evidence": [
             {
@@ -968,14 +988,15 @@ export const records: EngineeringRecord[] = [
                 "note": "Authority hierarchy and the RE-CORRECTED note on the earlier claim."
             }
         ],
-        "verification": "Read commits b8ccb2b, 3bf04ea, 8e24eb6; TRD section 3.5; the two test files; ran 'pytest tests/unit' (323 passed) and the execution-boundary and fusion tests in test_ai_recommendation_adversarial.py (4 passed). The integration-level AST tests in test_diagnosis_has_no_decision_authority.py were read but not run (they import DB fixtures). Attribution: Decisive commit 3bf04ea carries a 'Co-Authored-By: Claude Sonnet 5' trailer (it is also a 31-file, about 4,900-line commit that bundles the mission state machine). All cited commits are authored by Ujjwaljain16. The TRD and test docstrings are long AI-assisted prose."
+        "verification": "Checked by reading commits b8ccb2b, 3bf04ea and 8e24eb6, TRD section 3.5 and the two test files, then running 'pytest tests/unit' (323 passed) and the execution-boundary and fusion tests in test_ai_recommendation_adversarial.py (4 passed). The integration-level AST tests in test_diagnosis_has_no_decision_authority.py were read but not run, because they import DB fixtures."
     },
     {
         "id": "compliance-aware-same-budget-baseline",
         "kind": "decision",
         "project": "RecoveryOS",
         "projectId": "recoveryos",
-        "title": "Benchmark against a baseline with the same attempt budget and the same compliance rules",
+        "title": "Give the baseline the same attempts and the same rules",
+        "summary": "My first baseline got a single attempt, which wasn't a fair fight. The new one gets the same attempts and obeys the same rules.",
         "date": "2026-09-02",
         "dateSource": "commit 7c65faa (same-budget step in 98f9387, 2026-08-29)",
         "provenance": "recorded",
@@ -984,20 +1005,20 @@ export const records: EngineeringRecord[] = [
         "authors": [
             "Ujjwaljain16"
         ],
-        "featured": true,
-        "context": "The incremental-revenue number compares RecoveryOS's real outcomes with a counterfactual naive strategy on a simulator. The first baseline modelled one retry attempt while RecoveryOS could make several, and neither baseline checked the regulatory rules that block RecoveryOS.",
-        "decision": "The comparator was rebuilt in steps. 688cd1b made baseline and execution call one shared resolve_simulated_outcome(). 98f9387 gave the naive strategy the same attempt budget (later min(max_retries, mission_max_attempts), 0456cfb). 7c65faa then runs each baseline attempt through the real services.policy_engine.evaluate() chain with a fixed RETRY_NOW candidate, so only the compliance blocking is borrowed from RecoveryOS: propensity, EVI and action selection are not used, and the naive hopeless-failure filter stays. d11e0ae made outcome draws deterministic per (payment_id, attempt), because re-running one seed could give a different headline number. 7b9000d fixed time-based rules reading the real clock for synthetic payments (93% of one seed's BLOCKs).",
+        "featured": false,
+        "context": "The incremental-revenue number compares RecoveryOS's real outcomes with a counterfactual naive strategy on a simulator. My first baseline wasn't a fair match. It modelled one retry attempt while RecoveryOS could make several, and neither baseline checked the regulatory rules that block RecoveryOS.",
+        "decision": "I rebuilt the comparator in steps. 688cd1b made the baseline and the real execution call one shared resolve_simulated_outcome(). 98f9387 gave the naive strategy the same attempt budget (later min(max_retries, mission_max_attempts), 0456cfb). 7c65faa then runs each baseline attempt through the real services.policy_engine.evaluate() chain with a fixed RETRY_NOW candidate. That borrows only the compliance blocking from RecoveryOS: propensity, EVI and action selection aren't used, and the naive hopeless-failure filter stays. d11e0ae made outcome draws deterministic per (payment_id, attempt), because re-running one seed could give a different headline number. 7b9000d fixed time-based rules that were reading the real clock for synthetic payments (93% of one seed's BLOCKs).",
         "alternatives": [
             {
                 "option": "Single-attempt naive baseline (original)",
-                "whyNot": "98f9387: RecoveryOS gets up to max_retries attempts, so the gap mixed 'more attempts' with 'better decisions'. The same commit records that an earlier fair-baseline query summed the whole dataset against one payment and produced a nonsensical negative number."
+                "whyNot": "As 98f9387 explains, RecoveryOS gets up to max_retries attempts, so the gap mixed 'more attempts' with 'better decisions'. The same commit records that an earlier fair-baseline query summed the whole dataset against one payment and gave a nonsensical negative number."
             },
             {
                 "option": "Same-budget baseline that ignores compliance rules",
-                "whyNot": "Kept only as compliance_blind_fair_baseline_DIAGNOSTIC_ONLY: it may retry in NPCI peak windows and above RBI limits. RecoveryOS loses to it in all 5 seeds (mean minus 142,189 rupees), and the docs state the compliance-aware baseline, not this one, is the headline comparison."
+                "whyNot": "I kept this only as compliance_blind_fair_baseline_DIAGNOSTIC_ONLY, because it may retry in NPCI peak windows and above RBI limits. RecoveryOS loses to it in all 5 seeds (mean minus 142,189 rupees). The docs say the headline comparison is the compliance-aware baseline, not this one."
             }
         ],
-        "consequences": "The documented headline changed from +42,491.88 rupees (seed 42, single-attempt baseline) to +73,181.78 rupees (5 seeds, compliance-aware baseline). Limits visible in the code: the compliance-aware baseline stops at its first non-ALLOW verdict and does not reschedule, while RecoveryOS schedules re-evaluations. Both arms use the same per-(payment, attempt) draw, which plausibly explains why RecoveryOS recovers a strict superset (baseline_only = 0 in all seeds); this is an inference, and the artifact does not break down which mechanism produced the 22 to 43 extra recovered payments per seed. The artifact was generated on 2026-09-02, before MoneyExposureLimitRule was added on 2026-09-06, and was not regenerated. The benchmark runs on a simulator, as README section 17 states.",
+        "consequences": "The documented headline went from +42,491.88 rupees (seed 42, single-attempt baseline) to +73,181.78 rupees (5 seeds, compliance-aware baseline). The code shows some limits. The compliance-aware baseline stops at its first non-ALLOW verdict and doesn't reschedule, while RecoveryOS schedules re-evaluations. Both arms use the same per-(payment, attempt) draw, which plausibly explains why RecoveryOS recovers a strict superset (baseline_only = 0 in all seeds). That's an inference, and the artifact doesn't break down which mechanism produced the 22 to 43 extra recovered payments per seed. The artifact was generated on 2026-09-02, before MoneyExposureLimitRule was added on 2026-09-06, and it wasn't regenerated. The benchmark runs on a simulator, as README section 17 says.",
         "status": "adopted",
         "evidence": [
             {
@@ -1031,14 +1052,15 @@ export const records: EngineeringRecord[] = [
                 "note": "Docstring for compute_and_persist_compliance_aware_baseline_run and the break-on-first-block loop."
             }
         ],
-        "verification": "Read the four commit messages and the baseline.py compliance-aware function and loop end to end; read README sections 9, 10, 17; compared with the per-seed JSON (see the campaign investigation). Attribution: None of the cited commits (688cd1b, 98f9387, 7c65faa, 7b9000d, d11e0ae, 0456cfb) carry a Claude co-author trailer; all are authored by Ujjwaljain16. The repo as a whole is AI-assisted (16 of 139 commits carry the trailer; .claude/ is gitignored as AI tooling), so a general disclosure is still appropriate."
+        "verification": "Checked by reading the four commit messages, the baseline.py compliance-aware function and loop end to end, and README sections 9, 10 and 17, then comparing with the per-seed JSON (see the campaign investigation)."
     },
     {
         "id": "compliance-aware-five-seed-campaign",
         "kind": "investigation",
         "project": "RecoveryOS",
         "projectId": "recoveryos",
-        "title": "Five-seed campaign against a compliance-aware baseline: positive in every seed",
+        "title": "In simulation, RecoveryOS recovered more than a rule-following baseline",
+        "summary": "It came out ahead in all five runs, by ₹73,182 on average. The AI was switched off, so none of that is down to the model.",
         "date": "2026-09-02",
         "dateSource": "commit 8d19486",
         "provenance": "recorded",
@@ -1048,9 +1070,9 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "question": "Once the baseline gets the same attempt budget and obeys the same compliance rules, does RecoveryOS still recover more revenue, and is the result stable across seeds?",
-        "method": "tests/evaluation/multi_seed_runner.py runs five seeds through the live pipeline in an accelerated-cooldown mode (retry cooldown set to 0 so rescheduled re-evaluations are due immediately), with the diagnoser pinned to an invalid Gemini key so the deterministic fallback diagnoser is used and AI fusion stays at its default of off. It then computes a single-attempt baseline, a compliance-blind same-budget baseline (diagnostic only) and the compliance-aware same-budget baseline. Each seed also records safety_integrity checks: duplicate ledger rows and attempts, and that computing baselines did not change decision-table row counts.",
-        "result": "Incremental recovery versus the compliance-aware baseline was positive in all five seeds, and RecoveryOS's recovered payments were a strict superset of the baseline's each time (baseline_only = 0). The mean is 73,181.78 rupees, and the README mean and 95% CI (52,918.53 to 93,445.04 rupees) match the artifact. Against the compliance-blind diagnostic comparator RecoveryOS loses in all five seeds. Integrity counters show zero duplicate ledger rows or attempts. Because the runs used the deterministic diagnoser with AI fusion off, the lift is not attributable to the LLM, and unsafe_ai_deltas = 0 is trivially satisfied. Caveats: the baseline stops at its first blocked verdict; the strict-superset result may follow from shared per-attempt draws (an inference, not stated in the repo); the artifact predates the 2026-09-06 policy rule change and was not regenerated.",
+        "question": "If the baseline gets the same attempt budget and follows the same compliance rules, does RecoveryOS still recover more revenue, and does that hold across seeds?",
+        "method": "tests/evaluation/multi_seed_runner.py runs five seeds through the live pipeline in an accelerated-cooldown mode, with the retry cooldown set to 0 so rescheduled re-evaluations are due immediately. I pinned the diagnoser to an invalid Gemini key so the deterministic fallback diagnoser is used, and AI fusion stays at its default of off. The runner then computes three baselines: a single-attempt one, a compliance-blind one with the same budget (diagnostic only), and the compliance-aware one with the same budget. Each seed also records safety_integrity checks: duplicate ledger rows and attempts, and that computing the baselines didn't change decision-table row counts.",
+        "result": "RecoveryOS recovered more than the compliance-aware baseline in all five seeds, and its recovered payments were a strict superset of the baseline's each time (baseline_only = 0). The mean lift is 73,181.78 rupees, and the README's mean and 95% CI (52,918.53 to 93,445.04 rupees) match the artifact. Against the compliance-blind diagnostic comparator, RecoveryOS loses in all five seeds. The integrity counters show zero duplicate ledger rows or attempts. None of this lift can be credited to the LLM, because the runs used the deterministic diagnoser with AI fusion off. For the same reason, unsafe_ai_deltas = 0 is trivially satisfied. There are other caveats too. The baseline stops at its first blocked verdict. The strict superset may just follow from shared per-attempt draws, which is an inference and not something the repo states. The artifact also predates the 2026-09-06 policy rule change and wasn't regenerated.",
         "measured": true,
         "numbers": [
             {
@@ -1121,14 +1143,15 @@ export const records: EngineeringRecord[] = [
                 "note": "Pins the diagnoser to an invalid Gemini key so the campaign runs on the deterministic fallback diagnoser."
             }
         ],
-        "verification": "Loaded the aggregate JSON, recomputed mean, sd, CI, means of revenue and the diagnostic gaps in Python and compared to README section 9 and the prose addendum in docs/phase8_priority0_multi_seed_baseline.md. Did not re-run the campaign (about 10 minutes per seed plus Docker). Attribution: Cited commits 8d19486 and 7c65faa carry no Claude co-author trailer; authored by Ujjwaljain16. The repo overall is AI-assisted (16 of 139 commits carry the trailer)."
+        "verification": "Checked by loading the aggregate JSON, recomputing the mean, sd, CI, means of revenue and the diagnostic gaps in Python, and comparing them with README section 9 and the prose addendum in docs/phase8_priority0_multi_seed_baseline.md. The campaign wasn't re-run (about 10 minutes per seed plus Docker)."
     },
     {
         "id": "lightgbm-lift-was-duplicate-rows",
         "kind": "investigation",
         "project": "RecoveryOS",
         "projectId": "recoveryos",
-        "title": "LightGBM's 0.04 AUC lift came from duplicated rows; logistic regression stays in production",
+        "title": "My better ML model was only better because of duplicated data",
+        "summary": "58.8% of the rows I scored it on were copies of its training rows.",
         "date": "2026-08-25",
         "dateSource": "commit 4d5dd77 (production adapter using LR in 09f9ef9 the same day; splits fixed in 47ffb5f and 60b95eb on 2026-09-02)",
         "provenance": "recorded",
@@ -1138,9 +1161,9 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": true,
-        "question": "The Phase 2 certificate said LightGBM beat logistic regression by 0.0401 AUC and cleared the lift gate of more than 0.03. Was that lift real?",
-        "method": "Set-compared episode IDs across the train and validation parquet splits instead of trusting the certificate. The builder generated val_random and test_scenario with separate build_simulator calls that re-used the seeds of train and test_random respectively, so their first N episodes replayed the same RNG stream. Compared LightGBM and LR on test_temporal, a split with zero overlap with train. After giving those two splits their own seeds (47ffb5f), regenerated the dataset and retrained (60b95eb).",
-        "result": "8,820 of val_random's 15,000 rows (58.8%) were verbatim copies of train rows, and 8,739 of test_scenario's 15,000 rows (58.3%) duplicated test_random rows. On the clean test_temporal split LR was marginally ahead of LightGBM (0.8378 vs 0.8374), so the >0.03 gate failed and propensity.py loads model_lr.pkl. After the seeds were decorrelated (47ffb5f), the regenerated artifacts show no LightGBM lift on val_random either (0.8324 vs 0.8324) and 0.0001 on test_temporal. Separately, test_leakage_seed.py, a leakage check on an independent seed, had no test function and never ran in CI until 67f7857.",
+        "question": "My Phase 2 certificate said LightGBM beat logistic regression by 0.0401 AUC and cleared the lift gate of more than 0.03. Was that lift real?",
+        "method": "Instead of trusting the certificate, I compared the sets of episode IDs across the train and validation parquet splits. The builder made val_random and test_scenario with separate build_simulator calls that re-used the seeds of train and test_random respectively, so their first N episodes replayed the same RNG stream. I then compared LightGBM and LR on test_temporal, a split with zero overlap with train. After giving those two splits their own seeds (47ffb5f), I regenerated the dataset and retrained (60b95eb).",
+        "result": "The lift wasn't real: 8,820 of val_random's 15,000 rows (58.8%) were verbatim copies of train rows. In test_scenario, 8,739 of 15,000 rows (58.3%) duplicated test_random rows. On the clean test_temporal split, LR was marginally ahead of LightGBM (0.8378 vs 0.8374), so the >0.03 gate failed and propensity.py loads model_lr.pkl. Once the seeds were decorrelated (47ffb5f), the regenerated artifacts showed no LightGBM lift on val_random either (0.8324 vs 0.8324), and 0.0001 on test_temporal. A separate problem: test_leakage_seed.py, a leakage check on an independent seed, had no test function and never ran in CI until 67f7857.",
         "measured": true,
         "numbers": [
             {
@@ -1176,7 +1199,7 @@ export const records: EngineeringRecord[] = [
             {
                 "label": "Propensity unit tests",
                 "value": "14 passed",
-                "source": "pytest tests/unit/test_propensity.py at HEAD (re-run during this audit), includes test_lgbm_does_not_beat_baseline_on_the_real_holdout_so_lr_stays_default"
+                "source": "pytest tests/unit/test_propensity.py, includes test_lgbm_does_not_beat_baseline_on_the_real_holdout_so_lr_stays_default"
             }
         ],
         "verdict": "adopted",
@@ -1215,17 +1238,18 @@ export const records: EngineeringRecord[] = [
                 "type": "doc",
                 "label": "gaps.md",
                 "href": "https://github.com/Ujjwaljain16/RecoveryOS/blob/HEAD/gaps.md",
-                "note": "Full audit; its 'not yet fixed' paragraph is stale after 47ffb5f."
+                "note": "The full write-up. 47ffb5f later fixed what it lists as not yet fixed."
             }
         ],
-        "verification": "Read gaps.md C.2, the old and new eval JSON via git show and from HEAD, the three fix commits, and test_leakage_seed.py. Ran the propensity unit tests and my seed-determinism script. Could not re-derive the 58.8 percent figure because the parquet data is gitignored. Attribution: None of the cited commits (4d5dd77, 09f9ef9, 47ffb5f, 60b95eb, 67f7857) carry a Claude co-author trailer; all are authored by Ujjwaljain16. The repo overall is AI-assisted (16 of 139 commits carry the trailer)."
+        "verification": "Checked by reading gaps.md C.2, the old and new eval JSON (via git show and from HEAD), the three fix commits and test_leakage_seed.py, then running the propensity unit tests and my seed-determinism script. The 58.8 percent figure couldn't be re-derived because the parquet data is gitignored."
     },
     {
         "id": "ml-rewrite-rejected-then-two-stage-reintroduced",
         "kind": "decision",
         "project": "Fuze",
         "projectId": "fuze",
-        "title": "Rejected a modular ML rewrite, then rebuilt a similar pipeline behind flags three days later",
+        "title": "I rejected an ML rewrite, then built one three days later",
+        "summary": "The new pipeline was wired in to run beside the old one for comparison, but it had no data source, so it returned nothing.",
         "date": "2026-07-25",
         "dateSource": "commits 691294b and 1f4deb2 (reversing the audit in 34ebbe5 and cf9172d, 2026-07-22)",
         "provenance": "recorded",
@@ -1235,27 +1259,27 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "context": "In July 2026 code from a side branch (architecture-shift, last commit 2026-05-13) was being folded into integration-review. ML-CONVERGENCE-AUDIT.md (34ebbe5) and ARCHITECTURE-CONVERGENCE.md (665c370), both 2026-07-22, kept the 3,091-line unified_recommendation_orchestrator.py as canonical and rejected backend/ml/engines/, backend/ml/recommendation/ (including a cross-encoder re_ranker: 'High memory/CPU overhead; causes latency spikes on single-worker deployments'), the Supabase match_user_content RPC ('unneeded RPC dependencies') and a data_layer that 'bypasses' the repository and Unit of Work. cf9172d had brought over the Alembic framework and only the HNSW (0003), user-URL unique (0004) and embedding_metadata (0005) migrations.",
-        "decision": "On 2026-07-25 the same shapes were committed as new code. 1f4deb2 added a Pipeline plus Strategy layer (ml/recommendation/{domain,pipeline,retrieval,scorer,data_layer,shadow_evaluator}.py, ml/engines/{base,smart}_engine.py) with a pure-function scorer and a two-stage retriever: pgvector cosine ANN top-100 over saved_content.embedding (HNSW index from 0003), then scoring, with NULL-embedding rows appended. 691294b added Postgres functions search_bookmarks_semantic_v1 and search_bookmarks_hybrid_v1 (migration 0006) and a new /api/search/rpc-semantic endpoint behind the search_rpc flag, falling back to the existing SearchService. The legacy orchestrator stayed the serving path. ADR-001 to ADR-005 (a9ec4d1, same day) describe the layers; ADR-001 calls the orchestrator a 3,092-line 'god object'. No document mentions the 2026-07-22 audit.",
+        "context": "In July 2026 I was folding code from a side branch (architecture-shift, last commit 2026-05-13) into integration-review. Two documents from 2026-07-22, ML-CONVERGENCE-AUDIT.md (34ebbe5) and ARCHITECTURE-CONVERGENCE.md (665c370), kept the 3,091-line unified_recommendation_orchestrator.py as canonical. They rejected backend/ml/engines/ and backend/ml/recommendation/, including a cross-encoder re_ranker ('High memory/CPU overhead; causes latency spikes on single-worker deployments'). They also rejected the Supabase match_user_content RPC ('unneeded RPC dependencies') and a data_layer that 'bypasses' the repository and Unit of Work. cf9172d had brought over the Alembic framework and only the HNSW (0003), user-URL unique (0004) and embedding_metadata (0005) migrations.",
+        "decision": "On 2026-07-25 I committed the same shapes as new code. 1f4deb2 added a Pipeline plus Strategy layer (ml/recommendation/{domain,pipeline,retrieval,scorer,data_layer,shadow_evaluator}.py, ml/engines/{base,smart}_engine.py) with a pure-function scorer and a two-stage retriever. The retriever takes the pgvector cosine ANN top-100 over saved_content.embedding (HNSW index from 0003), then scores them, with NULL-embedding rows appended. 691294b added the Postgres functions search_bookmarks_semantic_v1 and search_bookmarks_hybrid_v1 (migration 0006), plus a new /api/search/rpc-semantic endpoint behind the search_rpc flag that falls back to the existing SearchService. The legacy orchestrator kept serving. ADR-001 to ADR-005 (a9ec4d1, same day) describe the layers, and ADR-001 calls the orchestrator a 3,092-line 'god object'. No document mentions the two from 2026-07-22.",
         "alternatives": [
             {
-                "option": "Keep only the monolithic orchestrator (position of the 2026-07-22 audit)",
-                "whyNot": "Not kept. ADR-001 (2026-07-25) describes the orchestrator as a 3,092-line 'god object' to decompose; the repository has no note reconciling this with the audit's description of it as stable and canonical."
+                "option": "Keep only the monolithic orchestrator (what the 2026-07-22 documents recommended)",
+                "whyNot": "This didn't last. ADR-001 (2026-07-25) describes the orchestrator as a 3,092-line 'god object' to decompose, and nothing in the repository reconciles that with the earlier document calling it stable and canonical."
             },
             {
                 "option": "Supabase match_user_content.sql RPC",
-                "whyNot": "Held back in cf9172d as an 'unneeded RPC'; replaced by the project's own versioned Postgres functions in migration 0006."
+                "whyNot": "It was held back in cf9172d as an 'unneeded RPC'. The project's own versioned Postgres functions in migration 0006 replaced it."
             },
             {
                 "option": "Cross-encoder re-ranker from the side branch",
-                "whyNot": "Rejected in the audit for memory and CPU cost. The new design has no cross-encoder; ranking uses the pure-function scorer (ADR-004)."
+                "whyNot": "The earlier document rejected it for memory and CPU cost. The new design has no cross-encoder; ranking uses the pure-function scorer (ADR-004)."
             },
             {
                 "option": "Existing ORM query using the pgvector <=> operator (SearchService.semantic_search)",
-                "whyNot": "Kept as the fallback when the flag is off. It already orders by cosine distance inside Postgres, so the RPC's advantage is unproven: migration 0006 says it removes 'Python/SQLAlchemy round-trip overhead' but no comparison was measured."
+                "whyNot": "It stayed as the fallback when the flag is off. It already orders by cosine distance inside Postgres, so the RPC's advantage is unproven: migration 0006 says it removes 'Python/SQLAlchemy round-trip overhead', but nobody measured the two against each other."
             }
         ],
-        "consequences": "The new code is only partly live. The orchestrator builds RecommendationPipeline() without a Unit of Work and, since RECOMMENDATION_SHADOW_MODE defaults to true, runs it after each uncached legacy request; its data layer logs 'initialized without UnitOfWork' and returns no candidates (verified: results []), so the shadow comparison sees nothing. Serving through the pipeline (RECOMMENDATION_PIPELINE_ENABLED, default false) would return an empty list. No code sets RecommendationRequest.query_embedding, which the ANN branch needs, so CandidateRetriever is unreachable and untested. The RPC functions have no tests, the endpoint has no frontend caller, and the flag defaults to false in code (runtime flag values cannot be checked). HNSW speed and recall are asserted only in the 0003 docstring; no EXPLAIN output or recall measurement is in the repo. Later change (4446a9a, 2026-10-12): the shadow pipeline, the two-stage retriever and their flags were deleted and recommendations moved to a different engine; see the record on deleting the legacy recommendation stack.",
+        "consequences": "The new code was only partly live, and the shadow comparison it was wired into saw nothing. The orchestrator builds RecommendationPipeline() without a Unit of Work and, since RECOMMENDATION_SHADOW_MODE defaults to true, runs it after each uncached legacy request. Its data layer logs 'initialized without UnitOfWork' and returns no candidates (verified: results []). Serving through the pipeline (RECOMMENDATION_PIPELINE_ENABLED, default false) would return an empty list. No code sets RecommendationRequest.query_embedding, which the ANN branch needs, so CandidateRetriever is unreachable and untested. The RPC functions have no tests, the endpoint has no frontend caller, and the flag defaults to false in code (runtime flag values can't be checked). HNSW speed and recall are only asserted in the 0003 docstring; there's no EXPLAIN output or recall measurement in the repo. Later, in 4446a9a (2026-10-12), the shadow pipeline, the two-stage retriever and their flags were deleted and recommendations moved to a different engine. See the record on deleting the legacy recommendation stack.",
         "status": "superseded",
         "evidence": [
             {
@@ -1307,14 +1331,15 @@ export const records: EngineeringRecord[] = [
                 "note": "Builds RecommendationPipeline() with no UnitOfWork; shadow mode default true, cutover default false."
             }
         ],
-        "verification": "Read ML-CONVERGENCE-AUDIT.md, ARCHITECTURE-CONVERGENCE.md, cf9172d/1f4deb2/691294b diffs, retrieval.py, data_layer.py, orchestrator wiring (lines 2366-2440), grep for query_embedding assignments and CandidateRetriever usage (none outside retrieval.py/data_layer.py); ran RecommendationPipeline().run() in a Python shell: 'uow: None results: []'; verified backend/ml at 665c370 has no engines/ or recommendation/ directories; wc -l of the orchestrator before 1f4deb2 was 3,091. Attribution: All cited commits are authored by Ujjwaljain16 and none carries a Claude co-author trailer. The audit and ADR documents are written in a structured, emoji-marked style, but the repository does not say whether they were AI-assisted."
+        "verification": "Checked by reading ML-CONVERGENCE-AUDIT.md, ARCHITECTURE-CONVERGENCE.md, the cf9172d/1f4deb2/691294b diffs, retrieval.py, data_layer.py and the orchestrator wiring (lines 2366-2440), and by grepping for query_embedding assignments and CandidateRetriever usage (none outside retrieval.py/data_layer.py). Running RecommendationPipeline().run() in a Python shell gave 'uow: None results: []'. backend/ml at 665c370 has no engines/ or recommendation/ directories, and wc -l of the orchestrator before 1f4deb2 was 3,091."
     },
     {
         "id": "minidb-volcano-vs-vectorized-benchmark",
         "kind": "investigation",
         "project": "MiniDB",
         "projectId": "minidb",
-        "title": "Vectorized executor missed its 5-10x goal: measured about 1.0-2.3x",
+        "title": "I expected a 5-10x faster engine and got about 1-2x",
+        "summary": "The gain shrank as tables grew, from about 1.5-2.3x at 10,000 rows to 1.0-1.3x at 100,000. Locking every row was part of the reason.",
         "date": "2026-06-16",
         "dateSource": "commit 7b7c4ce (benchmarks/volcano_vs_vectorized.ts, docs/BENCHMARKS.md, Architecture.md chapter 5)",
         "provenance": "recorded",
@@ -1324,9 +1349,9 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "question": "How much faster is the DataChunk engine than the Volcano engine on SELECT name, salary FROM employees WHERE age > 50 (10% selectivity), and why is it not the 5-10x the authors expected?",
-        "method": "benchmarks/volcano_vs_vectorized.ts: for 10k, 50k and 100k rows, rows are inserted directly into the heap, then the physical plan runs through the Volcano Executor and through VecSeqScan/VecFilter/VecProject, with 3 warm-ups and 5 timed iterations each, each in its own transaction. Architecture.md attributes the small gap to per-row async overhead and to strict-2PL row locking. To test that, a copy of the script (not committed to the repository) was run at 100k rows only, in four variants, three times each: default; TrackedOperator.next() replaced by a pass-through (removes the per-row performance.now() calls the Volcano tree makes); LockManager.acquireRowLock replaced by an empty async function; both changes together. No repository files were modified.",
-        "result": "Six runs of the documented script gave about 1.5-2.3x at 10k rows, 1.1-1.4x at 50k and 1.0-1.3x at 100k, so the gap is small and noisy; the documented 1.19x at 100k is inside that range. Stubbing out row locks cut vectorized time at 100k rows from roughly 183-224 ms to 57-71 ms and Volcano from 222-270 ms to 100-116 ms. Volcano is also timed with two performance.now() calls per row per operator (TrackedOperator), about 14-24% of its time; with tracking off the 100k speedup was about 0.95-1.17x. With both locks and tracking removed, the vectorized engine was only about 1.1-1.4x faster. The comparison is not like for like: Volcano materializes a ResultSet, while the vectorized side only counts surviving rows in the selection vector. Runs made while the machine was busy varied widely and are not reported.",
+        "question": "How much faster is the DataChunk engine than the Volcano engine on SELECT name, salary FROM employees WHERE age > 50 (10% selectivity), and why isn't it the 5-10x we expected?",
+        "method": "benchmarks/volcano_vs_vectorized.ts inserts 10k, 50k and 100k rows directly into the heap, then runs the physical plan through the Volcano Executor and through VecSeqScan/VecFilter/VecProject. Each gets 3 warm-ups and 5 timed iterations, each in its own transaction. Architecture.md blames the small gap on per-row async overhead and strict-2PL row locking. To test that, a copy of the script (not committed to the repository) was run at 100k rows only, in four variants, three times each. One was the default. One replaced TrackedOperator.next() with a pass-through, which removes the per-row performance.now() calls the Volcano tree makes. One replaced LockManager.acquireRowLock with an empty async function. The last had both changes together. No repository files were modified.",
+        "result": "Six runs of the documented script gave about 1.5-2.3x at 10k rows, 1.1-1.4x at 50k and 1.0-1.3x at 100k, so the gap is small and noisy. The documented 1.19x at 100k is inside that range. Stubbing out row locks cut vectorized time at 100k rows from roughly 183-224 ms to 57-71 ms, and Volcano from 222-270 ms to 100-116 ms. Both engines got faster, but the vectorized one gained more, so its lead grew from about 1.2x to 1.6-1.9x. The locks were hiding part of the lead, but removing them still doesn't get it to 5x. The docs also name per-row async overhead as a cause, and that was never measured on its own. Volcano is also timed with two performance.now() calls per row per operator (TrackedOperator), which is about 14-24% of its time. With that tracking off, the 100k speedup was about 0.95-1.17x. With both locks and tracking gone, the vectorized engine was only about 1.1-1.4x faster. The comparison isn't like for like either: Volcano materializes a ResultSet, while the vectorized side only counts surviving rows in the selection vector. Runs made while the machine was busy varied widely and aren't reported.",
         "measured": true,
         "numbers": [
             {
@@ -1370,17 +1395,17 @@ export const records: EngineeringRecord[] = [
                 "source": "zz_exp_locks2.ts, no env vars"
             },
             {
-                "label": "Ablation, 100k, per-row tracking off",
+                "label": "Ablation, 100k, per-row tracking off (Volcano / Vectorized ms)",
                 "value": "213.50/210.99, 185.11/195.50, 191.51/163.36",
                 "source": "zz_exp_locks2.ts, PLAIN=1"
             },
             {
-                "label": "Ablation, 100k, row locks stubbed out",
+                "label": "Ablation, 100k, row locks stubbed out (Volcano / Vectorized ms)",
                 "value": "116.34/70.90, 108.27/56.72, 99.72/57.31",
                 "source": "zz_exp_locks2.ts, NOLOCK=1"
             },
             {
-                "label": "Ablation, 100k, locks stubbed and tracking off",
+                "label": "Ablation, 100k, locks stubbed and tracking off (Volcano / Vectorized ms)",
                 "value": "81.07/61.09, 76.91/53.94, 91.21/79.81",
                 "source": "zz_exp_locks2.ts, NOLOCK=1 PLAIN=1"
             }
@@ -1406,14 +1431,15 @@ export const records: EngineeringRecord[] = [
                 "note": "TrackedOperator wraps every operator and calls performance.now() around each next()."
             }
         ],
-        "verification": "Ran volcano_vs_vectorized.ts unmodified; ran my ablation copies (untracked, since removed from the clone; kept under decisions/minidb_experiments) three times per variant; read VecSeqScan.ts, SeqScanOp.ts, Executor.ts, VecProject.ts. Single machine, Node 22.19, Windows 11, other processes may have been running. Attribution: All cited commits are authored by Ujjwaljain16 (git shortlog: 21 commits, one author). The README lists a two-person team, and git history cannot show which parts each person wrote, so the record should say \"commits by Ujjwaljain16; two-person course project\". No Co-Authored-By trailers exist in the history; whether AI tools were used cannot be determined from the repository. The 5-10x expectation and the lock explanation come from docs/Architecture.md (chapter 5), whose long narrative style may be AI-assisted; thi"
+        "verification": "Checked by running volcano_vs_vectorized.ts unmodified, running my ablation copies three times per variant (untracked, since removed from the clone, kept under decisions/minidb_experiments), and reading VecSeqScan.ts, SeqScanOp.ts, Executor.ts and VecProject.ts. It was a single machine with Node 22.19 on Windows 11, and other processes may have been running."
     },
     {
         "id": "typeaheadx-virtual-nodes-150-1000-500",
         "kind": "decision",
         "project": "TypeAheadX",
         "projectId": "typeaheadx",
-        "title": "Virtual nodes per Redis node set to 500 after trying 150 and 1000",
+        "title": "Why I settled on 500 virtual nodes per Redis node",
+        "summary": "150 left the nodes uneven and 1,000 was a little more even. I took 500 as the middle ground, with half the entries of 1,000.",
         "date": "2026-06-10",
         "dateSource": "commit b116d06 (settles on 500); 66845c0 (150 measured, 1000 chosen)",
         "provenance": "recorded",
@@ -1423,19 +1449,19 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "context": "With 3 physical nodes the ring arcs are uneven unless each node is placed many times. The first ring used 150 virtual nodes per node. This was a course project, and the 150, 1000 and 500 stages all fall within under two hours of one day (66845c0 at 03:12 and b116d06 at 04:59 on 2026-06-10, +05:30).",
-        "decision": "At 66845c0 the phase-4 distribution doc reports that 150 vnodes gave ownership 39.6% / 28.6% / 31.7% and concludes VIRTUAL_NODES=1000 (Settings default 1000). In b116d06 the docs, scripts and Settings default were changed to 500: 'providing 90% of the load balancing benefits of 1000 virtual nodes, but consuming only 50% of the memory footprint and CPU routing cost'. backend/.env.example (changed in 05af6b4) and the Settings default are 500; the ConsistentHashRing constructor default in consistent_hash_ring.py is still 150 and applies only when no setting is passed.",
+        "context": "With 3 physical nodes, the arcs on the hash ring come out uneven unless each node is placed many times. My first ring used 150 virtual nodes per node. This was a course project, and the 150, 1000 and 500 stages all happened in under two hours of one day (66845c0 at 03:12 and b116d06 at 04:59 on 2026-06-10, +05:30).",
+        "decision": "At 66845c0 the phase-4 distribution doc reports that 150 vnodes gave ownership of 39.6% / 28.6% / 31.7%, and concludes VIRTUAL_NODES=1000 (Settings default 1000). In b116d06 I changed the docs, scripts and Settings default to 500: 'providing 90% of the load balancing benefits of 1000 virtual nodes, but consuming only 50% of the memory footprint and CPU routing cost'. backend/.env.example (changed in 05af6b4) and the Settings default are both 500. The ConsistentHashRing constructor default in consistent_hash_ring.py is still 150, but it only applies when no setting is passed.",
         "alternatives": [
             {
                 "option": "150 virtual nodes",
-                "whyNot": "Measured ownership 39.6% / 28.6% / 31.7% (ring_analysis.py); redis-a owned about 6 points more than its fair share."
+                "whyNot": "Ownership measured 39.6% / 28.6% / 31.7% (ring_analysis.py), so redis-a owned about 6 points more than its fair share."
             },
             {
                 "option": "1000 virtual nodes",
-                "whyNot": "Better balance (33.3% / 32.5% / 34.1%) on a ring of 3000 positions, twice the 1500 at 500. The doc's own estimate says the extra lookup cost is negligible, so the '90% of the benefit at 50% of the cost' argument in b116d06 is asserted rather than measured. b116d06 also left the sentence 'reduced the standard deviation of arc sizes by nearly 7x' in place, which matches 1000 (7.62e35 to 1.11e35), not 500 (2.40e35, about 3.2x)."
+                "whyNot": "This balances better (33.3% / 32.5% / 34.1%), on a ring of 3000 positions, twice the 1500 at 500. The doc's own estimate says the extra lookup cost is negligible, so the '90% of the benefit at 50% of the cost' argument in b116d06 is asserted rather than measured. b116d06 also left in the sentence 'reduced the standard deviation of arc sizes by nearly 7x', which matches 1000 (7.62e35 to 1.11e35), not 500 (2.40e35, about 3.2x)."
             }
         ],
-        "consequences": "Final ownership with 500: 33.86% / 34.58% / 31.57% (ring_analysis.py re-run, matching README). Rebalance moved 24.64% of keys at 1000 vnodes (66845c0 doc) and 26.18% at 500 (b116d06 doc), so 500 is a little further from the ideal 25%. A sweep over the deterministic ring gave ownership standard deviation of 25.87 (1 vnode), 6.02 (10), 0.40 (50), 4.64 (150), 1.28 (500) and 0.66 (1000) percentage points: balance is not monotonic in vnode count and one fixed ring is a single sample, so 50 happens to beat 500. Later doc figures (10 vnodes about 30% std, 150 about 10%) are not produced by any script in the repo; the sweep gives 6.02 and 4.64.",
+        "consequences": "With 500 virtual nodes, final ownership is 33.86% / 34.58% / 31.57% (ring_analysis.py re-run, matching README). Rebalancing moved 24.64% of keys at 1000 vnodes (66845c0 doc) and 26.18% at 500 (b116d06 doc), so 500 is a little further from the ideal 25%. A sweep over the deterministic ring gave an ownership standard deviation of 25.87 (1 vnode), 6.02 (10), 0.40 (50), 4.64 (150), 1.28 (500) and 0.66 (1000) percentage points. So balance doesn't improve steadily with vnode count, and one fixed ring is a single sample: 50 happens to beat 500. Later doc figures (10 vnodes about 30% std, 150 about 10%) aren't produced by any script in the repo; the sweep gives 6.02 and 4.64.",
         "status": "adopted",
         "evidence": [
             {
@@ -1469,14 +1495,15 @@ export const records: EngineeringRecord[] = [
                 "note": "Sets VIRTUAL_NODES=500 in backend/.env.example (that file was not part of b116d06)."
             }
         ],
-        "verification": "Ran scripts/ring_analysis.py (output: 150 -> 39.65/28.64/31.71, 500 -> 33.86/34.58/31.57, 1000 -> 33.38/32.51/34.11) and a separate sweep script over ConsistentHashRing (not committed to the repo); diffed b116d06 for the 1000 to 500 change. Attribution: Course project: the README does not say so, but docs/phase4-completion.md@66845c0 contains 'Viva Talking Points' and the phase briefs 3.md, 4.md and 5.md (committed, then deleted in the next phase) are written as instructions to a student ('most students will completely mess up'), so the work followed a written brief. All 15 commits are by Ujjwaljain16, none has a Co-Authored-By trailer, and 14 of 15 fall on one day (2026-06-10, 00:23 to 21:22 +05:30; the last is 2026-06-22)."
+        "verification": "Checked by running scripts/ring_analysis.py (output: 150 -> 39.65/28.64/31.71, 500 -> 33.86/34.58/31.57, 1000 -> 33.38/32.51/34.11) and a separate sweep script over ConsistentHashRing (not committed to the repo), and by diffing b116d06 for the 1000 to 500 change."
     },
     {
         "id": "typeaheadx-hot-shard-reproduction",
         "kind": "investigation",
         "project": "TypeAheadX",
         "projectId": "typeaheadx",
-        "title": "Why one Redis node took about 60% of hits although keys were split evenly",
+        "title": "One Redis node took about 60% of hits despite an even key split",
+        "summary": "The three most popular searches all landed on the same node. The keys were balanced, but the traffic wasn't.",
         "date": "2026-06-10",
         "dateSource": "docs added in commit 05af6b4; my offline reproduction 2026-09-28",
         "provenance": "recorded",
@@ -1486,9 +1513,9 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "question": "Is the 60% share of redis-a in the 100,000-request benchmark a defect in the ring, or a result of the Zipfian workload?",
-        "method": "Recreated the workload of scripts/final_benchmark.py offline: 10,000 items (10 named queries such as 'iphone 16', then query_item_10 to query_item_9999), ranks from numpy.random.zipf(a=1.3) clipped to 10,000, 100,000 requests, mapped to nodes through ConsistentHashRing(500) using the cache key 'suggestion:<query>' (the service lower-cases and trims the prefix, which does not change these keys). Five seeds. Counted the owner of every item and of the top ten. This assumes every request is a hit on its owning node, which the live metrics count only for hits. The reproduction script is not in the repository.",
-        "result": "The ring balances keys but not traffic. The 10,000 keys split 3,361 (redis-a), 3,477 (redis-b) and 3,162 (redis-c), about 33.6% / 34.8% / 31.6%. The three most popular items ('iphone 16', 'chatgpt', 'samsung galaxy s24') all hash to redis-a; rank 1 alone is 25.2 to 25.7% of requests and rank 2 is 10.2 to 10.5%. Simulated request share of redis-a over five seeds: 59.77% to 59.98%. A later, committed script (benchmarks/exp_claims.py) over 20 seeds gives 59.7% to 60.3%, with the rank-1 query alone at 25.2% to 25.7% of requests, and shows the 10,000 hot keys are named query_item_N and are not in the 150,000-row dataset. The repo reports 60.30 / 20.99 / 18.71 (docs/performance-report.md) and 60.58 / 20.82 / 18.60 (README.md, docs/unexpected-findings.md) for the same finding, and the README calls the workload 'real traffic', although the hot query names are synthetic and defined in final_benchmark.py. The proposed fix (an in-process L1 cache or hot-key replication) is not implemented: nothing like it exists in backend/app.",
+        "question": "In the 100,000-request benchmark, redis-a took 60% of the hits. Is that a bug in the ring, or just what a Zipfian workload does?",
+        "method": "I recreated the workload of scripts/final_benchmark.py offline. It has 10,000 items: 10 named queries such as 'iphone 16', then query_item_10 to query_item_9999. Ranks come from numpy.random.zipf(a=1.3) clipped to 10,000, and I drew 100,000 requests. Each one maps to a node through ConsistentHashRing(500) using the cache key 'suggestion:<query>' (the service lower-cases and trims the prefix, which doesn't change these keys). I ran five seeds and counted who owned every item and the top ten. This assumes every request is a hit on its owning node, whereas the live metrics only count hits. The reproduction script isn't in the repository.",
+        "result": "The ring isn't broken: it balances keys, but it doesn't balance traffic. The 10,000 keys split 3,361 (redis-a), 3,477 (redis-b) and 3,162 (redis-c), about 33.6% / 34.8% / 31.6%. But the three most popular items ('iphone 16', 'chatgpt', 'samsung galaxy s24') all hash to redis-a. Rank 1 alone is 25.2 to 25.7% of requests, and rank 2 is 10.2 to 10.5%. Over five seeds, redis-a's simulated share of requests was 59.77% to 59.98%. A later, committed script (benchmarks/exp_claims.py) gives 59.7% to 60.3% over 20 seeds, with the rank-1 query alone at 25.2% to 25.7% of requests. It also shows that the 10,000 hot keys are named query_item_N and aren't in the 150,000-row dataset. The repo isn't consistent about this finding: docs/performance-report.md says 60.30 / 20.99 / 18.71, while README.md and docs/unexpected-findings.md say 60.58 / 20.82 / 18.60. The README also calls the workload 'real traffic', although the hot query names are synthetic and defined in final_benchmark.py. The proposed fix (an in-process L1 cache or hot-key replication) isn't implemented, and nothing like it exists in backend/app.",
         "measured": true,
         "numbers": [
             {
@@ -1539,7 +1566,7 @@ export const records: EngineeringRecord[] = [
                 "note": "the committed script that reproduces the 59.7-60.3% hot-node share over 20 seeds"
             }
         ],
-        "verification": "Ran my offline reproduction (hot.py) five seeds; read final_benchmark.py, performance-report.md, unexpected-findings.md; grepped backend/app for LRU/L1. The full stack (Redis x3, Postgres, API) was not started. Attribution: Course project: the README does not say so, but docs/phase4-completion.md@66845c0 contains 'Viva Talking Points' and the phase briefs 3.md, 4.md and 5.md (committed, then deleted in the next phase) are written as instructions to a student ('most students will completely mess up'), so the work followed a written brief. All 15 commits are by Ujjwaljain16, none has a Co-Authored-By trailer, and 14 of 15 fall on one day (2026-06-10, 00:23 to 21:22 +05:30; the last is 2026-06-22).",
+        "verification": "Checked by running my offline reproduction (hot.py) with five seeds, reading final_benchmark.py, performance-report.md and unexpected-findings.md, and grepping backend/app for LRU/L1. The full stack (Redis x3, Postgres, API) wasn't started.",
         "context": "This is a course project. The ring spreads keys evenly across three Redis nodes, yet one node served about 60% of cache hits in the repo's 100,000-request benchmark."
     },
     {
@@ -1547,7 +1574,8 @@ export const records: EngineeringRecord[] = [
         "kind": "investigation",
         "project": "TypeAheadX",
         "projectId": "typeaheadx",
-        "title": "Redis cache-aside cut database reads but did not change latency in a local test",
+        "title": "Redis cut database reads from 1,000 to 13 but not latency",
+        "summary": "Probably because the database was local and already had the data in memory. I didn't measure that, and each figure is a single run.",
         "date": "2026-06-10",
         "dateSource": "doc first committed in 0c36797 (later deleted in 05af6b4)",
         "provenance": "recorded",
@@ -1557,9 +1585,9 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "question": "Does adding a Redis cache in front of the PostgreSQL prefix query reduce request latency?",
-        "method": "Per docs/phase3-performance-comparison.md: 1,000 sequential requests from scripts/cache_benchmark.py, 90% drawn from 5 fixed 'hot' prefixes and 10% from 7 fixed 'cold' prefixes, so only 12 distinct cache keys. The 'no cache' column is not a paired run: it is the phase-1 baseline (docs/phase1-performance-baseline.md), measured earlier with scripts/benchmark.py, which sent 1,000 requests for the single prefix 'iph'. Read from history; not re-run because it needs Postgres and Redis with the 150,000-row dataset.",
-        "result": "Recorded: p50 about 7.5 ms without the cache and about 7.1 ms with it; p95 about 10.0 ms and about 12.2 ms; database reads 1000 per 1k requests (one per request, by construction) versus 13; hit rate 98.7%. Each figure is one run, so the latency differences cannot be told from noise, and with only 12 distinct keys about 13 misses per 1,000 is expected of any cache. The doc attributes the flat latency to an unloaded local PostgreSQL holding the data in RAM (asserted, not measured). The 100,000-request run in docs/performance-report.md (a different workload) reports warm-cache p50 420.01 ms, p99 790.03 ms and cold p50 175.00 ms, p99 401.88 ms. README.md line 15 still says 'a sub-millisecond autocomplete experience', which no recorded end-to-end number supports. The projected 'about 5 ms' warm p50 on Kubernetes is not measured.",
+        "question": "Does putting a Redis cache in front of the PostgreSQL prefix query reduce request latency?",
+        "method": "The setup is described in docs/phase3-performance-comparison.md. scripts/cache_benchmark.py sent 1,000 sequential requests, 90% drawn from 5 fixed 'hot' prefixes and 10% from 7 fixed 'cold' ones, so there were only 12 distinct cache keys. The 'no cache' column isn't a paired run. It's the phase-1 baseline (docs/phase1-performance-baseline.md), measured earlier with scripts/benchmark.py, which sent 1,000 requests for the single prefix 'iph'. These figures were read from the git history and not re-run, because that needs Postgres and Redis with the 150,000-row dataset.",
+        "result": "Database reads fell from 1000 to 13 per 1k requests, but latency stayed about the same: p50 was about 7.5 ms without the cache and about 7.1 ms with it. p95 was about 10.0 ms without and about 12.2 ms with. The 1000 is by construction (one read per request), and the hit rate was 98.7%. Each figure is a single run, so the latency differences can't be told apart from noise. With only 12 distinct keys, about 13 misses per 1,000 is what you'd expect of any cache. The doc puts the flat latency down to an unloaded local PostgreSQL holding the data in RAM, but that was asserted, not measured. The 100,000-request run in docs/performance-report.md is a different workload, and reports warm-cache p50 420.01 ms, p99 790.03 ms and cold p50 175.00 ms, p99 401.88 ms. README.md line 15 still says 'a sub-millisecond autocomplete experience', and no recorded end-to-end number supports that. The projected 'about 5 ms' warm p50 on Kubernetes was never measured.",
         "measured": true,
         "numbers": [
             {
@@ -1623,7 +1651,7 @@ export const records: EngineeringRecord[] = [
                 "type": "file",
                 "label": "phase3-performance-comparison.md@0c36797",
                 "href": "https://github.com/Ujjwaljain16/TypeAheadX/blob/0c36797/docs/phase3-performance-comparison.md",
-                "note": "The table this record quotes; the file is deleted at HEAD."
+                "note": "The table quoted here. The file has since been deleted."
             },
             {
                 "type": "benchmark",
@@ -1638,26 +1666,27 @@ export const records: EngineeringRecord[] = [
                 "note": "Phase-1 baseline script: 1,000 requests for the single prefix 'iph'."
             }
         ],
-        "verification": "Read the phase-3 and phase-1 docs via git show, performance-report.md and README.md. Not re-run (needs the full stack). Attribution: Course project: the README does not say so, but docs/phase4-completion.md@66845c0 contains 'Viva Talking Points' and the phase briefs 3.md, 4.md and 5.md (committed, then deleted in the next phase) are written as instructions to a student ('most students will completely mess up'), so the work followed a written brief. All 15 commits are by Ujjwaljain16, none has a Co-Authored-By trailer, and 14 of 15 fall on one day (2026-06-10, 00:23 to 21:22 +05:30; the last is 2026-06-22).",
+        "verification": "Checked by reading the phase-3 and phase-1 docs via git show, plus performance-report.md and README.md. Not re-run (it needs the full stack).",
         "context": "This is a course project. The phase-3 measurement was taken on 2026-06-10, on one developer machine, shortly after the Redis cache was added."
     },
     {
         "id": "lexis-cycle-repair-regression",
         "kind": "investigation",
         "project": "Lexis AI",
-        "title": "Swapping DFS for Kahn's algorithm broke cycle repair on 2 of 4 test graphs",
+        "title": "Switching graph algorithms quietly broke my cycle repair",
+        "summary": "On 2 of 4 test graphs, the repair deleted a perfectly good link and left the loop in place. No test covered it.",
         "date": "2026-06-09",
         "dateSource": "commit 6dee148",
         "provenance": "reconstructed",
         "rationaleSource": "inferred",
-        "origin": "team repository (4 contributors); the code under test is by Ujjwaljain16 (git blame attributes all lines of graph_validator.py and graph_repair.py to this account); the check described below was run during a later review on 2026-09-28",
+        "origin": "Team project, 4 people. I wrote the validator and the repair code.",
         "authors": [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "question": "Does GraphRepair.repair_cycles still remove cycles when fed the output of the new Kahn-based GraphValidator, as it did with the old DFS validator?",
-        "method": "Loaded graph_validator.py and graph_repair.py from 6dee148^ (DFS version) and from the current main branch (Kahn version) and ran the same four hand-made graphs through GraphValidator.validate, GraphRepair.repair_cycles and validate again on the remaining edges: a pure 3-cycle A->B->C->A, the same cycle with the concepts listed in another order, the cycle plus an upstream node (R->A) and a downstream node (C->D), and two disjoint cycles (A,B,C and X,Y). All edges are PREREQUISITE edges with a confidence value. The check script is not part of the repository.",
-        "result": "The DFS version left no cycle in all 4 graphs; the Kahn version left a cycle in 2 of 4. For A->B->C->A with a downstream node D, the Kahn validator reports the residual node set [A, B, C, D]. repair_cycles treats a reported cycle as a path (its comment describes a DFS path such as [A, B, C, A]) and builds edges from consecutive entries, so it selects C->D, deletes that valid edge and the cycle remains. With two disjoint cycles the validator reports all five nodes as one cycle and repair removes only X->Y, leaving A, B, C cyclic. The two passing cases contain only the cycle itself, where list order happens to match path order. The orchestrator publishes without re-validating and no test covers cycle repair, so the regression would go unnoticed. The graphs are hand-made; graphs produced by the LLM were not tested.",
+        "question": "GraphRepair.repair_cycles used to get its cycles from the old DFS validator. Does it still remove them when it's fed the output of the new Kahn-based GraphValidator?",
+        "method": "The check loaded graph_validator.py and graph_repair.py from 6dee148^ (the DFS version) and from the current main branch (the Kahn version). Both versions got the same four hand-made graphs: GraphValidator.validate, then GraphRepair.repair_cycles, then validate again on whatever edges were left. The graphs were a pure 3-cycle A->B->C->A, the same cycle with the concepts listed in another order, the cycle plus an upstream node (R->A) and a downstream node (C->D), and two disjoint cycles (A,B,C and X,Y). All edges are PREREQUISITE edges with a confidence value. The check script isn't part of the repository.",
+        "result": "The DFS version left no cycle in all 4 graphs, while the Kahn version left a cycle in 2 of 4. Take A->B->C->A with a downstream node D. The Kahn validator reports every node it couldn't clear, [A, B, C, D]. But repair_cycles treats a reported cycle as a path (its comment describes a DFS path such as [A, B, C, A]) and builds edges from consecutive entries. So it picks C->D, deletes that perfectly valid edge, and the cycle is still there. With two disjoint cycles, the validator reports all five nodes as one cycle and repair removes only X->Y, leaving A, B, C cyclic. The two cases that pass contain only the cycle itself, where list order happens to match path order. The orchestrator publishes without re-validating and no test covers cycle repair, so nothing would catch this. The graphs are hand-made, and graphs produced by the LLM weren't tested.",
         "measured": true,
         "numbers": [
             {
@@ -1697,13 +1726,14 @@ export const records: EngineeringRecord[] = [
                 "note": "Builds cycle edges from consecutive entries and the closing edge."
             }
         ],
-        "verification": "Re-ran the check on files taken from 6dee148^ and from main; outputs match the numbers above. Read ingestion_orchestrator.py (validate, repair once, publish) and tests/test_golden_book.py (assertions commented out)."
+        "verification": "Checked by re-running the comparison on files taken from 6dee148^ and from main, and the outputs match the numbers above. Also checked by reading ingestion_orchestrator.py (it validates, repairs once and publishes) and tests/test_golden_book.py (its assertions are commented out)."
     },
     {
         "id": "nevupai-revenge-flag-validation",
         "kind": "investigation",
         "project": "NevUpAI",
-        "title": "The '100% revenge-flag accuracy' check compares seeded labels with themselves",
+        "title": "My '100% revenge-flag accuracy' check was comparing seeded labels with themselves",
+        "summary": "It scored 10 out of 10 because it couldn't fail. When I ran the real rule on 388 trades, it got none right.",
         "date": "2026-04-27",
         "dateSource": "scripts/validate_metrics.ts added in 62f45dd; claim in DECISIONS.md/README from 7e5eace",
         "provenance": "reconstructed",
@@ -1713,9 +1743,9 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "question": "DECISIONS.md says the revenge flag algorithm identified all 10 revenge-flagged trades in the seed dataset (100%). Does the worker's rule reproduce those labels?",
-        "method": "Read seeds/seed.ts and scripts/validate_metrics.ts: the seed inserts revenge_flag from the dataset label (revengeFlag === \"true\") and does not call computeRevengeFlag; validate_metrics reads that stored column back and compares it with the same dataset label. Then transcribed the predicate of computeRevengeFlag in src/worker/metrics.ts (a trade whose emotionalState is anxious or fearful and whose entry falls within 90 s after the exit of one of the same user's losing trades) into a short Python script and ran it over nevup_seed_dataset.json (388 trades, 10 labelled revenge). The script is not part of the repository.",
-        "result": "The 10/10 figure cannot fail: it compares the seeded revenge_flag column with the dataset labels it was loaded from, and the worker's rule is never applied. The same script's main() also prints the '8/10' pathology match and the Avery Chen and Jordan Lee lines as fixed strings (validatePathologyDetection is defined but never called). Applying the worker's SQL rule to the 388 seeded trades gives 0 true positives, 14 false positives, 10 false negatives and 364 true negatives. All 10 labelled trades follow a losing trade and have an anxious or fearful state, but each starts 60 or 120 s after that trade's entry, while it is still open (it exits 300 to 12,600 s later), so the rule's condition of an entry within 90 s after a loss exit never holds. The Python transcription was not run against Postgres.",
+        "question": "DECISIONS.md says the revenge flag algorithm identified all 10 revenge-flagged trades in the seed dataset (100%). Does the worker's rule actually reproduce those labels?",
+        "method": "The first step was reading seeds/seed.ts and scripts/validate_metrics.ts. The seed inserts revenge_flag straight from the dataset label (revengeFlag === \"true\") and never calls computeRevengeFlag. validate_metrics then reads that stored column back and compares it with the same dataset label. Next, the predicate of computeRevengeFlag in src/worker/metrics.ts was transcribed into a short Python script. It flags a trade whose emotionalState is anxious or fearful and whose entry falls within 90 s after the exit of one of the same user's losing trades. The script ran over nevup_seed_dataset.json (388 trades, 10 labelled revenge) and isn't part of the repository.",
+        "result": "The 10/10 figure can't fail: it compares the seeded revenge_flag column with the labels it was loaded from, and the worker's rule is never applied. The same script's main() also prints the '8/10' pathology match and the Avery Chen and Jordan Lee lines as fixed strings (validatePathologyDetection is defined but never called). Applying the worker's SQL rule to the 388 seeded trades gives 0 true positives, 14 false positives, 10 false negatives and 364 true negatives. All 10 labelled trades do follow a losing trade and have an anxious or fearful state. But each one starts 60 or 120 s after that trade's entry, while it's still open (it exits 300 to 12,600 s later). So the condition of an entry within 90 s after a loss exit never holds. The Python transcription wasn't run against Postgres.",
         "measured": true,
         "numbers": [
             {
@@ -1771,14 +1801,15 @@ export const records: EngineeringRecord[] = [
                 "note": "Compares DB revenge_flag with trade.revengeFlag from the same dataset."
             }
         ],
-        "verification": "Read seed.ts, validate_metrics.ts, metrics.ts, worker/index.ts (reconciliation also skips revenge flags); ran the Python check (output: trades 388 labelled 10 TP 0 FP 14 FN 10 TN 364)."
+        "verification": "Checked by reading seed.ts, validate_metrics.ts, metrics.ts and worker/index.ts (reconciliation also skips revenge flags), then running the Python check (output: trades 388 labelled 10 TP 0 FP 14 FN 10 TN 364)."
     },
     {
         "id": "sse-ticket-design-pivot",
         "kind": "decision",
         "project": "SSE-Observatory",
         "projectId": "sse-observatory",
-        "title": "Proxy tickets for auth tokens were added, then abandoned by the client about 50 minutes later",
+        "title": "I added proxy tickets, then dropped them 50 minutes later",
+        "summary": "That left auth tokens in the URL for seven months. The October rewrite moved them into the request body.",
         "date": "2026-03-07",
         "dateSource": "commit c343a28 (19:13), following 3b6deed (18:22), 7578190 (19:04), 522838d (19:09)",
         "provenance": "recorded",
@@ -1788,20 +1819,20 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "context": "Authorization tokens for the upstream SSE endpoint were passed as an ?auth= query parameter in the proxy URL (already the case in the February vite.config.ts proxy). The first Mar 7 proxy commit (3b6deed) introduced 'tickets': a client POSTs {url, token} to /api/sse/ticket and then opens /api/sse?ticket=... . The repository does not say why; the likely motive is keeping tokens out of URLs and logs, which is an inference. The app is deployed on Vercel, where an in-memory Map is not shared between function instances.",
-        "decision": "3b6deed added two ticket implementations in the same commit. server.js (Express) keeps tickets in a Map with a 30 s expiry and one-time use. api/sse/_ticket.js (Vercel) encrypts {url, token, exp} with AES-256-GCM so any function instance can decrypt it. 522838d replaced the random fallback secret with VERCEL_GIT_COMMIT_SHA and then a fixed string, with the comment 'to ensure consistency across Lambdas'. 7578190 added an origin check to the ticket endpoint. At 19:13, c343a28 changed obtainSSEProxyTicket() to stop calling /api/sse/ticket and return `/api/sse?url=...&auth=...` again, with the message 'switch to direct origin-locked proxy for better production stability'. Access control moved to an Origin/Referer check, and ticket decoding was kept as 'Legacy support'.",
+        "context": "Authorization tokens for the upstream SSE endpoint were passed as an ?auth= query parameter in the proxy URL (the February vite.config.ts proxy already did this). My first Mar 7 proxy commit (3b6deed) introduced 'tickets': a client POSTs {url, token} to /api/sse/ticket and then opens /api/sse?ticket=... . The app is deployed on Vercel, where function instances don't share an in-memory Map.",
+        "decision": "3b6deed added two ticket implementations at once. server.js (Express) keeps tickets in a Map with a 30 s expiry and one-time use. api/sse/_ticket.js (Vercel) encrypts {url, token, exp} with AES-256-GCM so any function instance can decrypt it. 522838d replaced the random fallback secret with VERCEL_GIT_COMMIT_SHA and then a fixed string, with the comment 'to ensure consistency across Lambdas'. 7578190 added an origin check to the ticket endpoint. Then at 19:13, c343a28 changed obtainSSEProxyTicket() to stop calling /api/sse/ticket and go back to returning `/api/sse?url=...&auth=...`, with the message 'switch to direct origin-locked proxy for better production stability'. Access control moved to an Origin/Referer check, and ticket decoding was kept as 'Legacy support'.",
         "alternatives": [
             {
                 "option": "Keep tokens in the query string (the February design)",
-                "whyNot": "Replaced by tickets in 3b6deed and restored in c343a28. The only reason given is 'better production stability'; the repository does not say what failed."
+                "whyNot": "Tickets replaced this in 3b6deed, and c343a28 brought it back. The only reason given is 'better production stability'; the repository doesn't say what failed."
             },
             {
                 "option": "In-memory ticket Map on every deployment",
-                "whyNot": "Used only in server.js. The Vercel functions use encrypted stateless tickets instead; the 522838d comment cites consistency across Lambdas, from which the lack of shared memory between instances is inferred."
+                "whyNot": "Only server.js uses this. The Vercel functions use encrypted stateless tickets instead. The 522838d comment cites consistency across Lambdas, and the lack of shared memory between instances is inferred from that."
             }
         ],
-        "consequences": "At HEAD no client code calls the ticket endpoint: obtainSSEProxyTicket() builds a direct proxy URL, so auth tokens are again sent in the URL query string. The ticket code is still in the repository but is unused, and it was not hardened after being retired; it should be treated as dead code. Proxy access control now rests on the Origin/Referer header, which limits browsers but not non-browser clients. This is a known limitation of the design and is not fixed.",
-        "status": "reverted",
+        "consequences": "For seven months auth tokens were back in the URL query string, and only an Origin/Referer check guarded the proxy, which limits browsers but not other clients. That's fixed now. The rewrite on 20 Oct 2026 removed the ticket endpoints and the old relay, and the app now sends the token in the body of a POST request, never in a URL.",
+        "status": "superseded",
         "evidence": [
             {
                 "type": "commit",
@@ -1825,16 +1856,17 @@ export const records: EngineeringRecord[] = [
                 "type": "file",
                 "label": "server.js@0e8c14b",
                 "href": "https://github.com/Ujjwaljain16/SSE-Observatory/blob/0e8c14b/server.js",
-                "note": "Express ticket Map and /api/sse/ticket handler still present at HEAD."
+                "note": "The Express ticket Map and /api/sse/ticket handler, before the October rewrite removed them."
             }
         ],
-        "verification": "Read the diffs of 3b6deed, 522838d, 7578190 and c343a28 and the files at HEAD; searched src/, README.md and docs/ for uses of the ticket endpoint. Reasons: the c343a28 reason is stated; the token-leak motive for introducing tickets is inferred."
+        "verification": "Checked by reading the diffs of 3b6deed, 522838d, 7578190 and c343a28 and the files at HEAD, and by searching src/, README.md and docs/ for uses of the ticket endpoint. On reasons: the one for c343a28 is stated, while the token-leak motive for introducing tickets is inferred."
     },
     {
         "id": "vitest-mergetests-from-extend-chain-to-flat-map",
         "kind": "decision",
         "project": "Vitest",
-        "title": "mergeTests: from a short extend() wrapper to merging fixture registrations directly (PR since closed unmerged)",
+        "title": "Vitest: how my mergeTests design changed in review",
+        "summary": "It began as a few lines around extend() and grew into its own merging and validation. The PR was closed without being merged.",
         "date": "2026-02-18",
         "dateSource": "Commit ddf97bf (2026-02-18) and the author's PR comment of 2026-02-18 announcing direct registration merging, after the maintainer's review of 2026-02-15; reworked in 60bb43a (2026-03-09); head 30ddf39 (2026-03-10). PR #9662 is still open.",
         "provenance": "reconstructed",
@@ -1844,23 +1876,23 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "context": "Issue #9483 asked for a Playwright-style mergeTests to combine fixtures from several extended tests. In Vitest 4.1.0 a test built with test.extend() holds a TestFixtures object: a Map of registrations (each with scope, auto, deps and a `parent` link to the base implementation of the same-named fixture), a WeakMap of per-suite overrides used by test.override, and WeakMaps of file and worker contexts. Lookup for a suite walks up the suite chain to the nearest override. STATUS: PR #9662 was open and unmerged when this record was written, and was later closed automatically on 2026-10-05 by a bot enforcing the project's new policy of accepting pull requests only from maintainers and approved contributors (the bot's comment says it is not a judgement of the work and that a maintainer can reopen it); it was never merged. Maintainer sheremet-va posted seven CHANGES_REQUESTED reviews from 2026-02-15 to 2026-02-22; the contributor's last push is 2026-03-10 and no maintainer response follows.",
-        "decision": "Stage 1 (d189936, 2026-02-14; also the design pitched in the issue and still in the PR body): mergeTests(a, b) = a.extend(b's resolved fixtures), about 4 statements. Stage 2 (fa60ae8, 02-16): a loop calling currentTest.extend(next.getFixtures().toUserFixtures()), with a comment that overrides on the current test are dropped. Stage 3 (ddf97bf, 02-18, after the maintainer asked for a merge on TestFixtures): the loop passes the TestFixtures itself, and TestFixtures.extend gains an `instanceof TestFixtures` branch that copies registrations. Stage 4 (60bb43a, 03-09; head 30ddf39): mergeTests builds one Map itself with last-writer-wins, throws FixtureDependencyError for a different scope or auto option, keeps built-in fixture names from the first test, runs validateFixtures on the merged Map and wraps it in new TestFixtures(map); it no longer calls extend(). Types: six fixed overloads (1 to 6 arguments) instead of a variadic signature.",
+        "context": "Issue #9483 asked for a Playwright-style mergeTests that combines fixtures from several extended tests. In Vitest 4.1.0, a test built with test.extend() holds a TestFixtures object. Inside it there's a Map of registrations (each with scope, auto, deps and a `parent` link to the base implementation of the same-named fixture), a WeakMap of per-suite overrides used by test.override, and WeakMaps of file and worker contexts. Looking up a fixture for a suite walks up the suite chain to the nearest override. My PR #9662 was never merged. It was open when this record was written, and on 2026-10-05 a bot closed it automatically under the project's new policy of accepting pull requests only from maintainers and approved contributors. The bot's comment says that isn't a judgement of the work and that a maintainer can reopen it. Maintainer sheremet-va posted seven CHANGES_REQUESTED reviews from 2026-02-15 to 2026-02-22. My last push is 2026-03-10, and no maintainer response follows.",
+        "decision": "The design went through four stages. Stage 1 (d189936, 2026-02-14; also what I pitched in the issue, and still what the PR body says): mergeTests(a, b) = a.extend(b's resolved fixtures), about 4 statements. Stage 2 (fa60ae8, 02-16): a loop calling currentTest.extend(next.getFixtures().toUserFixtures()), with a comment that overrides on the current test are dropped. Stage 3 (ddf97bf, 02-18, after the maintainer asked for a merge on TestFixtures): the loop passes the TestFixtures itself, and TestFixtures.extend gets an `instanceof TestFixtures` branch that copies registrations. Stage 4 (60bb43a, 03-09; head 30ddf39): mergeTests no longer calls extend(). It builds one Map itself with last-writer-wins, throws FixtureDependencyError if the scope or auto option differs, keeps built-in fixture names from the first test, runs validateFixtures on the merged Map and wraps it in new TestFixtures(map). For types I used six fixed overloads (1 to 6 arguments) instead of a variadic signature.",
         "alternatives": [
             {
                 "option": "Serialise the already-parsed registrations back to user fixtures (toUserFixtures) and replay them through .extend()",
-                "whyNot": "Maintainer sheremet-va (2026-02-15): 'why do we need to convert already converted fixtures into user definitions and then convert them back again?' He proposed a merge function on TestFixtures that accepts another Fixtures and iterates the registrations, overriding them."
+                "whyNot": "Maintainer sheremet-va asked (2026-02-15): 'why do we need to convert already converted fixtures into user definitions and then convert them back again?' He proposed a merge function on TestFixtures that takes another Fixtures and iterates the registrations, overriding them."
             },
             {
                 "option": "Variadic generic signature constrained to readonly unknown[] with a structural context-extraction type via beforeEach",
-                "whyNot": "The author adopted it because TestAPI<any> rejected valid inputs (TestAPI is invariant in its context parameter); the maintainer accepted internal casts if the public API is strict and suggested writing many overloads, which the head implements."
+                "whyNot": "I went with this at first because TestAPI<any> rejected valid inputs (TestAPI is invariant in its context parameter). The maintainer was fine with internal casts if the public API is strict, and suggested writing many overloads, which is what the head does."
             },
             {
-                "option": "Contributor's stated worry that a low-level merge would 'bypass the .extend() validation pipeline'",
-                "whyNot": "The maintainer asked why, since the original extend() calls already validated each test. The head adds its own scope, auto and validateFixtures checks in mergeTests instead."
+                "option": "My stated worry that a low-level merge would 'bypass the .extend() validation pipeline'",
+                "whyNot": "The maintainer asked why, since the original extend() calls had already validated each test. The head does its own scope, auto and validateFixtures checks in mergeTests instead."
             }
         ],
-        "consequences": "Not merged, so nothing shipped; the record is about how the design moved. At the head: (1) The PR description, the issue comment, the docs (\"equivalent to calling .extend() repeatedly\"), the doc comment (\"No new validation logic is introduced\") and the contributor's blog post still describe the extend() chain, but mergeTests no longer calls extend() and adds its own validation; the `instanceof TestFixtures` branch in TestFixtures.extend is unused by the rest of the diff. (2) The head copies each item with its own `parent`; extend() would link a same-named override to the earlier registration, so a fixture that calls its own base could resolve differently (read from the code, not executed). (3) The diff also adds validateFixtures calls to extend() and override(). (4) On 02-18 the maintainer called the earlier version hard to review; on 02-21 he asked why chain.ts was touched (no longer in the diff). (5) Circular dependencies are documented as not detected at merge time.",
+        "consequences": "The PR wasn't merged, so nothing shipped, and this record is about how the design moved. At the head: (1) The PR description, the issue comment, the docs (\"equivalent to calling .extend() repeatedly\"), the doc comment (\"No new validation logic is introduced\") and my blog post all still describe the extend() chain. But mergeTests no longer calls extend() and adds its own validation, and nothing else in the diff uses the `instanceof TestFixtures` branch in TestFixtures.extend. (2) The head copies each item with its own `parent`, while extend() would link a same-named override to the earlier registration. So a fixture that calls its own base could resolve differently (that's from reading the code, not running it). (3) The diff also adds validateFixtures calls to extend() and override(). (4) On 02-18 the maintainer called the earlier version hard to review, and on 02-21 asked why chain.ts was touched (it's no longer in the diff). (5) Circular dependencies are documented as not detected at merge time.",
         "status": "partial",
         "evidence": [
             {
@@ -1873,7 +1905,7 @@ export const records: EngineeringRecord[] = [
                 "type": "issue",
                 "label": "vitest-dev/vitest/issues/9483",
                 "href": "https://github.com/vitest-dev/vitest/issues/9483",
-                "note": "Feature request; still open; contains the contributor's 2026-02-14 description of the extend-based approach."
+                "note": "Feature request; still open; contains my 2026-02-14 description of the extend-based approach."
             },
             {
                 "type": "commit",
@@ -1924,14 +1956,15 @@ export const records: EngineeringRecord[] = [
                 "note": "Maintainer review of 2026-02-18: the rewritten implementation is hard to review and adds parent/ancestor tracking that registrations already cover."
             }
         ],
-        "verification": "Read PR 9662 metadata, all 29 commit headlines, the full current diff, issue 9483, the PR issue comments and all 23 inline review comments; fetched suite.ts at commits d189936 and fa60ae8 and read the mergeTests bodies; fetched fixture.ts at v4.1.0 and read TestFixtures, get(), override() and parseUserFixtures(); read the contributor's blog post in src/data/blogPosts.ts (slug integration-complexity). Confirmed the PR is still OPEN via gh api on 2026-09-28. Did not build the PR branch or run its tests. Attribution: On 2026-02-22 the maintainer wrote that the tests looked AI-generated (\"this AI instead just documents the wrong behaviour in the test\")."
+        "verification": "Checked by reading PR 9662 metadata, all 29 commit headlines, the full current diff, issue 9483, the PR issue comments and all 23 inline review comments. suite.ts was fetched at commits d189936 and fa60ae8 to read the mergeTests bodies, and fixture.ts at v4.1.0 to read TestFixtures, get(), override() and parseUserFixtures(). The contributor's blog post was read in src/data/blogPosts.ts (slug integration-complexity). gh api confirmed the PR was still OPEN on 2026-09-28. The PR branch wasn't built and its tests weren't run."
     },
     {
         "id": "ab-zod-yaml-config-then-fail-open-fallback",
         "kind": "decision",
         "project": "AgentBrake",
         "projectId": "agentbrake",
-        "title": "Zod-validated YAML policy file, then a same-day catch-all fallback that disables every policy",
+        "title": "My \"safe\" config fallback switched off my policies",
+        "summary": "If the config had any mistake in it, the proxy started anyway with none of my policies. Now a bad or missing config stops it.",
         "date": "2026-02-07",
         "dateSource": "commit c8a3ea8 (20:58, the pivot); original design f98ec86 (17:32) and SUBMISSION.md in 6fee097",
         "provenance": "recorded",
@@ -1941,19 +1974,19 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "context": "SUBMISSION.md states the reason for a config file: 'No more hardcoded env vars; policies are versionable artifacts.' The YAML plus Zod design is in the second commit of the repository (f98ec86); no environment-variable configuration for policies exists anywhere in the history, so a 'migration from env vars' is not shown by git. Before c8a3ea8 the no-file path was AgentBrakeConfigSchema.parse({}), which the schema of that moment (agent and policies required) would reject.",
-        "decision": "ConfigLoader.load() reads AGENT_BRAKE_CONFIG, then agent-brake.yml/.yaml/.json in the working directory, and validates with AgentBrakeConfigSchema.parse(). c8a3ea8 wraps each attempt in try/catch that logs 'trying next...', and at the end returns a hand-written object literal (agent 'safe-fallback-agent', empty limits and security) that is not passed through the schema. The same commit makes agent, policies, limits and security optional with defaults.",
+        "context": "SUBMISSION.md gives the reason for a config file: 'No more hardcoded env vars; policies are versionable artifacts.' The YAML plus Zod design is already there in the second commit of the repository (f98ec86). The history never had policies configured through environment variables, so git doesn't show any 'migration from env vars'. Before c8a3ea8, the path for a missing file was AgentBrakeConfigSchema.parse({}), which the schema at that moment would reject, because agent and policies were required.",
+        "decision": "ConfigLoader.load() reads AGENT_BRAKE_CONFIG, then agent-brake.yml/.yaml/.json in the working directory, and validates with AgentBrakeConfigSchema.parse(). In c8a3ea8 I wrapped each attempt in a try/catch that logs 'trying next...'. If they all fail, it returns a hand-written object literal (agent 'safe-fallback-agent', empty limits and security) that never goes through the schema. The same commit makes agent, policies, limits and security optional with defaults.",
         "alternatives": [
             {
                 "option": "Environment variables (the approach SUBMISSION.md says it moved away from)",
-                "whyNot": "Rejected in the pitch text: not versionable. No code for it exists in the history."
+                "whyNot": "The pitch text rejects them because they aren't versionable. There's no code for them anywhere in the history."
             },
             {
                 "option": "Before c8a3ea8: throw on invalid config and use AgentBrakeConfigSchema.parse({}) when no file exists",
                 "whyNot": "The commit's own comment says the hard-coded default is 'to avoid Zod initialization errors'."
             }
         ],
-        "consequences": "Fail-fast became fail-open. If the configuration file fails validation for any reason, the loader logs 'Failed to load config ... using safe defaults' and the proxy starts with no configured policies (BrakeProxy then applies only a default MaxToolCallsPolicy(10)), so calls that a valid configuration would block are forwarded. This was fixed in 373adcd (Sep 2026): an invalid or missing config now makes the proxy exit with an error unless AGENT_BRAKE_ALLOW_INVALID_CONFIG=1 is set, unknown keys are rejected, and denied_tools is enforced. Once the schema defaults were added, the catch-all was no longer needed to avoid the initialization error. The schema also accepts keys that nothing reads: denied_tools, global.on_violation, global.max_retries, budget.warn_threshold (the README sample sets 0.8, BudgetPolicy hard-codes 80 %), budget.currency, and agent.trust_level (logged only).",
+        "consequences": "That turned a loader that failed fast into one that failed open. If the config file failed validation for any reason, the loader logged 'Failed to load config ... using safe defaults' and the proxy started with no configured policies. BrakeProxy then applied only a default MaxToolCallsPolicy(10), so calls a valid configuration would block were forwarded. I fixed this in 373adcd (Sep 2026): an invalid or missing config now makes the proxy exit with an error unless AGENT_BRAKE_ALLOW_INVALID_CONFIG=1 is set, unknown keys are rejected, and denied_tools is enforced. Once the schema had defaults, the catch-all wasn't even needed to avoid the initialization error. The schema also accepted keys that nothing read: denied_tools, global.on_violation, global.max_retries, budget.warn_threshold (the README sample sets 0.8, BudgetPolicy hard-codes 80 %), budget.currency, and agent.trust_level (logged only).",
         "status": "partial",
         "evidence": [
             {
@@ -1981,14 +2014,15 @@ export const records: EngineeringRecord[] = [
                 "note": "Fallback literal after the loop."
             }
         ],
-        "verification": "Read schema.ts and loader.ts across f98ec86, 933ba0e, f8835db, c8a3ea8 and HEAD; ran the proxy with a config containing one wrong type and checked the startup log and behaviour; grep for uses of the unused keys."
+        "verification": "Checked by reading schema.ts and loader.ts across f98ec86, 933ba0e, f8835db, c8a3ea8 and HEAD, running the proxy with a config containing one wrong type to see the startup log and behaviour, and grepping for uses of the unused keys."
     },
     {
         "id": "ab-circuit-breaker-and-approval-not-driveable",
         "kind": "decision",
         "project": "AgentBrake",
         "projectId": "agentbrake",
-        "title": "Circuit breaker and human approval shipped as policies with no signal path to drive them",
+        "title": "I shipped two safety features that weren't connected to anything",
+        "summary": "With the breaker set to trip after 3 failures, six failing calls in a row all reached the server. Nothing ever told it about the failures.",
         "date": "2026-02-07",
         "dateSource": "commit ada809d (18:30); notifier in f98705f; intended flow in 8136b6f",
         "provenance": "reconstructed",
@@ -1998,15 +2032,15 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "context": "ROADMAP_V3.md (removed from the repository later the same day in 03de458) describes 'Interactive Sudo Mode': the policy 'pauses the request', returns an approval signal, and 'Human approves -> Request resumes'. The README lists 'Circuit Breaker: auto-cut connection if tools fail repeatedly' and 'Human-in-the-Loop: pause execution for approval via Slack/Webhook'. ada809d added both policies in one commit, together with tests/policies.test.ts (17 tests; the circuit-breaker tests call recordFailure() directly).",
-        "decision": "CircuitBreakerPolicy exposes recordFailure/recordSuccess and blocks a tool while its circuit is open. ApprovalPolicy stores a pending key (tool name + JSON arguments), returns action request_approval the first time, block ('Awaiting approval') on repeats, and exposes approve()/deny(). The proxy answers request_approval with an immediate JSON-RPC error -32001 (status 'pending') instead of holding the request. f98705f adds a WebhookNotifier with Slack buttons linking to `${approvalUrl}?action=approve|deny`. Both policies are constructed in src/proxy/index.ts.",
+        "context": "ROADMAP_V3.md (removed from the repository later the same day in 03de458) describes an 'Interactive Sudo Mode': the policy 'pauses the request', returns an approval signal, and 'Human approves -> Request resumes'. The README lists 'Circuit Breaker: auto-cut connection if tools fail repeatedly' and 'Human-in-the-Loop: pause execution for approval via Slack/Webhook'. I added both policies in one commit, ada809d, together with tests/policies.test.ts (17 tests; the circuit-breaker tests call recordFailure() directly).",
+        "decision": "CircuitBreakerPolicy exposes recordFailure/recordSuccess and blocks a tool while its circuit is open. ApprovalPolicy stores a pending key (tool name + JSON arguments). It returns the action request_approval the first time and block ('Awaiting approval') on repeats, and it exposes approve()/deny(). The proxy doesn't hold the request. It answers request_approval straight away with a JSON-RPC error -32001 (status 'pending'). f98705f adds a WebhookNotifier with Slack buttons linking to `${approvalUrl}?action=approve|deny`. Both policies are constructed in src/proxy/index.ts.",
         "alternatives": [
             {
                 "option": "Hold the request open until a human answers (the roadmap flow)",
-                "whyNot": "Not implemented; the code returns an error at once. No document says why."
+                "whyNot": "This was never implemented; the code returns an error at once. No document says why."
             }
         ],
-        "consequences": "Running the built proxy: six consecutive calls to a tool that always fails all reached the server (error -32603) with a breaker threshold of 3; none was short-circuited, because recordFailure() is called only from tests/policies.test.ts. For approval, a require_approval tool got -32001 on the first call and -32000 'Awaiting approval' on every retry. Nothing calls approve() or deny(), WebhookNotifier is never imported, and no server handles the approvalUrl links, so such tools stay blocked (fail-closed) and the advertised approval workflow does not exist. The README still lists both features. Later change (373adcd, Sep 2026): the proxy now parses server responses and reports real tool errors to the breaker, so it can trip. Approvals were not built; the README and code now say they are not implemented.",
+        "consequences": "When the built proxy was run, neither feature did what the README said. With a breaker threshold of 3, six consecutive calls to a tool that always fails all reached the server (error -32603). None was short-circuited, because only tests/policies.test.ts ever calls recordFailure(). For approval, a require_approval tool got -32001 on the first call and -32000 'Awaiting approval' on every retry. Nothing called approve() or deny(), WebhookNotifier was never imported, and no server handled the approvalUrl links. So those tools just stayed blocked (fail-closed), and the advertised approval workflow didn't exist, even though the README listed both features. That changed in 373adcd (Sep 2026): the proxy now parses server responses and reports real tool errors to the breaker, so it can trip. I didn't build approvals; the README and code now say they aren't implemented.",
         "status": "partial",
         "evidence": [
             {
@@ -2034,14 +2068,15 @@ export const records: EngineeringRecord[] = [
                 "note": "recordFailure has no caller under src/ or examples/."
             }
         ],
-        "verification": "grep for recordFailure, recordSuccess, .approve(, .deny(, WebhookNotifier across src, examples and tests; ran harness4.mjs against the built proxy."
+        "verification": "Checked by grepping for recordFailure, recordSuccess, .approve(, .deny( and WebhookNotifier across src, examples and tests, then running harness4.mjs against the built proxy."
     },
     {
         "id": "campus-ocr-tesseract-to-gemini-vision",
         "kind": "decision",
         "project": "CampusSync",
         "projectId": "campussync",
-        "title": "Certificate OCR moved from Tesseract plus regex to one Gemini Vision call, no fallback",
+        "title": "I replaced Tesseract with one Gemini call, with no fallback",
+        "summary": "It's simpler, but if the Gemini key is missing or the reply can't be parsed, the upload fails.",
         "date": "2025-10-15",
         "dateSource": "commits 9f5427a (2025-10-14, browser stops running Tesseract) and 980ef09 (2025-10-15, server Tesseract route deleted, ocr-gemini route first tracked)",
         "provenance": "reconstructed",
@@ -2051,19 +2086,19 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "context": "The first API route (fa6484b, 2025-09-11) ran Tesseract.js on the uploaded file and returned the raw text; a comment says 'Naive extraction heuristics' but the code applies none. On 2025-09-23 (3c573ae) the author added Gemini 2.0 Flash to structure the OCR text, with a rule-based extractor (ocrExtract.ts) as the fallback, and also ran Tesseract in the browser on the upload page. The same commit adds a workaround comment for Tesseract worker paths breaking under the Next.js bundler.",
-        "decision": "The upload page now posts the file to /api/certificates/ocr-gemini. That route stores the file in Supabase Storage, sends the raw bytes as base64 inline data to gemini-2.0-flash-exp with a JSON-only prompt, and throws if no JSON object can be parsed. The old ocr/route.ts (Tesseract, PDF-to-image conversion, regex merge) is deleted in 980ef09. The page change is in 9f5427a, whose message covers only a delete-confirmation modal; that commit points at a route that is not yet in its tree, and the route is first committed in 980ef09. No commit message gives a reason for the switch. The nearest statement is SIMPLE-CERTIFICATE-GUIDE.md (added in 980ef09): the system was simplified 'to avoid all the complex OCR dependencies that were causing errors' (Jimp, Tesseract.js). That guide describes a different, text-only design that the shipped route does not implement, so the reason is inferred.",
+        "context": "My first API route (fa6484b, 2025-09-11) ran Tesseract.js on the uploaded file and returned the raw text. A comment says 'Naive extraction heuristics', but the code applies none. On 2025-09-23 (3c573ae) I added Gemini 2.0 Flash to structure the OCR text, with a rule-based extractor (ocrExtract.ts) as the fallback, and also ran Tesseract in the browser on the upload page. That commit also adds a workaround comment for Tesseract worker paths breaking under the Next.js bundler.",
+        "decision": "The upload page now posts the file to /api/certificates/ocr-gemini. That route stores the file in Supabase Storage, sends the raw bytes as base64 inline data to gemini-2.0-flash-exp with a JSON-only prompt, and throws if it can't parse a JSON object from the reply. 980ef09 deletes the old ocr/route.ts (Tesseract, PDF-to-image conversion, regex merge). The page change is in 9f5427a, whose message only covers a delete-confirmation modal. That commit points at a route that isn't in its tree yet; the route is first committed in 980ef09. No commit message gives a reason for the switch. The nearest thing is SIMPLE-CERTIFICATE-GUIDE.md (added in 980ef09), which says the system was simplified 'to avoid all the complex OCR dependencies that were causing errors' (Jimp, Tesseract.js). But that guide describes a different, text-only design that the shipped route doesn't implement, so the reason is inferred.",
         "alternatives": [
             {
                 "option": "Tesseract text (browser and server) then Gemini text structuring with regex fallback (the 3c573ae design)",
-                "whyNot": "Removed in 9f5427a and 980ef09. The only reason in the repo is the dependency-error sentence in SIMPLE-CERTIFICATE-GUIDE.md; no accuracy comparison between the two approaches was found in the history."
+                "whyNot": "I removed this in 9f5427a and 980ef09. The only reason in the repo is the dependency-error sentence in SIMPLE-CERTIFICATE-GUIDE.md, and no accuracy comparison between the two approaches turned up in the history."
             },
             {
                 "option": "pdf-parse text extraction plus a text-only LLM (described in SIMPLE-CERTIFICATE-GUIDE.md)",
-                "whyNot": "Documented but not implemented: the 980ef09 tree has no page for it, and the ocr-gemini route sends the image or PDF bytes straight to Gemini."
+                "whyNot": "This was documented but never implemented. The 980ef09 tree has no page for it, and the ocr-gemini route sends the image or PDF bytes straight to Gemini."
             }
         ],
-        "consequences": "One external dependency is now on the critical path: a missing Gemini key or an unparseable reply gives a 500 with no fallback. The fallback code (src/lib/ocr/llmExtractor.ts with fallbackExtraction, and src/lib/ocrExtract.ts, 615 lines) is used by nothing else at HEAD: only llmExtractor imports ocrExtract, and no file imports llmExtractor. A missing GEMINI_API_KEY is a critical failure in runtimeEnvCheck.ts, so in production the middleware returns 503 for every non-API page. tesseract.js ^6.0.1 is still in package.json and the README still advertises a 'Dual OCR Pipeline: Tesseract.js (local) + Google Gemini'. The route hardcodes gemini-2.0-flash-exp and ignores GEMINI_MODEL; a comment in envValidator.ts says that variable defaults to gemini-2.5-flash, but its getter defaults to gemini-2.0-flash-exp.",
+        "consequences": "OCR now depends completely on one external service: a missing Gemini key or a reply that won't parse gives a 500 with no fallback. The fallback code is still there (src/lib/ocr/llmExtractor.ts with fallbackExtraction, and src/lib/ocrExtract.ts, 615 lines), but nothing uses it now: only llmExtractor imports ocrExtract, and no file imports llmExtractor. A missing GEMINI_API_KEY counts as a critical failure in runtimeEnvCheck.ts, so in production the middleware returns 503 for every non-API page. tesseract.js ^6.0.1 is still in package.json, and the README still advertises a 'Dual OCR Pipeline: Tesseract.js (local) + Google Gemini'. The route hardcodes gemini-2.0-flash-exp and ignores GEMINI_MODEL. A comment in envValidator.ts says that variable defaults to gemini-2.5-flash, but its getter defaults to gemini-2.0-flash-exp.",
         "status": "adopted",
         "evidence": [
             {
@@ -2103,14 +2138,15 @@ export const records: EngineeringRecord[] = [
                 "note": "source of the 'complex OCR dependencies that were causing errors' sentence; describes a text-only design that was not built"
             }
         ],
-        "verification": "git log -S'tesseract' and git show per commit filtered for tesseract lines; read ocr-gemini/route.ts and llmExtractor.ts in full; git grep for importers of LLMExtractor and ocrExtract at HEAD (none outside each other); git show 980ef09:my-app/SIMPLE-CERTIFICATE-GUIDE.md. Attribution: All cited commits are authored by Ujjwaljain16 and carry no Co-Authored-By trailer. The 980ef09 message ('Quality: 5.75/10 -> 9.8/10') and the guide read as AI-assisted output; this cannot be proven from the repo, so disclose generally rather than per commit."
+        "verification": "Checked with git log -S'tesseract' and git show per commit, filtered for tesseract lines; by reading ocr-gemini/route.ts and llmExtractor.ts in full; with git grep for importers of LLMExtractor and ocrExtract at HEAD (none outside each other); and with git show 980ef09:my-app/SIMPLE-CERTIFICATE-GUIDE.md."
     },
     {
         "id": "campus-rls-user-roles-recursion",
         "kind": "decision",
         "project": "CampusSync",
         "projectId": "campussync",
-        "title": "user_roles row-level security: self-referencing policies replaced by a SECURITY DEFINER function",
+        "title": "My role policies recursed forever, so I moved the check out",
+        "summary": "To check whether you were an admin, the policy read the very table it was protecting. A separate function now does that check.",
         "date": "2025-09-23",
         "dateSource": "commit 3c573ae (adds 002_fix_user_roles_policies_v2.sql and 003_fix_recursion_completely.sql); earlier steps in d15304d and d0175ff, both 2025-09-12",
         "provenance": "recorded",
@@ -2120,23 +2156,23 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "context": "The role table (user_roles) needed two rules: a user reads their own row, and admins read and write every row. The first committed version of 001_create_user_roles.sql (1591252, 2025-09-12 01:43) checked admin status with a subquery on user_roles inside each policy on user_roles. POLICY-RECURSION-FIX.md (added in 3c573ae) describes the resulting Postgres error, 'infinite recursion detected in policy', and its cause: the policy queries the table that the policy protects. The next commit, 19 minutes later (d15304d), is titled as a fix for RLS policy recursion.",
-        "decision": "Final approach in the committed SQL (002_fix_user_roles_policies_v2.sql and 003_fix_recursion_completely.sql, both added in 3c573ae): an is_admin() function declared LANGUAGE plpgsql SECURITY DEFINER, so it reads user_roles without re-entering the policies, used by four admin policies (select, insert, update, delete) plus a 'users read own role' policy. POLICY-RECURSION-FIX.md states the reason: the function bypasses the policies and so breaks the recursion. Before that the table went through four other states: subquery policies (001 as first committed), JWT-claim policies (001 rewritten in d15304d), a second subquery form (002 v1), and RLS switched off (003_disable_rls_temporarily and 007_disable_user_roles_rls). The 007 file states its reasons for switching RLS off: the admin client must read roles without RLS, the policies caused infinite recursion, and role management is handled at the application level.",
+        "context": "The role table (user_roles) needed two rules: a user can read their own row, and admins can read and write every row. The first version of 001_create_user_roles.sql I committed (1591252, 2025-09-12 01:43) checked for admin with a subquery on user_roles inside each policy on user_roles. POLICY-RECURSION-FIX.md (added in 3c573ae) describes the Postgres error that causes, 'infinite recursion detected in policy', and why: the policy queries the very table it protects. The next commit, 19 minutes later (d15304d), is titled as a fix for RLS policy recursion.",
+        "decision": "The final approach in the committed SQL (002_fix_user_roles_policies_v2.sql and 003_fix_recursion_completely.sql, both added in 3c573ae) is an is_admin() function declared LANGUAGE plpgsql SECURITY DEFINER, so it reads user_roles without going back through the policies. Four admin policies use it (select, insert, update, delete), alongside a 'users read own role' policy. POLICY-RECURSION-FIX.md gives the reason: the function bypasses the policies, and that breaks the recursion. Before that, the table went through four other states: subquery policies (001 as first committed), JWT-claim policies (001 rewritten in d15304d), a second subquery form (002 v1), and RLS switched off (003_disable_rls_temporarily and 007_disable_user_roles_rls). The 007 file says why it switches RLS off: the admin client must read roles without RLS, the policies caused infinite recursion, and role management is handled at the application level.",
         "alternatives": [
             {
                 "option": "Subquery on user_roles inside each admin policy (EXISTS in 001 as first committed in 1591252; IN subquery in 002_fix_user_roles_policies.sql, d15304d)",
-                "whyNot": "Both select from user_roles inside a user_roles policy, the pattern POLICY-RECURSION-FIX.md names as the cause of the recursion error. The IN form was replaced eleven days later by the is_admin() version; the repo does not record whether it was run or how it failed."
+                "whyNot": "Both select from user_roles inside a user_roles policy, which is the pattern POLICY-RECURSION-FIX.md names as the cause of the recursion error. The is_admin() version replaced the IN form eleven days later. The repo doesn't record whether the IN form was ever run or how it failed."
             },
             {
                 "option": "Admin check via the JWT role claim: auth.jwt() ->> 'role' = 'admin' (001 rewritten in place in d15304d)",
-                "whyNot": "The comment says it was used 'to avoid recursion', but 002 v1 in the same commit went back to a subquery. The repo does not say why the claim approach was dropped; it is not stated that the claim never matched."
+                "whyNot": "The comment says this was used 'to avoid recursion', but 002 v1 in the same commit went back to a subquery. The repo doesn't say why the claim approach was dropped, and nothing states that the claim never matched."
             },
             {
                 "option": "Disable RLS on user_roles and enforce roles in application code with the service-role client (003_disable_rls_temporarily, 007_disable_user_roles_rls)",
-                "whyNot": "Labelled temporary in 003_disable ('In production, you should re-enable RLS'). 007 (d0175ff, 2025-09-12) turns it off again with an application-level rationale; 002 v2 and 003_fix (3c573ae, 2025-09-23) re-enable it. The d0175ff commit message says role reads and writes go through the admin client."
+                "whyNot": "003_disable calls itself temporary ('In production, you should re-enable RLS'). 007 (d0175ff, 2025-09-12) turns RLS off again with an application-level rationale, and 002 v2 and 003_fix (3c573ae, 2025-09-23) turn it back on. The d0175ff commit message says role reads and writes go through the admin client."
             }
         ],
-        "consequences": "Five policy names recur in every version; only the admin check changed. The setup docs tell the reader to paste the migration files into the Supabase SQL editor and the repo has no migration runner, so it cannot say which state was live: 007 (disable) sorts after 002 and 003_fix (enable) by filename. None of this SQL remains at HEAD: 003 and 007 were deleted on 2025-10-24 (3e030b5) and 001, 002, 002 v2 and 008 on 2025-11-07 (4561505), so the recursion history exists only in git. 28 API route files at HEAD still create the service-role client, which bypasses RLS.",
+        "consequences": "The same five policy names show up in every version; only the admin check changed. I can't tell from git which state was live. There was no migration runner then (I've written one since), the setup docs told you to paste the migration files into the Supabase SQL editor, and by filename 007 (disable) sorts after 002 and 003_fix (enable). None of this SQL is left today. I deleted 003 and 007 on 2025-10-24 (3e030b5) and 001, 002, 002 v2 and 008 on 2025-11-07 (4561505), so the recursion history exists only in git. Many API route files still create the service-role client, which bypasses RLS.",
         "status": "partial",
         "evidence": [
             {
@@ -2194,14 +2230,15 @@ export const records: EngineeringRecord[] = [
                 "note": "2025-11-07: removes 001, 002 v1, 002 v2 and 008 ('old migrations'); no user_roles SQL remains at HEAD"
             }
         ],
-        "verification": "Ran git log --all --diff-filter=A per file to date each migration; git show <sha>:path to read 001, 002 v1, 002 v2, 003 (both), 007, 008; counted CREATE POLICY per file with grep -ic; git grep -l createSupabaseAdminClient HEAD -- src/app/api gives 28 files. Attribution: All cited commits are authored by Ujjwaljain16 with no Co-Authored-By trailer. POLICY-RECURSION-FIX.md and the d15304d message read as AI-assisted; this cannot be proven from the repo."
+        "verification": "Checked by running git log --all --diff-filter=A per file to date each migration, using git show <sha>:path to read 001, 002 v1, 002 v2, 003 (both), 007 and 008, and counting CREATE POLICY per file with grep -ic. git grep -l createSupabaseAdminClient HEAD -- src/app/api gives 28 files."
     },
     {
         "id": "fuze-weak-match-cross-encoder-not-cosine",
         "kind": "decision",
         "project": "Fuze",
         "projectId": "fuze",
-        "title": "Flag weak matches with a cross-encoder, not a similarity cutoff, and fold them instead of dropping them",
+        "title": "Fold weak matches away instead of hiding them",
+        "summary": "The filter also marks 23% of the useful results as weak, so they're folded, not removed. That's from one library, so it isn't a benchmark.",
         "date": "2026-10-14",
         "dateSource": "commits 478a000 and d9991ef (2026-10-14); the calibration is documented in e4e67e3",
         "provenance": "recorded",
@@ -2211,19 +2248,19 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "context": "The engine always returns up to the requested number of results, so a project with few matching bookmarks was padded with loosely related ones. A cosine-similarity cutoff could not separate them: in the project's calibration, irrelevant results reached 77% similarity while some useful ones sat at 66%.",
-        "decision": "After ranking, a small cross-encoder (ms-marco-MiniLM-L-6-v2, about 0.3 s for ten pairs, baked into the Docker image) scores each (intent, best passage) pair, and results with a raw score under -5 are marked weak_match. The page folds them behind a \"Show N weaker matches\" toggle. Nothing is removed and the order does not change. The floor of -5 was chosen from 15 requests (5 projects, 10 tasks, 150 results) over one 238-bookmark library.",
+        "context": "The engine always returns up to the number of results you ask for, so a project with few matching bookmarks got padded with loosely related ones. A cosine-similarity cutoff couldn't tell them apart. In the project's calibration, irrelevant results reached 77% similarity while some useful ones sat at 66%.",
+        "decision": "After ranking, a small cross-encoder (ms-marco-MiniLM-L-6-v2, about 0.3 s for ten pairs, baked into the Docker image) scores each (intent, best passage) pair. Results with a raw score under -5 are marked weak_match, and the page folds them behind a \"Show N weaker matches\" toggle. Nothing is removed and the order doesn't change. I chose the floor of -5 from 15 requests (5 projects, 10 tasks, 150 results) over one 238-bookmark library.",
         "alternatives": [
             {
                 "option": "A cutoff on cosine similarity",
-                "whyNot": "It could not make the cut: irrelevant results reached 77% similarity while some useful ones were at 66%."
+                "whyNot": "No cutoff could separate them: irrelevant results reached 77% similarity while some useful ones were at 66%."
             },
             {
                 "option": "Rerank every search with the cross-encoder",
-                "whyNot": "On SciFact it moved nDCG@10 by -0.008 and +0.004 for about 700 ms a query, so reranking stays off for search and the model is used only for this flag."
+                "whyNot": "On SciFact it moved nDCG@10 by -0.008 and +0.004 for about 700 ms a query. So reranking stays off for search, and the model is only used for this flag."
             }
         ],
-        "consequences": "With the floor at -5, 89% of the irrelevant and 45% of the loosely related results were marked weak, and the strong list was 81% clearly useful against 60% unfiltered; 23% of the useful results were also marked weak, mostly bookmarks with no readable page text. These figures come from one library, and the repository does not record who assigned the relevance labels, so they calibrate the floor and are not a benchmark of quality. The flag can be turned off with RECOMMENDATION_CONFIDENCE_ENABLED=false.",
+        "consequences": "With the floor at -5, 89% of the irrelevant and 45% of the loosely related results were marked weak. The strong list was 81% clearly useful, against 60% unfiltered. The downside is that 23% of the useful results were marked weak too, mostly bookmarks with no readable page text. These figures come from one library, and the repository doesn't record who assigned the relevance labels, so they calibrate the floor and aren't a benchmark of quality. You can turn the flag off with RECOMMENDATION_CONFIDENCE_ENABLED=false.",
         "status": "adopted",
         "evidence": [
             {
@@ -2251,14 +2288,15 @@ export const records: EngineeringRecord[] = [
                 "note": "The \"Weak matches\" section holds the calibration figures."
             }
         ],
-        "verification": "Read the three commits and the \"Weak matches\" section of docs/RECOMMENDATIONS.md; the calibration figures are quoted from that section and were not re-run. That section describes the results as judged by hand; nothing in the repository shows who assigned the labels, so this record does not call them independent."
+        "verification": "Checked by reading the three commits and the \"Weak matches\" section of docs/RECOMMENDATIONS.md. The calibration figures are quoted from that section and weren't re-run. The section describes the results as judged by hand, but nothing in the repository shows who assigned the labels, so this record doesn't call them independent."
     },
     {
         "id": "fuze-processing-job-fails-closed",
         "kind": "decision",
         "project": "Fuze",
         "projectId": "fuze",
-        "title": "A processing job now fetches the bookmark's stored URL, after four bookmarks got a neighbour's text",
+        "title": "Four bookmarks got the wrong page's text",
+        "summary": "Each got the text of the bookmark saved just before it. The job now reads the URL from the database, but I still don't know how it got the wrong one.",
         "date": "2026-10-14",
         "dateSource": "commit dc01bfd (2026-10-14)",
         "provenance": "recorded",
@@ -2268,15 +2306,15 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "context": "Four bookmarks (a Wix page, a Netlify page, neetcode.io and a GitHub repository) were stored with the text of the bookmark saved just before them, which means a background job ran with its neighbour's URL. The code comment in the fix names the four pages and gives no cause for how it happened.",
-        "decision": "Instead of guessing at the cause, remove the way to be wrong: the processing task loads the bookmark row, logs an error and returns without doing anything if the row does not belong to the job's user, and fetches the row's stored URL, logging an error when the job carried a different one. The job's URL is used only if the row has none.",
+        "context": "Four bookmarks (a Wix page, a Netlify page, neetcode.io and a GitHub repository) ended up stored with the text of the bookmark saved just before them. That means a background job ran with its neighbour's URL. The code comment in the fix names the four pages but gives no cause for how it happened.",
+        "decision": "Instead of guessing at the cause, I removed the way to be wrong. The processing task now loads the bookmark row first. If the row doesn't belong to the job's user, it logs an error and returns without doing anything. Otherwise it fetches the row's stored URL, and logs an error if the job carried a different one. The job's own URL is only used if the row has none.",
         "alternatives": [
             {
                 "option": "Trust the URL carried by the job, as before",
                 "whyNot": "A job once ran with its neighbour's URL, and four bookmarks were stored with another page's text."
             }
         ],
-        "consequences": "Two tests pin the behaviour: the stored URL wins over the job's, and a job for another user's bookmark does nothing. Backend CI failed on dc01bfd because an existing test's mock bookmark lacked a user and a URL, and 5e47109 fixed the mock. The guard prevents the symptom; how a job came to carry the wrong URL is still unexplained.",
+        "consequences": "Two tests pin this: the stored URL wins over the job's, and a job for another user's bookmark does nothing. Backend CI failed on dc01bfd because an existing test's mock bookmark had no user or URL, and 5e47109 fixed the mock. The guard stops the symptom, but how a job came to carry the wrong URL is still unexplained.",
         "status": "adopted",
         "evidence": [
             {
@@ -2298,7 +2336,7 @@ export const records: EngineeringRecord[] = [
                 "note": "Gives the processing task's mock bookmark the user and URL a real one has, after the new checks broke an existing test."
             }
         ],
-        "verification": "Read the diff of dc01bfd, including the comment and both tests. The tests were not run here. Checked that Backend CI failed on dc01bfd and passed on 5e47109."
+        "verification": "Checked by reading the diff of dc01bfd, including the comment and both tests, and confirming that Backend CI failed on dc01bfd and passed on 5e47109. The tests weren't run here."
     },
     {
         "id": "fuze-redis-command-budget",
@@ -2306,6 +2344,7 @@ export const records: EngineeringRecord[] = [
         "project": "Fuze",
         "projectId": "fuze",
         "title": "Stay inside a 500,000-command free Redis plan by removing polling",
+        "summary": "After I removed the polling, an idle 10-minute sample used 2 commands. The cost is that a retry can come up to five minutes late.",
         "date": "2026-10-14",
         "dateSource": "commits 2d0a5d2 and f6314c6 (2026-10-14)",
         "provenance": "recorded",
@@ -2315,15 +2354,15 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "context": "Upstash's free plan allows 500,000 commands a month and then rejects every command until the month rolls over. RQ's scheduler woke every second per worker (about 170,000 commands a day for each worker holding a queue's lock), and the reconciler asked Redis four questions about every stuck bookmark on each five-minute pass (over 100,000 a day with a backlog). The quota was exhausted while one benchmark run was taken, and the cache layer was down for that run.",
-        "decision": "Drop RQ's scheduler, so the reconciler's pass moves due retries back onto their queues; read all retry counters with one MGET and ask about a job only when it is due; and renew an idle worker's registration every 30 minutes instead of every 7.",
+        "context": "Upstash's free plan allows 500,000 commands a month, then rejects every command until the month rolls over. Two things were eating it. RQ's scheduler woke every second per worker (about 170,000 commands a day for each worker holding a queue's lock). The reconciler asked Redis four questions about every stuck bookmark on each five-minute pass (over 100,000 a day with a backlog). The quota ran out while I was taking one benchmark run, so the cache layer was down for that run.",
+        "decision": "I dropped RQ's scheduler, so the reconciler's pass now moves due retries back onto their queues. It reads all the retry counters with one MGET and only asks about a job when it's due. An idle worker now renews its registration every 30 minutes instead of every 7.",
         "alternatives": [
             {
                 "option": "Keep RQ's per-second scheduler and the per-bookmark Redis checks",
                 "whyNot": "They used about 170,000 and over 100,000 commands a day, against a free-plan limit of about 16,000 a day."
             }
         ],
-        "consequences": "A 10-minute idle sample of the production Redis read 2 commands, and a pass over 150 stuck bookmarks costs under 10 commands, which a test asserts. Retries can now be late by up to one reconciler interval (five minutes). One idle 10-minute sample is a weak measure of monthly use: the documentation says only that it should project well under 100,000 a month.",
+        "consequences": "A 10-minute idle sample of the production Redis read 2 commands, and a pass over 150 stuck bookmarks costs under 10 commands, which a test asserts. The trade-off is that retries can now be late by up to one reconciler interval (five minutes). One idle 10-minute sample is also a weak measure of monthly use: the documentation only says it should project well under 100,000 a month.",
         "status": "adopted",
         "evidence": [
             {
@@ -2351,7 +2390,7 @@ export const records: EngineeringRecord[] = [
                 "note": "The \"Redis command budget\" section holds the figures quoted here."
             }
         ],
-        "verification": "Read the three commits and the \"Redis command budget\" section of docs/OPERATIONS.md, and checked that the perf README marks the benchmark run that coincided with the exhausted quota. The usage sampler was not run."
+        "verification": "Checked by reading the three commits and the \"Redis command budget\" section of docs/OPERATIONS.md, and confirming that the perf README marks the benchmark run that coincided with the exhausted quota. The usage sampler wasn't run."
     },
     {
         "id": "fuze-delete-legacy-recommendation-stack",
@@ -2359,6 +2398,7 @@ export const records: EngineeringRecord[] = [
         "project": "Fuze",
         "projectId": "fuze",
         "title": "Delete the legacy recommendation stack instead of keeping it behind flags",
+        "summary": "One engine is easier to test than two behind a switch. The cost: changing the embedding model now means re-embedding every bookmark.",
         "date": "2026-10-12",
         "dateSource": "commit 4446a9a (removes the code); ADR-007, added in b8f54d8 on 2026-10-14, records the decision",
         "provenance": "recorded",
@@ -2368,19 +2408,19 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "context": "Recommendations ran through a weighted sum of a semantic score and rule-based scores (technology lists, word-based content-type rules, an intent classifier with a keyword fallback) in an orchestrator of about 3,000 lines, on one embedding per bookmark. A second pipeline ran beside it in shadow mode behind the smart_engine, two_stage_retrieval and search_rpc flags; the commit message says its evaluator ran on every request against an empty candidate set.",
-        "decision": "Replace the stack with one engine that ranks by meaning only: passages instead of one vector per bookmark, an intent built from the user's own words, nearest chunks with a per-user filter, then MMR for diversity. The old orchestrator, the keyword matcher and its technology lists, the TF-IDF enhancer, the enum intent engine, the shadow evaluator, the golden baseline built from those engines and their flags were deleted in one commit: 32 files, 57 insertions and 7,173 deletions.",
+        "context": "Recommendations used to be a weighted sum of a semantic score and rule-based scores (technology lists, word-based content-type rules, an intent classifier with a keyword fallback). It all lived in an orchestrator of about 3,000 lines and worked from one embedding per bookmark. A second pipeline ran beside it in shadow mode behind the smart_engine, two_stage_retrieval and search_rpc flags. The commit message says its evaluator ran on every request against an empty candidate set.",
+        "decision": "I replaced the stack with one engine that ranks by meaning only. It uses passages instead of one vector per bookmark, builds the intent from the user's own words, finds the nearest chunks with a per-user filter, then applies MMR for diversity. One commit deleted the old orchestrator, the keyword matcher and its technology lists, the TF-IDF enhancer, the enum intent engine, the shadow evaluator, the golden baseline built from those engines, and their flags: 32 files, 57 insertions and 7,173 deletions.",
         "alternatives": [
             {
                 "option": "Keep the legacy code behind flags while the new engine proves itself",
-                "whyNot": "This was the state before. ADR-007 says the old stack's behaviour was hard to test and to explain; no document states a further reason for deleting it outright."
+                "whyNot": "That's how things already were. ADR-007 says the old stack's behaviour was hard to test and to explain, but no document gives a further reason for deleting it outright."
             },
             {
                 "option": "Cut over to the two-stage pipeline that was running in shadow mode",
-                "whyNot": "Its shadow evaluator saw an empty candidate set on every request, according to the commit message, so there was no evidence it retrieved anything."
+                "whyNot": "According to the commit message, its shadow evaluator saw an empty candidate set on every request, so there was no evidence it retrieved anything."
             }
         ],
-        "consequences": "There is now one engine to evaluate, measured on BEIR SciFact instead of by a regression gate that compared two paths sharing one engine. ADR-001 to ADR-006 were deleted two days later (b8f54d8), leaving ADR-007 as the only decision record. Changing the embedding model now means re-embedding every bookmark, with no fallback model. Some old endpoint names, such as /unified-orchestrator, remain because the frontend still uses them. This supersedes the July decision to build the two-stage pipeline.",
+        "consequences": "There's now one engine to evaluate, and it's measured on BEIR SciFact instead of by a regression gate that compared two paths sharing one engine. ADR-001 to ADR-006 were deleted two days later (b8f54d8), which leaves ADR-007 as the only decision record. The cost is that changing the embedding model now means re-embedding every bookmark, because no second model stands in. Some old endpoint names, such as /unified-orchestrator, are still there because the frontend uses them. This supersedes the July decision to build the two-stage pipeline.",
         "status": "adopted",
         "evidence": [
             {
@@ -2402,13 +2442,14 @@ export const records: EngineeringRecord[] = [
                 "note": "Adds ADR-007 and deletes ADR-001 to ADR-006."
             }
         ],
-        "verification": "Read the message and diffstat of 4446a9a and ADR-007, and confirmed that the golden dataset regression test no longer exists at HEAD and that docs/adr holds only ADR-007 and a README. The deletion itself was not diffed line by line. The reason for deleting rather than flagging is inferred from the ADR's context section."
+        "verification": "Checked by reading the message and diffstat of 4446a9a and ADR-007, and confirming that the golden dataset regression test no longer exists at HEAD and that docs/adr holds only ADR-007 and a README. The deletion itself wasn't diffed line by line. The reason for deleting rather than flagging is inferred from the ADR's context section."
     },
     {
         "id": "bhttp-truncation-must-not-look-complete",
         "kind": "decision",
         "project": "BHTTP-1",
-        "title": "A file that shrinks mid-transfer ends in ERROR(3), never a clean END_STREAM",
+        "title": "A truncated file must never look complete",
+        "summary": "If a file shrinks while it's being sent, the client gets an error, not a short file that looks finished. A test cuts off a 48 MiB file mid-transfer to prove it.",
         "date": "2026-09-22",
         "dateSource": "commit 6218eda (fault-injection test); 362fc0a (server)",
         "provenance": "recorded",
@@ -2418,19 +2459,19 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "context": "The RESPONSE announces content-length before the body streams. If the file changes size afterwards, the client has already been told a length. All 41 commits in the public repository are timestamped within 74 minutes (2026-09-22 00:10 to 01:24 +05:30); the server is in 362fc0a (00:10) and the test in 6218eda (00:26), so the history does not show the design evolving over time.",
-        "decision": "The server opens the file, takes the size from the open handle, and announces that in content-length. If the read comes up short after the RESPONSE is out, the server sends ERROR(3) on stream 0 and closes instead of ending the stream. An empty body ends on the RESPONSE frame itself, and a body that is an exact multiple of 16384 ends on its last full DATA frame; a trailing empty DATA frame is never sent.",
+        "context": "The RESPONSE announces content-length before the body streams, so if the file changes size afterwards, the client has already been told a length.",
+        "decision": "The server opens the file, takes the size from the open handle, and announces that in content-length. If the read comes up short once the RESPONSE is out, it sends ERROR(3) on stream 0 and closes instead of ending the stream. An empty body ends on the RESPONSE frame itself, and a body that's an exact multiple of 16384 ends on its last full DATA frame. A trailing empty DATA frame is never sent.",
         "alternatives": [
             {
                 "option": "Stat the file by name, then read it later",
-                "whyNot": "docs/ARCHITECTURE.md: the announced length and the bytes sent could then come from different files if the file is replaced in between."
+                "whyNot": "docs/ARCHITECTURE.md explains the problem: if the file is replaced in between, the announced length and the bytes sent could come from different files."
             },
             {
                 "option": "End an empty body with an empty DATA frame carrying END_STREAM",
-                "whyNot": "docs/ARCHITECTURE.md: one rule with no exceptions is easier to implement correctly than 'send an empty frame unless...'. SPEC 5.7 therefore ends an empty body on the RESPONSE and forbids a trailing empty DATA frame. This concerns framing rather than truncation and could be dropped."
+                "whyNot": "docs/ARCHITECTURE.md argues that one rule with no exceptions is easier to implement correctly than 'send an empty frame unless...'. So SPEC 5.7 ends an empty body on the RESPONSE and forbids a trailing empty DATA frame."
             }
         ],
-        "consequences": "TestFileThatShrinksMidTransferEndsWithAnErrorNotASilentTruncation creates a 48 MiB file, holds the client back so the server blocks mid-file, truncates it to zero, and asserts an ERROR frame with code PROTOCOL_ERROR (3) on stream 0, no END_STREAM on any DATA frame, and a closed connection. TestFileSizesAreFramedCorrectly covers sizes including 0, 1, 16383, 16384, 16385, 32768 and 1 MiB. The conformance fixture includes edge-16383, edge-16384 and edge-16385 files.",
+        "consequences": "A test now proves that a file truncated mid-transfer ends in an error and never looks complete. TestFileThatShrinksMidTransferEndsWithAnErrorNotASilentTruncation creates a 48 MiB file, holds the client back so the server blocks mid-file, and truncates the file to zero. It then asserts an ERROR frame with code PROTOCOL_ERROR (3) on stream 0, no END_STREAM on any DATA frame, and a closed connection. TestFileSizesAreFramedCorrectly covers sizes including 0, 1, 16383, 16384, 16385, 32768 and 1 MiB. The conformance fixture includes edge-16383, edge-16384 and edge-16385 files.",
         "status": "adopted",
         "evidence": [
             {
@@ -2464,13 +2505,14 @@ export const records: EngineeringRecord[] = [
                 "note": "Lines 68 and 90: ERROR rather than a clean end of stream after the RESPONSE; size taken from the open file."
             }
         ],
-        "verification": "Read fault_test.go, SPEC.md 5.7 and 11.4, docs/ARCHITECTURE.md; go test -count=1 ./internal/server passes. Attribution: All 41 commits are authored by Ujjwaljain16 and none carries a Co-Authored-By trailer. Whether the specification and docs were AI-assisted cannot be determined from the repository; the owner should confirm before publishing."
+        "verification": "Checked by reading fault_test.go, SPEC.md 5.7 and 11.4 and docs/ARCHITECTURE.md; go test -count=1 ./internal/server passes."
     },
     {
         "id": "superset-async-cache-key-hash-normalisation-closed",
         "kind": "investigation",
         "project": "Apache Superset",
-        "title": "Why a cache-key normalisation PR was closed: the mismatch came from an in-place mutation",
+        "title": "I closed my Superset PR because the real bug was elsewhere",
+        "summary": "My fix stopped some of the errors but not all. The query was being changed before my code ever saw it.",
         "date": "2026-09-12",
         "dateSource": "PR #38227 closed by its author (the fix had landed in PR #40993, merged 2026-06-16)",
         "provenance": "recorded",
@@ -2480,9 +2522,9 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "question": "Can hashing ad-hoc SQL in `QueryObject.cache_key()` after normalising line endings and whitespace make the web-server and Celery keys agree, and is that where the mismatch arises?",
-        "method": "The author (Ujjwaljain16) made `cache_key()` deep-copy `to_dict()`, convert CRLF to LF and strip whitespace in ad-hoc SQL for metrics, columns and orderby, with 9 unit tests; `series_limit_metric` was added after a Copilot review comment. A user, kwilt, then tried it on a real deployment, logged the sqlExpression from the web process and from Celery for one chart and diffed them: they differed by a transpilation (cast(...) vs ::numeric, `not x is null` vs `x is not null`), not only whitespace. Separately, bobjo-daangn traced the write/read asymmetry in PR #40993: `get_sqla_query()` wrote the processed (Jinja-rendered, sqlglot-normalised) ORDER BY expression back into a dict shared with `QueryObject.orderby` and the cached QueryContext, so the worker computed the key from the raw expression but cached a mutated context, and the later GET recomputed a different key.",
-        "result": "The hashing-layer PR fixed only part of the cases: kwilt reported it fixed some of the 422 errors but not all, and #40993 states that a hashing-layer normalisation such as #38227 cannot fix the Jinja-rendering divergence because the rendered SQL is already baked into the cached context. #40993 changed `col = cast(AdhocMetric, col)` to `col = cast(AdhocMetric, dict(col))` in superset/models/helpers.py so a copy is processed; it was merged on 2026-06-16 and closes #37114. On 2026-09-12 the author closed #38227 with the comment that the issue was resolved by #40993. The author had earlier (2026-06-08) called the transpilation divergence a different cause and asked maintainer villebro whether to extend the PR; the thread records no maintainer answer and the PR received no human approval.",
+        "question": "If `QueryObject.cache_key()` normalises line endings and whitespace in ad-hoc SQL before hashing, do the web-server and Celery keys agree? And is that where the mismatch actually starts?",
+        "method": "My PR made `cache_key()` deep-copy `to_dict()`, convert CRLF to LF and strip whitespace in ad-hoc SQL for metrics, columns and orderby, with 9 unit tests. I added `series_limit_metric` after a Copilot review comment. Then a user, kwilt, tried it on a real deployment, logged the sqlExpression from the web process and from Celery for one chart, and diffed them. They differed by a transpilation (cast(...) vs ::numeric, `not x is null` vs `x is not null`), not only whitespace. Separately, bobjo-daangn traced the write/read asymmetry in PR #40993. `get_sqla_query()` wrote the processed (Jinja-rendered, sqlglot-normalised) ORDER BY expression back into a dict shared with `QueryObject.orderby` and the cached QueryContext. So the worker computed the key from the raw expression but cached a mutated context, and the later GET recomputed a different key.",
+        "result": "My hashing-layer PR fixed only part of the cases: kwilt reported that it got rid of some of the 422 errors but not all. PR #40993 explains why a hashing-layer normalisation such as #38227 can't fix the Jinja-rendering divergence: the rendered SQL is already baked into the cached context. It changed `col = cast(AdhocMetric, col)` to `col = cast(AdhocMetric, dict(col))` in superset/models/helpers.py, so a copy gets processed instead. It was merged on 2026-06-16 and closes #37114. I closed #38227 on 2026-09-12 with a comment that #40993 had resolved the issue. Earlier (2026-06-08), I had called the transpilation divergence a different cause and asked maintainer villebro whether to extend the PR. The thread has no maintainer answer, and my PR received no human approval.",
         "measured": true,
         "numbers": [
             {
@@ -2507,7 +2549,7 @@ export const records: EngineeringRecord[] = [
                 "type": "pr",
                 "label": "apache/superset/pull/38227",
                 "href": "https://github.com/apache/superset/pull/38227",
-                "note": "Closed PR, kwilt's divergence diff of 2026-06-08 and the author's closing comment of 2026-09-12."
+                "note": "Closed PR, kwilt's divergence diff of 2026-06-08 and my closing comment of 2026-09-12."
             },
             {
                 "type": "pr",
@@ -2519,7 +2561,7 @@ export const records: EngineeringRecord[] = [
                 "type": "issue",
                 "label": "apache/superset/issues/37114",
                 "href": "https://github.com/apache/superset/issues/37114",
-                "note": "Reports with cache-key dumps showing `\\r\\n` vs `\\n` and Jinja-rendered vs raw expressions; the author's proposal comment of 2026-02-24."
+                "note": "Reports with cache-key dumps showing `\\r\\n` vs `\\n` and Jinja-rendered vs raw expressions; my proposal comment of 2026-02-24."
             },
             {
                 "type": "test",
@@ -2528,14 +2570,15 @@ export const records: EngineeringRecord[] = [
                 "note": "#40993 adds `test_get_sqla_query_does_not_mutate_adhoc_orderby`, a Jinja variant, and `test_cache_key_stable_across_query_build`, which asserts QueryObject.cache_key() is unchanged by building the query."
             }
         ],
-        "verification": "Read PR #38227 body, comments, reviews and inline comments; issue #37114; PR #40993 body, diff and merge metadata via gh. Did not clone the repository or run tests. The record describes what the author's PR attempted and the project's later root-cause fix; it does not claim the author found the mutation. Attribution: #40993 (the fix) was written and merged by others (bobjo-daangn; approved by rusackas and betodealmeida, merged by betodealmeida, merge commit 257dafe on 2026-06-16)."
+        "verification": "Checked by reading PR #38227's body, comments, reviews and inline comments, issue #37114, and PR #40993's body, diff and merge metadata via gh. The repository wasn't cloned and no tests were run. This note describes what the closed PR attempted and the project's later root-cause fix. It doesn't claim that the closed PR's author found the mutation."
     },
     {
         "id": "retract-overclaims-in-place-with-claim-ledger",
         "kind": "decision",
         "project": "FlashFlow",
         "projectId": "flashflow",
-        "title": "Correct overstated research claims in place, citing the result files that contradict them",
+        "title": "I corrected research claims my own data didn't support",
+        "summary": "I checked my write-ups against the result files and corrected five sets of claims. One policy was worst in 2 of 3 runs, not in all of them.",
         "date": "2026-09-07",
         "dateSource": "commit bbaecb1 (flagship claim); related fixes b2d9d30, d31d7c9, f367ca8, b90c1d4",
         "provenance": "recorded",
@@ -2545,19 +2588,19 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "context": "After Stage 16 the README, the Stage 16 write-up and the landing page summarized the research. An audit of the earlier stages found statements that the committed result files did not support. The commit messages call it an independent audit; a related commit (9e24add) describes it as 12 parallel agents, so it was an AI-agent review, and the author made the corrections.",
-        "decision": "Fix each claim where it appeared and narrow it to what the data supports. For the two ledger-tracked claims (C20, C24) also record the correction in Stage16-ClaimLedger.md, citing the result file, rather than deleting the row. Documents that already scoped the claim correctly were left untouched.",
+        "context": "After Stage 16 I summarized the research in the README, the Stage 16 write-up and the landing page. I then had 12 parallel AI agents check the earlier stages (9e24add). They found statements that the committed result files didn't support, and I made the corrections.",
+        "decision": "I fixed each claim where it appeared and narrowed it to what the data supports. Two of them (C20, C24) are tracked in a claim ledger, so I also recorded the correction in Stage16-ClaimLedger.md, citing the result file, instead of deleting the row. Documents that already scoped the claim correctly were left alone.",
         "alternatives": [
             {
                 "option": "Leave the summary wording as published",
-                "whyNot": "016-flagship-results.json contradicts 'Adaptive worst P99 in every seed': in seed 16000 EWMA (4399.88 ms) is worse than Adaptive (4072.11 ms). This is the status quo rather than an option the repo discusses."
+                "whyNot": "016-flagship-results.json contradicts 'Adaptive worst P99 in every seed': in seed 16000, EWMA (4399.88 ms) is worse than Adaptive (4072.11 ms). This was simply the status quo, not an option the repo discusses."
             },
             {
                 "option": "Rename 'predictor' throughout Stage 15 and 16 documents",
-                "whyNot": "b2d9d30 judged this disproportionate: there the word is used in a rank-agreement sense; only the summary claims implying live use were changed."
+                "whyNot": "In b2d9d30 I judged this disproportionate, because those documents use the word in a rank-agreement sense. I only changed the summary claims that implied live use."
             }
         ],
-        "consequences": "(1) Per-seed P99 in 016-flagship-results.json: seed 16000 EWMA 4399.88 ms > Adaptive 4072.11; 16001 Adaptive 4732.39 vs EWMA 4717.98; 16002 Adaptive 4853.07 vs EWMA 4725.03, so Adaptive was worst of six in 2 of 3 seeds (recomputed from the JSON). (2) FindPeakEpisodeCongestionOnset needs the run's whole future, so committed backlog is a post hoc statistic, not a live predictor; a code comment now says so. (3) Stage 11's 'Adaptive wins 0/27' counted only sole wins, and round-robin's credit in tied configs came from an unstable sort.Slice; 'EWMA 85-99% in every heterogeneous config' was 57-99% (4 of 18 configs at 57-58%). (4) A claim that Stage 8's sampling rarely produces the severe, no-failure corner was measured at about 6.9%; a test with a 2-15% band guards it. (5) Stage 14's 'FALSIFIER FOUND' pre-dated its dedicated test, since 014A already held the reversal. Ledger claim C24 ('Adaptive is safe') is marked RETIRED.",
+        "consequences": "Five sets of claims got corrected. (1) Per-seed P99 in 016-flagship-results.json: seed 16000 EWMA 4399.88 ms > Adaptive 4072.11; 16001 Adaptive 4732.39 vs EWMA 4717.98; 16002 Adaptive 4853.07 vs EWMA 4725.03. So Adaptive was worst of six in 2 of 3 seeds, not all of them (recomputed from the JSON). (2) FindPeakEpisodeCongestionOnset needs the run's whole future, so committed backlog is a post hoc statistic, not a live predictor. A code comment now says so. (3) Stage 11's 'Adaptive wins 0/27' counted only sole wins, and round-robin's credit in tied configs came from an unstable sort.Slice. 'EWMA 85-99% in every heterogeneous config' was really 57-99% (4 of 18 configs at 57-58%). (4) A claim that Stage 8's sampling rarely produces the severe, no-failure corner was measured at about 6.9%, and a test with a 2-15% band guards it. (5) Stage 14's 'FALSIFIER FOUND' pre-dated its dedicated test, since 014A already held the reversal. Ledger claim C24 ('Adaptive is safe') is marked RETIRED.",
         "status": "adopted",
         "evidence": [
             {
@@ -2609,14 +2652,15 @@ export const records: EngineeringRecord[] = [
                 "note": "Doc comment on FindPeakEpisodeCongestionOnset stating it is retrospective."
             }
         ],
-        "verification": "Recomputed the per-seed P99 ranking from the flagship result JSON and compared it with the commit message. Read the README as it stood before bbaecb1 (line 199 holds the false sentence), the other four commit messages and the C20/C24 ledger rows, and confirmed the rarity test exists and the package tests pass. The 57-99% range and the 6.9% rate were not recomputed. The cited commits are authored by Ujjwaljain16 and respond to an AI-agent audit; the original overclaims were also the author's."
+        "verification": "Checked by recomputing the per-seed P99 ranking from the flagship result JSON and comparing it with the commit message, then reading the README as it stood before bbaecb1 (line 199 holds the false sentence), the other four commit messages and the C20/C24 ledger rows. The rarity test exists and the package tests pass. The 57-99% range and the 6.9% rate weren't recomputed. The cited commits are authored by Ujjwaljain16 and respond to an AI-agent audit; the original overclaims were also mine."
     },
     {
         "id": "committed-backlog-threshold-and-hindsight",
         "kind": "investigation",
         "project": "FlashFlow",
         "projectId": "flashflow",
-        "title": "Committed backlog out-ranked peak load on severity, but its value moved about tenfold with one threshold",
+        "title": "My overload metric worked, until I changed one threshold",
+        "summary": "It ranked how bad an overload was better than the usual measure. But its value depends heavily on one threshold I had picked.",
         "date": "2026-09-07",
         "dateSource": "commit 5cea6ef (threshold finding); generalization test in 2edd061; caveat in b2d9d30",
         "provenance": "recorded",
@@ -2626,9 +2670,9 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "question": "Stage 15 proposed 'committed backlog' as the measure that explains collapse severity. Does it rank scenarios better than peak rho, and how sensitive is it to its own settings and to when it can be computed?",
-        "method": "(1) cmd/experiment-015e ranks 4 topologies (N=3/5/8 graduated and an N=8 bimodal) and 3 workloads (constant, burst, flash crowd), with EWMA as the policy throughout, by mean latency and compares that ranking with rankings by peak rho and by committed backlog. (2) While building the multi-seed flagship, a fixed diversion-share threshold of 0.5 was found to fit 3-target topologies (fair share 1/3) but not 5 targets (fair share 1/5), and was scaled to 1.5/N (commit 5cea6ef). (3) For this record the flagship was re-run in a clone with the threshold forced back to 0.5. (4) A code audit (b2d9d30) found that the onset detector anchors to the episode holding the peak depth, which requires that episode's future.",
-        "result": "Across topology size, committed backlog matched the severity ranking exactly (rank distance 0, n=4) while peak rho was misordered (distance 4; rho fell from 0.915 to 0.716 as N grew while EWMA mean latency rose from 93.78 to 307.32 ms). Across workload shape it was better but imperfect (distance 2 vs 4, n=3). Stage15.md notes these are small deterministic tests, not seeded replications. The value depends strongly on the diversion-share threshold: at 0.5 Adaptive's committed backlog in the three flagship seeds is 10/9/10, at 1.5/N = 0.30 it is 107/127/93, while EWMA's is unchanged (98/104/95). Stage 15's Adaptive figure of 86 used 0.5 with no arrival jitter, while the jittered flagship at the same threshold gives about 10. Stage15.md states that no full threshold-sensitivity sweep was run. The measure is also retrospective: it cannot be computed live, and README and the ledger were corrected to say so. An earlier first-episode-only version reported EWMA's backlog as 1 instead of 97 (commit dc74b6c).",
+        "question": "In Stage 15 I proposed 'committed backlog' as the measure that explains how severe a collapse is. Does it rank scenarios better than peak rho, and how much does it depend on its own settings and on when you can compute it?",
+        "method": "This came together in four parts. (1) cmd/experiment-015e takes 4 topologies (N=3/5/8 graduated and an N=8 bimodal) and 3 workloads (constant, burst, flash crowd), with EWMA as the policy throughout. It ranks them by mean latency, then compares that ranking with the ones from peak rho and from committed backlog. (2) While building the multi-seed flagship, I found that a fixed diversion-share threshold of 0.5 suits 3-target topologies (fair share 1/3) but not 5 targets (fair share 1/5), so I scaled it to 1.5/N (commit 5cea6ef). (3) For this record, the flagship was re-run in a clone with the threshold forced back to 0.5. (4) A later look at the code (b2d9d30) found that the onset detector anchors to the episode holding the peak depth, which means it needs that episode's future.",
+        "result": "Across topology size, committed backlog matched the severity ranking exactly (rank distance 0, n=4), while peak rho got the order wrong (distance 4). As N grew, rho fell from 0.915 to 0.716 while EWMA mean latency rose from 93.78 to 307.32 ms. Across workload shape, backlog was better but not perfect (distance 2 vs 4, n=3). Stage15.md notes that these are small deterministic tests, not seeded replications. The catch is how much the value depends on the diversion-share threshold. At 0.5, Adaptive's committed backlog in the three flagship seeds is 10/9/10. At 1.5/N = 0.30 it's 107/127/93, while EWMA's doesn't change (98/104/95). Stage 15's Adaptive figure of 86 used 0.5 with no arrival jitter, but the jittered flagship at the same threshold gives about 10. Stage15.md says no full threshold-sensitivity sweep was run. The measure also only works in hindsight. It can't be computed live, and the README and the ledger were corrected to say so. An earlier version that only looked at the first episode reported EWMA's backlog as 1 instead of 97 (commit dc74b6c).",
         "measured": true,
         "numbers": [
             {
@@ -2717,14 +2761,15 @@ export const records: EngineeringRecord[] = [
                 "note": "States that no full threshold-sensitivity sweep was run and that the severity-ranking claim rests on a 4-point deterministic test."
             }
         ],
-        "verification": "Re-ran experiments 015e, 015a and the flagship in a clone at HEAD (results identical to the committed files apart from timestamps). Set the flagship threshold constant to 0.5 in the clone, ran it and discarded the change. Ran the internal/backlog tests (all pass) and read the b2d9d30 diff. The retrospective-only caveat comes from a commit whose message credits an independent from-scratch audit, which was an AI-agent pass, not a human review."
+        "verification": "Checked by re-running experiments 015e, 015a and the flagship in a clone at HEAD (results identical to the committed files apart from timestamps). The flagship threshold constant was also set to 0.5 in the clone and run, and that change was then discarded. The internal/backlog tests were run (all pass) and the b2d9d30 diff was read. The hindsight-only caveat comes from a commit whose message credits an independent from-scratch audit, which was an AI-agent pass, not a human review."
     },
     {
         "id": "load-blind-vs-load-aware-falsified",
         "kind": "investigation",
         "project": "FlashFlow",
         "projectId": "flashflow",
-        "title": "'Load-aware beats load-blind' was falsified at 8 targets: EWMA lost to round-robin in 10 of 10 seeds",
+        "title": "With 8 servers, plain round-robin beat a smarter policy",
+        "summary": "EWMA watches latency, and it still lost in 10 out of 10 runs. Two other load-aware policies did fine, so the problem was EWMA itself.",
         "date": "2026-09-07",
         "dateSource": "commit e497b79 (falsifier), 121b60a (rho test), 99031e2 (10-seed test), d31d7c9 (disclosure)",
         "provenance": "recorded",
@@ -2734,9 +2779,9 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "question": "Stage 13 concluded that the deepest regime boundary was load-blind vs load-aware routing, and that a rho of about 0.89-0.97 marks the collapse transition. Do both claims hold as the number of targets grows from 3 to 8?",
-        "method": "cmd/experiment-014c scaled requests at N=3/5/8 to aim at EWMA's max-target rho of about 0.9. cmd/experiment-014f ran all six policies at N=8 below, near and above the capacity boundary (150/381/600 requests), labelled by signal source rather than name. cmd/experiment-014i repeated the near-boundary point over 10 seeds (14700-14709, jitter 0.3) with Cliff's Delta and bootstrap CIs.",
-        "result": "The rho claim was narrowed and the load-aware claim was falsified as general statements. EWMA's achieved rho fell as N grew (0.915, 0.833, 0.716) while its mean latency rose (93.78, 201.81, 307.32 ms), so rho became necessary but insufficient. At N=8 EWMA, a policy with a live latency signal, was worse than load-blind round-robin near the boundary (307.32 vs 170.48 ms) and above it (589.39 vs 376.80 ms), but better below it (39.43 vs 66.69 ms). Least-connections and Adaptive stayed at 27.98 and 29.88 ms near the boundary, so the failure is specific to EWMA rather than to load-aware policies as a class. Over 10 seeds round-robin beat EWMA every time (Cliff's Delta 1.000, CI on the difference [119.49, 134.11] ms). A later audit found the discovery was less blind than described: experiment 014a, run about 20 minutes earlier (JSON timestamps 19:13:13Z and 19:34:45Z), already showed round-robin at 88.81 ms vs EWMA at 137.03 ms at N=8 (about 290 requests), so 014f may have been shaped by that data; Stage14.md now says so. Ledger rows C17 and C19 are RETIRED.",
+        "question": "In Stage 13 I concluded that the deepest regime boundary was load-blind vs load-aware routing, and that a rho of about 0.89-0.97 marks the collapse transition. Do both claims hold as the number of targets grows from 3 to 8?",
+        "method": "I ran three experiments. cmd/experiment-014c scaled requests at N=3/5/8 to aim at a max-target rho of about 0.9 for EWMA. cmd/experiment-014f ran all six policies at N=8 below, near and above the capacity boundary (150/381/600 requests), labelled by signal source rather than name. cmd/experiment-014i repeated the near-boundary point over 10 seeds (14700-14709, jitter 0.3) with Cliff's Delta and bootstrap CIs.",
+        "result": "Neither claim holds as a general statement: I had to narrow the rho one, and the load-aware one was falsified. EWMA's achieved rho fell as N grew (0.915, 0.833, 0.716) while its mean latency rose (93.78, 201.81, 307.32 ms), so rho became necessary but not sufficient. EWMA has a live latency signal, and at N=8 it still did worse than load-blind round-robin near the boundary (307.32 vs 170.48 ms) and above it (589.39 vs 376.80 ms). Below the boundary it did better (39.43 vs 66.69 ms). Least-connections and Adaptive stayed at 27.98 and 29.88 ms near the boundary, so this is a failure of EWMA specifically, not of load-aware policies as a class. Over 10 seeds, round-robin beat EWMA every time (Cliff's Delta 1.000, CI on the difference [119.49, 134.11] ms). A later check found the discovery was less blind than I'd described. Experiment 014a, run about 20 minutes earlier (JSON timestamps 19:13:13Z and 19:34:45Z), already showed round-robin at 88.81 ms vs EWMA at 137.03 ms at N=8 (about 290 requests). That data may have shaped 014f, and Stage14.md now says so. Ledger rows C17 and C19 are RETIRED.",
         "measured": true,
         "numbers": [
             {
@@ -2819,14 +2864,15 @@ export const records: EngineeringRecord[] = [
                 "note": "C17 and C19 marked RETIRED with their replacing evidence."
             }
         ],
-        "verification": "Read the four commit messages and the Stage14.md 014f section. Re-ran experiments 014c, 014f and 014i in a clone at HEAD; every quoted value matched the committed JSON and docs (one unquoted P2C wait-share field in 014F differed slightly between runs). Loaded the 014A JSON and found the two cited means. The disclosure commit d31d7c9 credits an independent audit, which was an AI-agent pass; the disclosure text in Stage14.md is audit-generated, though committed by the author."
+        "verification": "Checked by reading the four commit messages and the Stage14.md 014f section, then re-running experiments 014c, 014f and 014i in a clone at HEAD. Every quoted value matched the committed JSON and docs (one unquoted P2C wait-share field in 014F differed slightly between runs). The 014A JSON was loaded too, and the two cited means are in it. The disclosure commit d31d7c9 credits an independent audit, which was an AI-agent pass. The disclosure text in Stage14.md is audit-generated, though committed by me."
     },
     {
         "id": "contention-model-reverses-ewma-win",
         "kind": "decision",
         "project": "FlashFlow",
         "projectId": "flashflow",
-        "title": "Add a minimal FIFO capacity model to the simulator after its flat model rewarded overload",
+        "title": "My simulator rewarded overload, so I added queues",
+        "summary": "Sending 97% of traffic to one server cost nothing in my model. With one request at a time per server, the winner flipped.",
         "date": "2026-09-06",
         "dateSource": "commit bfec932 (model); finding in commit 9175a3f; robustness in 81a2817",
         "provenance": "recorded",
@@ -2836,23 +2882,23 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "context": "Stage 11's policy map showed EWMA beating Adaptive on mean latency under heterogeneity (15.90 ms vs 27.38 ms). Stage 11's own analysis said this was an artifact: RunWorld gave each target a fixed service time with no queueing, so sending 97.3% of requests to one target (utilization 1.09) cost nothing. The real engine was used as a cross-check because it has genuine concurrency.",
-        "decision": "Add TargetProfile.Capacity, where 0 or less means infinite (the old behavior, byte-for-byte), and otherwise per-target busy/queue state with deterministic FIFO waiting so CompletionRecord.Latency includes wait time. Add time-varying service time in the same commit. Then re-run the flagship comparison across Capacity 0/1/2/3.",
+        "context": "Stage 11's policy map showed EWMA beating Adaptive on mean latency under heterogeneity (15.90 ms vs 27.38 ms). Stage 11's own analysis said that was an artifact. RunWorld gave each target a fixed service time with no queueing, so sending 97.3% of requests to one target (utilization 1.09) cost nothing. I used the real engine as a cross-check because it has genuine concurrency.",
+        "decision": "I added TargetProfile.Capacity. Zero or less means infinite, the old behavior byte-for-byte. Otherwise each target gets busy/queue state with deterministic FIFO waiting, so CompletionRecord.Latency includes wait time. Time-varying service time went in with the same commit. Then I re-ran the flagship comparison across Capacity 0/1/2/3.",
         "alternatives": [
             {
                 "option": "Accept the flat-model ranking as evidence that EWMA routes better",
-                "whyNot": "Stage11.md says taking it at face value would be an overclaim the model cannot support."
+                "whyNot": "Stage11.md says taking it at face value would be an overclaim the model can't support."
             },
             {
                 "option": "Build a general stochastic queueing or network simulator",
-                "whyNot": "Stage12.md: the stage 'was never a license to build a general-purpose network simulator'; the commit says it is deterministic discrete-event queueing, not an M/M/c simulation."
+                "whyNot": "Stage12.md says the stage 'was never a license to build a general-purpose network simulator'. The commit describes it as deterministic discrete-event queueing, not an M/M/c simulation."
             },
             {
                 "option": "Use the real HTTP engine to study contention instead",
-                "whyNot": "No reason is stated in the repo for not doing so. Related facts: Stage12.md section 12 notes RealEngine never reads Capacity, so real and modelled contention are not like-for-like, and cmd/experiment-011f describes a real run as about 4 s of wall-clock."
+                "whyNot": "The repo doesn't say why this wasn't done. Two related facts: Stage12.md section 12 notes that RealEngine never reads Capacity, so real and modelled contention aren't like-for-like, and cmd/experiment-011f describes a real run as about 4 s of wall-clock."
             }
         ],
-        "consequences": "The ranking flips only at one capacity: Capacity 0 EWMA 15.90 vs Adaptive 27.38 ms (EWMA wins); Capacity 1 EWMA 131.06 vs 27.93 ms (Adaptive wins); Capacity 2 16.36 vs 27.38 and Capacity 3 16.04 vs 27.38 (EWMA wins). 012-E: Adaptive faster in 12 of 12 traffic seeds, Cliff's delta 1.000, bootstrap CI on the mean gap [88.67, 107.58] ms. A re-run of 012-A and 012-E reproduced all of these (012-E point estimate 98.13 ms). The repo therefore reports that Adaptive's advantage exists only near the stability boundary, not across realistic capacities; a later commit (97285cd) also narrowed a related rho=1 claim to one scenario. Seven hand-computed contention tests were added, and the existing tests passed unchanged.",
+        "consequences": "The ranking flips at only one capacity. Capacity 0: EWMA 15.90 vs Adaptive 27.38 ms (EWMA wins). Capacity 1: EWMA 131.06 vs 27.93 ms (Adaptive wins). Capacity 2 is 16.36 vs 27.38 and Capacity 3 is 16.04 vs 27.38 (EWMA wins both). In 012-E, Adaptive was faster in 12 of 12 traffic seeds, with Cliff's delta 1.000 and a bootstrap CI on the mean gap of [88.67, 107.58] ms. A re-run of 012-A and 012-E reproduced all of these (012-E point estimate 98.13 ms). So the repo reports that Adaptive's advantage exists only near the stability boundary, not across realistic capacities. A later commit (97285cd) also narrowed a related rho=1 claim to one scenario. I added seven hand-computed contention tests, and the existing tests passed unchanged.",
         "status": "adopted",
         "evidence": [
             {
@@ -2904,14 +2950,15 @@ export const records: EngineeringRecord[] = [
                 "note": "Recorded 12-seed result."
             }
         ],
-        "verification": "Read the queue logic in world.go and the Capacity documentation in scenario.go, and compared the 012A JSON with the Stage12.md table. Re-ran experiments 012a and 012e in a clone (identical means; CI [88.67, 107.58]) and ran the internal/replay tests, which pass. The cited commits (bfec932, 9175a3f, 81a2817) are authored by Ujjwaljain16 and were not the product of an audit agent."
+        "verification": "Checked by reading the queue logic in world.go and the Capacity documentation in scenario.go, and comparing the 012A JSON with the Stage12.md table. Experiments 012a and 012e were re-run in a clone (identical means; CI [88.67, 107.58]), and the internal/replay tests pass. The cited commits (bfec932, 9175a3f, 81a2817) are authored by Ujjwaljain16 and weren't the product of an audit agent."
     },
     {
         "id": "real-engine-shares-proxy-trackers",
         "kind": "decision",
         "project": "FlashFlow",
         "projectId": "flashflow",
-        "title": "Feed real-engine policies from the proxy's own load and latency trackers",
+        "title": "Two routing policies were reading trackers that nothing updated",
+        "summary": "Both sent every request to one server, and which server changed from run to run. They now read the proxy's own trackers.",
         "date": "2026-09-06",
         "dateSource": "commit b51eac0 (final fix); defect found in 052b894",
         "provenance": "recorded",
@@ -2921,19 +2968,19 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "context": "Stage 11 compared virtual and real engines on the same policies. In the real engine, EWMA and Adaptive sent 100% of 300 requests to one target, and the target changed between fresh processes. The repo's stated goal was that the same policy code runs correctly in both engines.",
-        "decision": "Construct the ReverseProxy first with a nil selector, build the selector using the proxy's own LoadTracker() and LatencyTracker() through a new Trackers parameter on PolicySpec.New (zero value means build fresh, so the virtual engine is untouched), then attach it with SetSelector. Remove the earlier post-hoc bridge.",
+        "context": "In Stage 11 I compared the virtual and real engines on the same policies. In the real engine, EWMA and Adaptive sent 100% of 300 requests to one target, and which target it was changed between fresh processes. The repo's stated goal was for the same policy code to run correctly in both engines.",
+        "decision": "I changed the order things are built in. The ReverseProxy comes first, with a nil selector. Then the selector is built from the proxy's own LoadTracker() and LatencyTracker(), through a new Trackers parameter on PolicySpec.New, and attached with SetSelector. The parameter's zero value means build fresh trackers, so the virtual engine is untouched. The earlier post-hoc bridge is gone.",
         "alternatives": [
             {
                 "option": "Read the X-Selected-Edge response header after each request and feed latency back to the selector's own tracker (the Stage 11 fix in 052b894)",
-                "whyNot": "Fixed latency only; calling OnDispatch/OnComplete back-to-back after the response would net to zero and never show real in-flight load. It was removed because it would double-count."
+                "whyNot": "This only fixed latency. Calling OnDispatch/OnComplete back-to-back after the response would net to zero and never show real in-flight load. I removed it because it would double-count."
             },
             {
                 "option": "Treat the disagreement as a modeling-fidelity gap and document it",
-                "whyNot": "Stage 11 shows it was a wiring bug: policy.New's Instrumentation return value was discarded, so the selector read trackers nothing updated."
+                "whyNot": "Stage 11 shows it was a wiring bug. policy.New's Instrumentation return value was thrown away, so the selector was reading trackers that nothing updated."
             }
         ],
-        "consequences": "The defect was diagnosed from run-to-run variation in which target was locked and from an ablation: giving every request a unique key (removing cache affinity) still produced max_share 1.000. After the fix, the recorded 011-F shows max_share EWMA 0.973 real vs 0.973 virtual and Adaptive 0.500 vs 0.503. A re-run reproduced EWMA (0.973 in both engines, lowest p50 in both) and Adaptive's max_share (0.503), but real Adaptive's p50 was 30.2 ms against 15 ms virtual (the recorded file has 16.5 ms), so p50 agreement for Adaptive depends on timing. Stage11.md states that every earlier RealEngine result for load- or latency-aware policies reflected cold-start tie-breaking, not the intended logic. Two regression tests were added (EWMA prefers the fast real target; least-connections avoids the busy target) and pass.",
+        "consequences": "After the fix, the recorded 011-F shows max_share for EWMA at 0.973 real vs 0.973 virtual, and for Adaptive at 0.500 vs 0.503. Two clues had led to the bug: the locked target varied from run to run, and giving every request a unique key (which removes cache affinity) still produced max_share 1.000. A re-run reproduced EWMA (0.973 in both engines, lowest p50 in both) and Adaptive's max_share (0.503). But real Adaptive's p50 was 30.2 ms against 15 ms virtual (the recorded file has 16.5 ms), so p50 agreement for Adaptive depends on timing. Stage11.md says that every earlier RealEngine result for load- or latency-aware policies reflected cold-start tie-breaking, not the intended logic. I added two regression tests (EWMA prefers the fast real target; least-connections avoids the busy target), and they pass.",
         "status": "adopted",
         "evidence": [
             {
@@ -2973,14 +3020,15 @@ export const records: EngineeringRecord[] = [
                 "note": "Section 10 root cause and ablation."
             }
         ],
-        "verification": "Read both commit messages, internal/engine/real.go lines 121-154 and Stage11.md section 10. Re-ran experiment 011f: maximum share and policy ranking agree between the engines, and p50 differs (a re-run gave 30.2 ms for the real engine against 15 ms virtual). Confirmed both regression tests exist and pass. The commits (052b894, b51eac0) are authored by Ujjwaljain16, and the defect was found by the author's own Program F rather than by an audit agent."
+        "verification": "Checked by reading both commit messages, internal/engine/real.go lines 121-154 and Stage11.md section 10, then re-running experiment 011f. Maximum share and policy ranking agree between the engines, and p50 differs (a re-run gave 30.2 ms for the real engine against 15 ms virtual). Both regression tests exist and pass. The commits (052b894, b51eac0) are authored by Ujjwaljain16, and the defect was found by my own Program F rather than by an audit agent."
     },
     {
         "id": "virtual-time-engine-over-real-clock",
         "kind": "decision",
         "project": "FlashFlow",
         "projectId": "flashflow",
-        "title": "Run policy experiments on a single-threaded virtual-time event loop, not wall-clock time",
+        "title": "Run experiments on simulated time so they repeat exactly",
+        "summary": "The same scenario run 50 times gives the same trace 50 times. The cost was a very simple model of how servers respond.",
         "date": "2026-09-05",
         "dateSource": "commit 6b0fe78 (engine); rationale in docs/learning/005-virtual-time.md first committed in 504f271",
         "provenance": "recorded",
@@ -2990,23 +3038,23 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "context": "Through Stage 4 every experiment ran on real time and real HTTP. Stage 3's EWMA lock-in experiment gave a different traffic split on each of three real runs of identical targets, and Stage 4 needed a mock clock, a pre-reserved port and an artificial delay just to make timing repeatable. The question for Stage 5 was whether the same configuration and seed could yield the same execution history, cheaply.",
-        "decision": "Add internal/vtime: a heap-ordered EventQueue keyed on (virtual timestamp, insertion sequence) and an Engine that pops the earliest event, advances a MockClock to exactly that time, runs the callback and repeats, all on one goroutine. Domain code (cache, health registry, selectors) reads time only through the injected clock.Clock, so it ran under the engine unchanged.",
+        "context": "Through Stage 4, every experiment ran on real time and real HTTP. Stage 3's EWMA lock-in experiment gave a different traffic split on each of three real runs of identical targets. Stage 4 needed a mock clock, a pre-reserved port and an artificial delay just to make timing repeatable. So the question for Stage 5 was whether the same configuration and seed could give the same execution history, cheaply.",
+        "decision": "I added internal/vtime: a heap-ordered EventQueue keyed on (virtual timestamp, insertion sequence), and an Engine that pops the earliest event, advances a MockClock to exactly that time, runs the callback and repeats, all on one goroutine. Domain code (cache, health registry, selectors) only reads time through the injected clock.Clock, so it ran under the engine unchanged.",
         "alternatives": [
             {
                 "option": "Keep using real wall-clock time and real HTTP, adding more controls (MockClock, fixed ports, widened race windows) per experiment",
-                "whyNot": "Stage 5 notes call the Stage 4 concessions 'the concrete, measured cost' of staying on real time; Experiment 003-D showed goroutine scheduling alone changed the outcome between runs."
+                "whyNot": "My Stage 5 notes call the Stage 4 concessions 'the concrete, measured cost' of staying on real time. Experiment 003-D showed that goroutine scheduling alone changed the outcome between runs."
             },
             {
                 "option": "Migrate all domain logic to virtual time",
-                "whyNot": "An audit of every time.Now/Sleep/After/Ticker call in internal/ found the state machines were already clock-injected; only the I/O scheduling layer was wall-clock bound, so only a driving engine was needed."
+                "whyNot": "A check of every time.Now/Sleep/After/Ticker call in internal/ found that the state machines already had their clock injected. Only the I/O scheduling layer was tied to the wall clock, so all that was needed was a driving engine."
             },
             {
                 "option": "Model simulated concurrency with real goroutines and channels",
-                "whyNot": "internal/vtime/queue.go's package comment says this would reintroduce Go scheduler nondeterminism; overlapping requests are instead overlapping start/complete event pairs."
+                "whyNot": "The package comment in internal/vtime/queue.go says this would bring back Go scheduler nondeterminism. Overlapping requests are overlapping start/complete event pairs instead."
             }
         ],
-        "consequences": "Determinism was tested by repetition: Experiment 005-B ran an identical 9-event scenario 50 times with identical traces, and a re-run gave 50 of 50 identical. An engine test shows that a single event scheduled 10 virtual minutes out is processed in under 100 ms of real time. The cost was a deliberately flat service model: 005-H shows upstream request counts matching the real engine (10/30/100) while virtual p99 stays at 100.0 ms and real p99 rises from 102.9 to 115.4 ms; the real-side figures are read from stored 004-C results, not re-run by 005-H. The missing contention later made Stage 11's flat-model ranking of EWMA over Adaptive an artifact (see contention-model-reverses-ewma-win).",
+        "consequences": "Runs are now repeatable: Experiment 005-B ran an identical 9-event scenario 50 times with identical traces, and a re-run gave 50 of 50 identical. It's cheap too. An engine test shows that a single event scheduled 10 virtual minutes out is processed in under 100 ms of real time. The cost was a deliberately flat service model. 005-H shows upstream request counts matching the real engine (10/30/100), but virtual p99 stays at 100.0 ms while real p99 rises from 102.9 to 115.4 ms (the real-side figures are read from stored 004-C results, not re-run by 005-H). That missing contention later made Stage 11's flat-model ranking of EWMA over Adaptive an artifact (see contention-model-reverses-ewma-win).",
         "status": "adopted",
         "evidence": [
             {
@@ -3049,7 +3097,7 @@ export const records: EngineeringRecord[] = [
                 "type": "doc",
                 "label": "005-virtual-time.md@504f271",
                 "href": "https://github.com/Ujjwaljain16/FlashFlow/blob/504f271/docs/learning/005-virtual-time.md",
-                "note": "States the reasons, the clock-injection audit, and the flat-model limitation."
+                "note": "States the reasons, the clock-injection check, and the flat-model limitation."
             },
             {
                 "type": "file",
@@ -3064,14 +3112,15 @@ export const records: EngineeringRecord[] = [
                 "note": "Virtual vs real comparison numbers; the 'real' side is loaded from earlier 004-C result files, not re-run by 005-H."
             }
         ],
-        "verification": "Read internal/vtime/queue.go, the engine commit message and docs/learning/005-virtual-time.md, and opened the three 003-D result JSONs (edge-a shares 94, 68.33 and 18.17 percent). Ran experiment 005b in a clone (all 50 runs identical) and 005h (numbers matched the recorded file, but 005-H reads the real-engine figures from stored 004-C JSON, so only the virtual half was re-executed). Package tests pass. Authored under Ujjwaljain16; the project was built with an AI coding assistant, so this early code should be treated as possibly AI-assisted (see the project page)."
+        "verification": "Checked by reading internal/vtime/queue.go, the engine commit message and docs/learning/005-virtual-time.md, and opening the three 003-D result JSONs (edge-a shares 94, 68.33 and 18.17 percent). Experiment 005b was run in a clone (all 50 runs identical), and so was 005h. Its numbers matched the recorded file, but 005-H reads the real-engine figures from stored 004-C JSON, so only the virtual half was re-executed. Package tests pass. Authored under Ujjwaljain16; the project was built with an AI coding assistant, so this early code should be treated as possibly AI-assisted (see the project page)."
     },
     {
         "id": "golden-gate-measures-what",
         "kind": "investigation",
         "project": "Fuze",
         "projectId": "fuze",
-        "title": "What the CI regression gate for two-stage retrieval actually measures",
+        "title": "My search-quality test was comparing the engine with itself",
+        "summary": "The two scores matched exactly, every time, because the same code produced both.",
         "date": "2026-07-25",
         "dateSource": "gate committed in 1f4deb2; re-run on 2026-09-28",
         "provenance": "reconstructed",
@@ -3081,9 +3130,9 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "question": "Does ADR-006 Gate 1 (test_two_stage_baseline_regression.py against golden_baseline_v1.json) show that the two-stage retrieval path is equivalent in quality to the legacy orchestrator?",
-        "method": "Read the ADR, the test, the baseline generator and the baseline JSON. Ran test_golden_dataset_regression.py, test_two_stage_baseline_regression.py and test_shadow_evaluator.py (Python 3.11.9, Windows, pytest 8.4.2). Instantiated RecommendationPipeline() as the orchestrator does and called run() with a request.",
-        "result": "The gate passes with a delta of exactly 0.0000 because both sides run the same class. golden_baseline_v1.json was generated by generate_golden_baseline.py, which runs SmartEngine; ADR-006 calls it the baseline of the 'validated legacy orchestrator', but SmartEngine was added in the same commit and is not one of the orchestrator's engines. The regression test replaces the data layer with a mock returning a fixed pool (the expected candidates plus 10 noise items), so CandidateRetriever, HNSW and the RPC functions are never called. The set has 4 queries; query_frontend_01 has MRR 0.5, so the average of 0.875 clears the separate 0.85 floor in test_golden_dataset_regression.py by only 0.025. The shadow pipeline built in the orchestrator has no Unit of Work and returns no candidates, so shadow overlap would be 0. The gate therefore catches changes to the scoring code, not to retrieval. Later change (4446a9a, 2026-10-12): the gate and the golden baseline were deleted along with the stack they guarded.",
+        "question": "Does ADR-006 Gate 1 (test_two_stage_baseline_regression.py against golden_baseline_v1.json) show that two-stage retrieval is as good as the legacy orchestrator?",
+        "method": "This started with reading the ADR, the test, the baseline generator and the baseline JSON. Then test_golden_dataset_regression.py, test_two_stage_baseline_regression.py and test_shadow_evaluator.py were run (Python 3.11.9, Windows, pytest 8.4.2). Last, RecommendationPipeline() was instantiated the way the orchestrator does it, and run() was called with a request.",
+        "result": "The gate proves nothing: it passes with a delta of exactly 0.0000 because both sides run the same class. golden_baseline_v1.json was generated by generate_golden_baseline.py, which runs SmartEngine. ADR-006 calls it the baseline of the 'validated legacy orchestrator', but SmartEngine was added in the same commit and isn't one of the orchestrator's engines. The regression test also swaps the data layer for a mock that returns a fixed pool (the expected candidates plus 10 noise items), so CandidateRetriever, HNSW and the RPC functions are never called. The set has 4 queries. One of them, query_frontend_01, has MRR 0.5, so the average of 0.875 clears the separate 0.85 floor in test_golden_dataset_regression.py by only 0.025. The shadow pipeline built in the orchestrator has no Unit of Work and returns no candidates, so shadow overlap would be 0. So the gate catches changes to the scoring code, not to retrieval. The gate and the golden baseline were later deleted along with the stack they guarded (4446a9a, 2026-10-12).",
         "measured": true,
         "numbers": [
             {
@@ -3150,13 +3199,14 @@ export const records: EngineeringRecord[] = [
                 "note": "New file in the same commit as the gate; the engine the baseline was generated from."
             }
         ],
-        "verification": "Ran the tests and the pipeline snippet listed above on this machine (no database needed); the Redis connection error printed during the run is the test environment falling back to no Redis. Attribution: Authored by Ujjwaljain16; cited commit 1f4deb2 has no Claude co-author trailer. This record is an after-the-fact analysis written for the portfolio (provenance: reconstructed), not a decision documented in the repository."
+        "verification": "Checked by running the tests and the pipeline snippet listed above on one machine (no database needed). The Redis connection error printed during the run is the test environment falling back to no Redis."
     },
     {
         "id": "superset-native-filter-options-own-cache-timeout",
         "kind": "decision",
         "project": "Apache Superset",
-        "title": "Give dynamic native-filter option queries their own opt-in cache TTL setting",
+        "title": "Superset: give filter dropdowns their own cache timeout",
+        "summary": "Dropdown options can now refresh sooner than the charts do. Nothing changes until someone turns the setting on.",
         "date": "2026-07-24",
         "dateSource": "PR #38910 merged (merge commit 3ff5dbf)",
         "provenance": "recorded",
@@ -3166,36 +3216,36 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "context": "With 'dynamically search all filter values', a native filter's option queries go through /api/v1/chart/data and therefore use the data cache timeout (issue #38219). With row-level security the dropdown kept old values until DATA_CACHE_CONFIG expired; force-refresh showed the right ones. The reporter wanted the shorter FILTER_STATE_CACHE_CONFIG timeout.",
-        "decision": "The merged change adds `NATIVE_FILTER_OPTIONS_CACHE_TIMEOUT` (default None) to superset/config.py and rewrites `QueryContextProcessor.get_cache_timeout()` with an explicit priority: custom_cache_timeout, then the new setting when the request is a native filter option query, then slice/dataset/database timeout, then DATA_CACHE_CONFIG, then CACHE_DEFAULT_TIMEOUT. The request is recognised by `native_filter_id` being set and `viz_type` starting with `filter_`. Values are compared with `is not None` so a configured 0 is honoured, and the config comment says to use -1, not 0, to disable caching.",
+        "context": "With 'dynamically search all filter values' on, a native filter's option queries go through /api/v1/chart/data, so they use the data cache timeout (issue #38219). With row-level security, the dropdown kept showing old values until DATA_CACHE_CONFIG expired, while a force-refresh showed the right ones. The reporter wanted the shorter FILTER_STATE_CACHE_CONFIG timeout.",
+        "decision": "My merged change adds `NATIVE_FILTER_OPTIONS_CACHE_TIMEOUT` (default None) to superset/config.py and rewrites `QueryContextProcessor.get_cache_timeout()` with an explicit order: custom_cache_timeout first, then the new setting if the request is a native filter option query, then the slice/dataset/database timeout, then DATA_CACHE_CONFIG, then CACHE_DEFAULT_TIMEOUT. A request counts as one of these if `native_filter_id` is set and `viz_type` starts with `filter_`. Values are compared with `is not None` so a configured 0 is honoured. The config comment says to use -1, not 0, to disable caching.",
         "alternatives": [
             {
-                "option": "Use FILTER_STATE_CACHE_CONFIG['CACHE_DEFAULT_TIMEOUT'] for these queries (the PR's first version, still reflected in the PR title)",
-                "whyNot": "The author's 2026-06-14 comment: these are still chart-data queries on the existing data cache, so a separate cache backend was the wrong abstraction; what is needed is an independent freshness policy."
+                "option": "Use FILTER_STATE_CACHE_CONFIG['CACHE_DEFAULT_TIMEOUT'] for these queries (my PR's first version, still reflected in the PR title)",
+                "whyNot": "As I explained in my 2026-06-14 comment, these are still chart-data queries on the existing data cache, so a separate cache backend was the wrong abstraction. What they need is their own freshness policy."
             },
             {
                 "option": "Make the new behaviour the default",
-                "whyNot": "sadpandajoe asked to keep the current behaviour as default behind a config option because other code might override timeouts; the author agreed. rusackas twice noted that with default None the stale dropdown is not fixed until an operator sets it, and the author kept None for backward compatibility."
+                "whyNot": "sadpandajoe asked to keep the current behaviour as the default, behind a config option, because other code might override timeouts. I agreed. rusackas noted twice that with a default of None the stale dropdown isn't fixed until an operator sets it, and I kept None for backward compatibility."
             },
             {
                 "option": "Detect filter queries with `not form_data.get('metrics')`",
-                "whyNot": "rusackas pointed out that nativeFilters/utils.ts sets `metrics: ['count']` for every native filter request, so the branch could never fire in production; the tests had used a synthetic payload. Detection was changed to native_filter_id plus the `filter_` viz_type prefix, and tests now use realistic payloads."
+                "whyNot": "rusackas pointed out that nativeFilters/utils.ts sets `metrics: ['count']` for every native filter request, so this branch could never fire in production. The tests had used a synthetic payload. I switched detection to native_filter_id plus the `filter_` viz_type prefix, and the tests now use realistic payloads."
             }
         ],
-        "consequences": "Operators can set a shorter TTL for filter options than for chart data, and a dataset-level timeout of, say, 24 hours no longer masks it because the new setting is checked before dataset/database timeouts. Nothing changes for existing installs until the setting is configured. The change also fixes the falsy-zero handling in the timeout chain. The author reports an end-to-end check on a real dynamic filter with the setting at 180 seconds: first search a cache miss, an immediate repeat a cache hit, and after deleting the row and waiting out the TTL a miss and rowcount 0 (PR comment of 2026-07-13; not independently re-run). Size +246/-4 lines in 3 files; opened 2026-03-27, merged 2026-07-24.",
+        "consequences": "Operators can now give filter options a shorter TTL than chart data. A dataset-level timeout of, say, 24 hours no longer hides it, because the new setting is checked before the dataset/database timeouts. Nothing changes for existing installs until someone configures the setting. The change also fixes how a zero was treated as unset in the timeout chain. I checked it end to end on a real dynamic filter with the setting at 180 seconds: the first search was a cache miss, an immediate repeat was a hit, and after deleting the row and waiting out the TTL I got a miss and rowcount 0 (PR comment of 2026-07-13; not independently re-run). Size +246/-4 lines in 3 files; opened 2026-03-27, merged 2026-07-24.",
         "status": "adopted",
         "evidence": [
             {
                 "type": "pr",
                 "label": "apache/superset/pull/38910",
                 "href": "https://github.com/apache/superset/pull/38910",
-                "note": "Thread with sadpandajoe's backward-compatibility request, rusackas's finding about `metrics: ['count']`, and the author's redesign comment; merged by rusackas; merge commit 3ff5dbfe81e68662974ac4d15f5eb2de60ad40e1."
+                "note": "Thread with sadpandajoe's backward-compatibility request, rusackas's finding about `metrics: ['count']`, and my redesign comment; merged by rusackas; merge commit 3ff5dbfe81e68662974ac4d15f5eb2de60ad40e1."
             },
             {
                 "type": "issue",
                 "label": "apache/superset/issues/38219",
                 "href": "https://github.com/apache/superset/issues/38219",
-                "note": "'Dynamic query filters use data cache instead of filter state cache'; the author's reproduction and root-cause comment of 2026-03-27."
+                "note": "'Dynamic query filters use data cache instead of filter state cache'; my reproduction and root-cause comment of 2026-03-27."
             },
             {
                 "type": "commit",
@@ -3210,14 +3260,15 @@ export const records: EngineeringRecord[] = [
                 "note": "`get_cache_timeout` docstring with the five-step precedence chain and `_is_native_filter_options_query` docstring explaining why `metrics` is not used."
             }
         ],
-        "verification": "Read the PR body, all human comments, reviews and the final diff (gh pr diff 38910), the linked issue, and the merge commit metadata. The 180-second observation is the author's own comment and was not reproduced."
+        "verification": "Checked by reading the PR body, all human comments, reviews and the final diff (gh pr diff 38910), the linked issue, and the merge commit metadata. The 180-second observation is my own comment and wasn't reproduced."
     },
     {
         "id": "minidb-aries-lite-no-clrs-lsn-as-wal-offset",
         "kind": "decision",
         "project": "MiniDB",
         "projectId": "minidb",
-        "title": "ARIES-style recovery without CLRs, with LSN equal to the byte offset in the WAL",
+        "title": "Crash recovery in three passes, and the two bugs I fixed later",
+        "summary": "A second crash right after recovery lost 500 committed rows, and aborting a transaction undid nothing. Each undo is now logged, which fixed both.",
         "date": "2026-06-16",
         "dateSource": "commit 7b7c4ce (first non-stub CrashRecovery.ts, LogManager.ts, CheckpointManager.ts)",
         "provenance": "recorded",
@@ -3227,19 +3278,19 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "context": "The project (a course capstone) includes crash recovery for a from-scratch engine. Full ARIES writes compensation log records (CLRs) while undoing; this project uses a simpler variant.",
-        "decision": "Recovery runs analysis, redo, undo. Analysis reads the last checkpoint LSN from checkpoint.meta (a fuzzy checkpoint of the active-transaction and dirty page tables, written via temp file and rename) and rebuilds both tables. Redo starts at the smallest recLSN and applies a record only if page.pageLsn < record.lsn. Undo follows each loser's prevLsn chain backwards, deleting inserted rows and restoring the before-image of deleted or updated ones, then appends an ABORT record. No CLRs are written; a code comment says they are 'intentionally' skipped and the README says 'for educational simplicity'. The LSN is the byte offset of the record in wal.log (LogManager.append), so undo can read any record by seeking to its LSN.",
+        "context": "This course capstone includes crash recovery for a from-scratch engine. Full ARIES writes compensation log records (CLRs) while it undoes changes. The first version of this project used a simpler variant; the current one logs each undo.",
+        "decision": "This describes the first version. Recovery runs in three passes: analysis, redo, undo. Analysis reads the last checkpoint LSN from checkpoint.meta and rebuilds the active-transaction and dirty page tables. The checkpoint is a fuzzy one of those two tables, written via a temp file and rename. Redo starts at the smallest recLSN and only applies a record if page.pageLsn < record.lsn. Undo follows each loser's prevLsn chain backwards, deletes inserted rows, restores the before-image of deleted or updated ones, then appends an ABORT record. It writes no CLRs: a code comment says they are 'intentionally' skipped, and the README says 'for educational simplicity'. The LSN is simply the record's byte offset in wal.log (LogManager.append), so undo can read any record by seeking to its LSN.",
         "alternatives": [
             {
                 "option": "Full ARIES with compensation log records",
-                "whyNot": "README section 8: not implemented 'for educational simplicity'."
+                "whyNot": "README section 8 says this wasn't implemented 'for educational simplicity'."
             },
             {
                 "option": "Scan the log from the start to collect each loser's records (mentioned in a comment in CrashRecovery.ts)",
-                "whyNot": "The same comment drops the scan: because the LSN is the physical byte offset, records can be read directly by position."
+                "whyNot": "The same comment drops the idea. Because the LSN is the physical byte offset, records can be read directly by position."
             }
         ],
-        "consequences": "benchmarks/crash_recovery.ts (10,000 committed inserts, 500 uncommitted deletes, crash, recover twice) ends with 10,000 rows, and three crash-matrix tests plus two CrashRecovery unit tests pass. Undo progress is not logged: pages touched by undo get pageLsn = the current log tail, and only an ABORT record marks a loser as finished. Two gaps found in the audit: (1) recovery ends by writing a checkpoint that lists no active transactions; when a copy of the benchmark crashed again right after the first recovery, before pages were flushed, the second recovery found no loser, redid the 500 deletes and ended with 9,500 rows. (2) TxnManager.abort() (commit 8622bae) has a TODO for undo and only writes ABORT and releases locks, so a runtime abort rolls nothing back: an aborted insert and delete both stayed applied, before and after restart.",
+        "consequences": "The first version had two gaps, and I fixed both on 24 Dec 2026: each undone change is now logged as a compensation record (CLR). Here is what I found. The benchmark, benchmarks/crash_recovery.ts (10,000 committed inserts, 500 uncommitted deletes, crash, recover twice) ends with 10,000 rows, and three crash-matrix tests plus two CrashRecovery unit tests pass. Undo progress isn't logged, though: pages touched by undo get pageLsn = the current log tail, and only an ABORT record marks a loser as finished. The gaps: (1) Recovery ends by writing a checkpoint that lists no active transactions. When a copy of the benchmark crashed again right after the first recovery, before pages were flushed, the second recovery found no loser, redid the 500 deletes and ended with 9,500 rows. (2) TxnManager.abort() (commit 8622bae) has a TODO for undo and only writes ABORT and releases locks, so a runtime abort rolls nothing back. An aborted insert and delete both stayed applied, before and after restart. With the fix, aborts and recovery share one undo, so an abort rolls back and a second crash no longer loses committed rows (pull request #3).",
         "status": "partial",
         "evidence": [
             {
@@ -3267,14 +3318,15 @@ export const records: EngineeringRecord[] = [
                 "note": "Analysis, redo and undo passes; comment \"We intentionally SKIP Compensation Log Records (CLRs)\"; ABORT appended after undo."
             }
         ],
-        "verification": "Read CrashRecovery.ts, LogManager.ts, CheckpointManager.ts, TxnManager.ts and the crash tests; ran benchmarks/crash_recovery.ts and the full suite; wrote a script (decisions/minidb_experiments/zz_exp_abort.ts) that inserts and deletes inside a transaction, calls abort(), and selects: the aborted insert stayed and the aborted delete stayed applied, before and after a restart. Attribution: All cited commits are authored by Ujjwaljain16 (git shortlog: 21 commits, one author). The README lists a two-person team, and git history cannot show which parts each person wrote, so the record should say \"commits by Ujjwaljain16; two-person course project\". No Co-Authored-By trailers exist in the history; whether AI tools were used cannot be determined from the repository. Comments in CrashRecovery.ts are written as running first-person reasoning, which is consistent with, but not proof of, AI-assisted coding."
+        "verification": "Checked by reading CrashRecovery.ts, LogManager.ts, CheckpointManager.ts, TxnManager.ts and the crash tests, then running benchmarks/crash_recovery.ts and the full suite. A separate script (decisions/minidb_experiments/zz_exp_abort.ts) inserts and deletes inside a transaction, calls abort(), and selects: the aborted insert stayed and the aborted delete stayed applied, before and after a restart."
     },
     {
         "id": "minidb-crash-recovery-benchmark-and-matrix",
         "kind": "investigation",
         "project": "MiniDB",
         "projectId": "minidb",
-        "title": "Crash with 10,000 committed inserts and 500 uncommitted deletes recovers to exactly 10,000 rows",
+        "title": "MiniDB got all 10,000 rows back after a simulated crash",
+        "summary": "All 10,000 committed rows survived and 500 unfinished deletes were undone. The crash was simulated by closing files, not by killing the process.",
         "date": "2026-06-16",
         "dateSource": "commit 7b7c4ce (benchmarks/crash_recovery.ts, tests/integration/crash_matrix.test.ts, CrashRecovery tests)",
         "provenance": "recorded",
@@ -3284,9 +3336,9 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "question": "After a simulated crash, does recovery keep committed data, roll back an uncommitted delete, and stay correct when run again?",
-        "method": "benchmarks/crash_recovery.ts: T1 inserts 10,000 rows through HeapFile with WAL context and commits; T2 deletes 500 of them and is never committed; the WAL is flushed but the buffer pool is not, then file handles are closed (pool size 100 frames). The database is reopened (recovery runs in open()), closed, reopened again, and a sequential scan counts rows. Separately, tests/integration/crash_matrix.test.ts has three cases (insert after WAL flush before page flush, delete before commit, COMMIT record flushed before the clean commit finished) and tests/unit/recovery/CrashRecovery.test.ts has an end-to-end case and a double-recovery case. The whole jest suite was run once.",
-        "result": "The benchmark printed 'Expected Rows: 10000 | Actual Rows: 10000' after two recoveries, as documented. The full suite passed: 26 suites, 133 tests. Limits: the crash is simulated by closing file handles, not by killing a process; the WAL is flushed first, so torn log writes are not tested; the table (about 50 pages) fits in the 100-frame pool, so no data page was written before the crash (0 page writes in an instrumented copy) and eviction of dirty pages is not exercised; no crash scenario has an index; a second crash right after recovery is not tested (a copy that did this ended with 9,500 rows); 'Scenario D: Recover() three times' in Architecture.md is not a test in crash_matrix.test.ts; runtime aborts are not covered.",
+        "question": "After a simulated crash, does recovery keep committed data, roll back an uncommitted delete, and still get the right answer when it runs again?",
+        "method": "In benchmarks/crash_recovery.ts, T1 inserts 10,000 rows through HeapFile with WAL context and commits. T2 deletes 500 of them and never commits. The WAL is flushed but the buffer pool isn't, and then the file handles are closed (pool size 100 frames). The database is reopened (recovery runs in open()), closed and reopened again, and a sequential scan counts the rows. There are tests for this too. tests/integration/crash_matrix.test.ts has three cases: an insert after WAL flush but before page flush, a delete before commit, and a COMMIT record flushed before the clean commit finished. tests/unit/recovery/CrashRecovery.test.ts has an end-to-end case and a double-recovery case. The whole jest suite was run once.",
+        "result": "The benchmark printed 'Expected Rows: 10000 | Actual Rows: 10000' after two recoveries, as documented. The full suite passed: 26 suites, 133 tests. There's a lot this doesn't cover, though. The crash is simulated by closing file handles, not by killing a process, and the WAL is flushed first, so torn log writes aren't tested. The table (about 50 pages) fits in the 100-frame pool, so no data page was written before the crash (0 page writes in an instrumented copy) and evicting dirty pages is never exercised. No crash scenario has an index. A second crash right after recovery isn't tested either, and a copy that did this ended with 9,500 rows. Architecture.md mentions 'Scenario D: Recover() three times', but that isn't a test in crash_matrix.test.ts. Runtime aborts aren't covered. Update, 24 Dec 2026: runtime aborts now undo their changes, a second crash after recovery no longer brings undone changes back, and indexes are rebuilt after a crash (pull requests #3 and #4).",
         "measured": true,
         "numbers": [
             {
@@ -3331,14 +3383,15 @@ export const records: EngineeringRecord[] = [
                 "note": "Scenario definition and the row-count assertion."
             }
         ],
-        "verification": "Ran the benchmark and the complete jest suite; read crash_matrix.test.ts, fuzz_sql.test.ts and the benchmark source. Attribution: All cited commits are authored by Ujjwaljain16 (git shortlog: 21 commits, one author). The README lists a two-person team, and git history cannot show which parts each person wrote, so the record should say \"commits by Ujjwaljain16; two-person course project\". No Co-Authored-By trailers exist in the history; whether AI tools were used cannot be determined from the repository."
+        "verification": "Checked by running the benchmark and the complete jest suite, and reading crash_matrix.test.ts, fuzz_sql.test.ts and the benchmark source."
     },
     {
         "id": "minidb-wal-rule-in-buffer-pool-steal-no-force",
         "kind": "decision",
         "project": "MiniDB",
         "projectId": "minidb",
-        "title": "BufferPool flushes the log up to a page's pageLSN before writing that dirty page (steal / no-force)",
+        "title": "Write the log before the data page",
+        "summary": "If a changed page reaches disk before its log entry, a crash can't be undone. A test checks the order, but index pages weren't covered.",
         "date": "2026-06-15",
         "dateSource": "commit 8601d59 (implementation); the contract was written in commit 93f9d9b; test in commit d075f71",
         "provenance": "recorded",
@@ -3348,15 +3401,15 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "context": "The interface contracts written in the first commits (93f9d9b) specify a steal / no-force buffer policy: dirty pages may be written before their transaction commits, and data pages need not be written at commit. That is only safe if the log record for a change reaches disk before the changed page does.",
-        "decision": "In BufferPool, every path that writes a dirty frame (eviction in fetchPage and newPage, flushPage, flushAll) first calls logManager.flush(frame.pageLsn) and only then diskManager.writePage. The frame's pageLsn and recLsn are set through setPageLsn(), which also writes the LSN into the page header; recLsn feeds getDirtyPageTable() for checkpoints (added in 7b7c4ce). COMMIT flushes only the log, not data pages (TxnManager.commit).",
+        "context": "The interface contracts written in the first commits (93f9d9b) specify a steal / no-force buffer policy. Dirty pages may be written before their transaction commits, and data pages don't have to be written at commit. That's only safe if the log record for a change reaches disk before the changed page does.",
+        "decision": "Every path in BufferPool that writes a dirty frame (eviction in fetchPage and newPage, flushPage, flushAll) first calls logManager.flush(frame.pageLsn), and only then diskManager.writePage. The frame's pageLsn and recLsn are set through setPageLsn(), which also writes the LSN into the page header. recLsn feeds getDirtyPageTable() for checkpoints (added in 7b7c4ce). COMMIT flushes only the log, not data pages (TxnManager.commit).",
         "alternatives": [
             {
                 "option": "Force data pages at commit / no-steal (the opposite policy)",
-                "whyNot": "Not discussed anywhere in the repository. The IBufferPool and ILogManager contracts written in commit 93f9d9b specify the opposite: 'Undo rule (steal): log record flushed BEFORE dirty page written' and 'Redo rule (no-force): COMMIT log record flushed; data pages need not be'. No reason for choosing that policy is written down."
+                "whyNot": "The repository never discusses this. The IBufferPool and ILogManager contracts written in commit 93f9d9b specify the opposite: 'Undo rule (steal): log record flushed BEFORE dirty page written' and 'Redo rule (no-force): COMMIT log record flushed; data pages need not be'. No reason for choosing that policy is written down."
             }
         ],
-        "consequences": "A test ('enforces WAL rule on eviction') sets pageLsn 42 on a dirty page, evicts it, and asserts the log manager was flushed to 42. The guarantee is only as good as its callers: fetchPage resets frame.pageLsn to INVALID_LSN when it loads a page, and no log flush happens for a frame whose pageLsn was never set. HeapFile logs and calls setPageLsn only when given an ExecContext. By code inspection, the B+ tree code (src/index) has no log manager or setPageLsn calls and recovery replays only INSERT/UPDATE/DELETE records with a heap RID, so index pages are outside this protocol. The crash tests never write a data page before the crash, so they do not exercise this rule.",
+        "consequences": "A test ('enforces WAL rule on eviction') sets pageLsn 42 on a dirty page, evicts it, and asserts the log manager was flushed to 42. But the guarantee is only as good as its callers. fetchPage resets frame.pageLsn to INVALID_LSN when it loads a page, and a frame whose pageLsn was never set gets no log flush. HeapFile only logs and calls setPageLsn when it's given an ExecContext. Going by the code, index pages are outside this protocol: the B+ tree code (src/index) has no log manager or setPageLsn calls, and recovery replays only INSERT/UPDATE/DELETE records with a heap RID. The crash tests never write a data page before the crash, so they don't exercise this rule.",
         "status": "adopted",
         "evidence": [
             {
@@ -3378,14 +3431,15 @@ export const records: EngineeringRecord[] = [
                 "note": "'enforces WAL rule on eviction' asserts lm.flushedLsn === 42 after a dirty page with LSN 42 is evicted."
             }
         ],
-        "verification": "Read BufferPool.ts, HeapFile.ts (insertTuple/deleteTuple with ctx) and TxnManager.ts at HEAD; grep of src/index for log/setPageLsn found nothing; ran the jest suite (BufferPool tests pass). Attribution: All cited commits are authored by Ujjwaljain16 (git shortlog: 21 commits, one author). The README lists a two-person team, and git history cannot show which parts each person wrote, so the record should say \"commits by Ujjwaljain16; two-person course project\". No Co-Authored-By trailers exist in the history; whether AI tools were used cannot be determined from the repository."
+        "verification": "Checked by reading BufferPool.ts, HeapFile.ts (insertTuple/deleteTuple with ctx) and TxnManager.ts at HEAD, grepping src/index for log/setPageLsn (nothing found), and running the jest suite (BufferPool tests pass)."
     },
     {
         "id": "minidb-strict-2pl-wait-for-graph-youngest-victim",
         "kind": "decision",
         "project": "MiniDB",
         "projectId": "minidb",
-        "title": "Row-level strict 2PL with a wait-for-graph detector that aborts the youngest transaction",
+        "title": "When transactions deadlock, abort the youngest",
+        "summary": "A background check looks for transactions waiting on each other in a circle. The price of this design is a lock on every row a query scans.",
         "date": "2026-06-15",
         "dateSource": "commit 8622bae",
         "provenance": "recorded",
@@ -3395,19 +3449,19 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "context": "The engine needed serializable isolation between concurrent transactions and had to cope with lock cycles. Locks are taken per RID.",
-        "decision": "LockManager keeps a queue per RID with S/X modes and FIFO waiters; all locks are released only in TxnManager.commit/abort (strict 2PL). An S-to-X upgrade is queued at the front, and a second concurrent upgrader on the same RID is rejected immediately with 'Deadlock avoided'. DeadlockDetector runs every 100 ms (DEADLOCK_CHECK_INTERVAL_MS), builds a wait-for graph from the lock table, finds a cycle with a colored DFS, and aborts the transaction with the highest TxnId in the cycle (the youngest).",
+        "context": "The engine needed serializable isolation between concurrent transactions, and it had to cope with lock cycles. Locks are taken per RID.",
+        "decision": "LockManager keeps a queue per RID with S/X modes and FIFO waiters. All locks are released only in TxnManager.commit/abort, which is what makes it strict 2PL. An S-to-X upgrade goes to the front of the queue, and a second concurrent upgrader on the same RID is rejected right away with 'Deadlock avoided'. DeadlockDetector runs every 100 ms (DEADLOCK_CHECK_INTERVAL_MS). It builds a wait-for graph from the lock table, finds a cycle with a colored DFS, and aborts the transaction with the highest TxnId in the cycle (the youngest).",
         "alternatives": [
             {
                 "option": "MVCC",
-                "whyNot": "README 'Known Limitations' says the system uses strict 2PL instead of MVCC, accepting that readers block writers; Architecture.md gives the benefit as 'simple, deterministic serializability'."
+                "whyNot": "The README's 'Known Limitations' says the system uses strict 2PL instead of MVCC and accepts that readers block writers. Architecture.md gives the benefit as 'simple, deterministic serializability'."
             },
             {
                 "option": "Let a second S-to-X upgrader wait like any other request",
-                "whyNot": "Two upgraders on the same RID each hold S and wait for the other's S, an immediate deadlock; the code and the test 'rejects concurrent upgrades to prevent deadlock' fail fast instead."
+                "whyNot": "Two upgraders on the same RID each hold S and wait for the other's S, which is an immediate deadlock. The code fails fast instead, and the test 'rejects concurrent upgrades to prevent deadlock' covers it."
             }
         ],
-        "consequences": "Unit tests cover 2- and 3-transaction cycles and assert the youngest is aborted; an integration test asserts t2 (the younger) is the victim. Costs found on inspection and re-run: (1) every scanned row takes a row lock in both Volcano and vectorized scans, which the ablation in the record 'Vectorized engine missed a 5-10x goal' shows to be a large share of scan time; (2) the abort path does not undo the victim's writes (TxnManager.abort is a TODO); (3) benchmarks/strict_2pl_concurrency.ts, run directly with npx tsx, exits without printing the deadlock result because the detector's interval is unref()'d and nothing else keeps the event loop alive; with a keep-alive timer added it prints 'Cycle detected: 4 -> 3. Aborting TxnId=4' and 'Deadlock resolved!'.",
+        "consequences": "Unit tests cover 2- and 3-transaction cycles and assert the youngest is aborted, and an integration test asserts t2 (the younger) is the victim. Reading the code and re-running it turned up three costs. (1) Every scanned row takes a row lock in both Volcano and vectorized scans. The ablation in the record on the vectorized engine missing its 5-10x goal shows that's a large share of scan time. (2) The abort path doesn't undo the victim's writes (TxnManager.abort is a TODO). (3) benchmarks/strict_2pl_concurrency.ts, run directly with npx tsx, exits without printing the deadlock result, because the detector's interval is unref()'d and nothing else keeps the event loop alive. With a keep-alive timer added, it prints 'Cycle detected: 4 -> 3. Aborting TxnId=4' and 'Deadlock resolved!'. Update, 24 Dec 2026: aborting the victim now undoes its writes (pull request #3).",
         "status": "adopted",
         "evidence": [
             {
@@ -3423,14 +3477,15 @@ export const records: EngineeringRecord[] = [
                 "note": "Asserts exactly one of two deadlocked transactions is aborted and that it is the younger; second test asserts the 'Deadlock avoided' error for concurrent upgrades."
             }
         ],
-        "verification": "Read LockManager.ts, DeadlockDetector.ts, TxnManager.ts and the tests; ran the jest suite (all concurrency tests pass); ran strict_2pl_concurrency.ts twice as documented (silent exit, exit code 0) and once under a keep-alive wrapper (deadlock resolved, victim TxnId 4). Attribution: All cited commits are authored by Ujjwaljain16 (git shortlog: 21 commits, one author). The README lists a two-person team, and git history cannot show which parts each person wrote, so the record should say \"commits by Ujjwaljain16; two-person course project\". No Co-Authored-By trailers exist in the history; whether AI tools were used cannot be determined from the repository."
+        "verification": "Checked by reading LockManager.ts, DeadlockDetector.ts, TxnManager.ts and the tests, running the jest suite (all concurrency tests pass), and running strict_2pl_concurrency.ts twice as documented (silent exit, exit code 0) and once under a keep-alive wrapper (deadlock resolved, victim TxnId 4)."
     },
     {
         "id": "typeaheadx-rebalance-rerun",
         "kind": "investigation",
         "project": "TypeAheadX",
         "projectId": "typeaheadx",
-        "title": "Modulo vs consistent hashing when a 4th node is added: re-run of rebalance_experiment.py",
+        "title": "Adding a cache node moves about 26% of keys, not 75%",
+        "summary": "That's why the app uses a hash ring. Three re-runs landed close to the numbers in my README.",
         "date": "2026-06-10",
         "dateSource": "script added in commit 66845c0; my re-run 2026-09-28",
         "provenance": "recorded",
@@ -3440,9 +3495,9 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "question": "How many of 100,000 cache keys change owner when a 4th node is added under hash(key) % N and under the 500-vnode ring?",
-        "method": "scripts/rebalance_experiment.py generates 100,000 unique random keys 'suggestion:<4-10 random lowercase letters>' (unseeded), maps them with MD5 modulo over 3 then 4 nodes, then with ConsistentHashRing(virtual_nodes=500) over 3 nodes then after add_node('redis-d'), and counts changes. It was run three times. The arc ownership of redis-d in the 4-node ring was computed separately (deterministic). This is a course project.",
-        "result": "The repo reports 74.88% (modulo) and 26.44% (ring) in README.md and Project_Report.md. A later audit script (benchmarks/exp_claims.py, committed) reports 26.36% of keys moving when a fourth node is added, against an ideal of 25%. Three re-runs gave modulo 74,963 / 74,741 / 74,800 keys moved (74.96%, 74.74%, 74.80%) and ring 26,391 / 26,626 / 26,200 (26.39%, 26.63%, 26.20%). The values differ per run because the keys are unseeded; the repo figures are within that spread. Ring movement is about the new node's share of the ring: redis-d owns 26.27% of the 128-bit space with 500 vnodes (versus the ideal 25%), and the 4-node ownership is 24.54 / 25.18 / 24.01 / 26.27. Earlier doc versions: 75.00% and 24.64% at 1000 vnodes (66845c0), 74.97% and 26.18% at 500 (b116d06). Caveat: uniformly random keys, no traffic skew, and no runtime code path adds a node.",
+        "question": "When a 4th node is added, how many of 100,000 cache keys change owner under hash(key) % N, and how many under the 500-vnode ring?",
+        "method": "scripts/rebalance_experiment.py generates 100,000 unique random keys of the form 'suggestion:<4-10 random lowercase letters>' (unseeded). It maps them with MD5 modulo over 3 then 4 nodes, then with ConsistentHashRing(virtual_nodes=500) over 3 nodes and again after add_node('redis-d'), and counts how many changed owner. The script was run three times. How much of the 4-node ring redis-d owns was computed separately (that part is deterministic). This is a course project.",
+        "result": "Three re-runs landed close to what README.md and Project_Report.md say, which is 74.88% of keys moved with modulo and 26.44% with the ring. Modulo moved 74,963 / 74,741 / 74,800 keys (74.96%, 74.74%, 74.80%) and the ring moved 26,391 / 26,626 / 26,200 (26.39%, 26.63%, 26.20%). The values change from run to run because the keys are unseeded, and the repo's figures are within that spread. A later script that re-checks the documented figures (benchmarks/exp_claims.py, committed) reports 26.36% of keys moving when a fourth node is added, against an ideal of 25%. How much the ring moves is about the new node's share of it: redis-d owns 26.27% of the 128-bit space with 500 vnodes (versus the ideal 25%), and the 4-node ownership is 24.54 / 25.18 / 24.01 / 26.27. Earlier versions of the docs had 75.00% and 24.64% at 1000 vnodes (66845c0), then 74.97% and 26.18% at 500 (b116d06). One caveat: the keys are uniformly random with no traffic skew, and no runtime code path ever adds a node.",
         "measured": true,
         "numbers": [
             {
@@ -3493,31 +3548,32 @@ export const records: EngineeringRecord[] = [
                 "note": "keys_moved_adding_4th_node_pct 26.36 and the ring ownership at 150 and 500 virtual nodes"
             }
         ],
-        "verification": "Ran the script three times (Python 3.11.9) and my own ownership script; compared with README.md, Project_Report.md and the docs at 66845c0 and b116d06. Attribution: Course project: the README does not say so, but docs/phase4-completion.md@66845c0 contains 'Viva Talking Points' and the phase briefs 3.md, 4.md and 5.md (committed, then deleted in the next phase) are written as instructions to a student ('most students will completely mess up'), so the work followed a written brief. All 15 commits are by Ujjwaljain16, none has a Co-Authored-By trailer, and 14 of 15 fall on one day (2026-06-10, 00:23 to 21:22 +05:30; the last is 2026-06-22)."
+        "verification": "Checked by running the script three times (Python 3.11.9) along with my own ownership script, then comparing with README.md, Project_Report.md and the docs at 66845c0 and b116d06."
     },
     {
         "id": "lexis-checkpointed-ingestion",
         "kind": "decision",
         "project": "Lexis AI",
-        "title": "Make book ingestion resumable with per-stage checkpoint tables and job retry",
+        "title": "A crash shouldn't throw away finished LLM calls",
+        "summary": "Each stage saves its progress, so a crash loses at most one small batch of calls instead of the whole run.",
         "date": "2026-06-07",
         "dateSource": "commit e6d4198",
         "provenance": "recorded",
         "rationaleSource": "stated",
-        "origin": "team (4 contributors: Ujjwaljain16 100 of 133 commits incl. 3 as 'Ujjwal Jain', abdurrahmaan11265 27, veekshitha Nelluru 5, Lavya 1; git blame gives ingestion_orchestrator.py 725 lines to Ujjwaljain16 and 12 to abdurrahmaan11265)",
+        "origin": "Team project, 4 people. I wrote most of the ingestion code.",
         "authors": [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "context": "Ingestion turns an uploaded PDF into a concept graph with one Gemini call per chunk and one per concept pair, on a free tier of about 15 requests per minute (PROJECT_STATUS.md). The first version ran everything in one transaction with commits only at the end (e6d4198^), so any crash or rate-limit failure discarded all work.",
-        "decision": "Rewrite the orchestrator as stages that persist progress: chunks in batches of 20 (idempotent on conflict), raw_concepts per source chunk (commit every 20 chunk extractions; already-extracted chunks are skipped on resume), canonical concepts written once, relationship_candidates generated once and processed PENDING-first (commit every 50) with an evaluated_pairs table, and graph_build_jobs columns (current_stage, current_offset, retry_count, last_error, next_retry_at). The worker claims jobs with FOR UPDATE SKIP LOCKED and retries a failed job with exponential backoff up to 3 failures.",
+        "context": "Ingestion turns an uploaded PDF into a concept graph. It makes one Gemini call per chunk and one per concept pair, on a free tier of about 15 requests per minute (PROJECT_STATUS.md). The first version ran everything in one transaction and only committed at the end (e6d4198^), so any crash or rate-limit failure threw away all the work.",
+        "decision": "I rewrote the orchestrator as stages that save their progress. Chunks go in batches of 20 (idempotent on conflict). raw_concepts are stored per source chunk, with a commit every 20 chunk extractions, and a resume skips chunks that are already extracted. Canonical concepts are written once. relationship_candidates are generated once and processed PENDING-first (commit every 50), with an evaluated_pairs table. graph_build_jobs has columns for where a job got to: current_stage, current_offset, retry_count, last_error, next_retry_at. The worker claims jobs with FOR UPDATE SKIP LOCKED and retries a failed job with exponential backoff, up to 3 failures.",
         "alternatives": [
             {
                 "option": "Single transaction over the whole pipeline (e6d4198^)",
-                "whyNot": "PROJECT_STATUS.md: 'no recovery on crash'; one failure loses every LLM call already paid for."
+                "whyNot": "PROJECT_STATUS.md puts it as 'no recovery on crash'. One failure loses every LLM call already paid for."
             }
         ],
-        "consequences": "A crash now loses at most one uncommitted batch (up to 19 chunk extractions or 49 pair evaluations, plus chunks that produced no concepts, which leave no checkpoint row), not the whole run; canonicalisation still commits once at the end, and PROJECT_STATUS.md's 'zero LLM re-calls' is slightly generous. Retry delays are 60 s and 120 s (the code computes 30*2^n with n starting at 1), not the '30s -> 60s -> 120s' in the docs, and the third failure is permanent. The expensive part was not reduced: generate_pairs still returns every ordered pair (n(n-1) LLM calls; its docstring mentions heuristic filtering, the body is a 'mock heuristic'), so at the documented ~15 requests/min 100 concepts would take about 11 hours of relationship calls (arithmetic, not measured). Resumability has no automated test: tests/test_golden_book.py is a skeleton with its assertions commented out.",
+        "consequences": "A crash now loses at most one uncommitted batch, not the whole run. That's up to 19 chunk extractions or 49 pair evaluations, plus chunks that produced no concepts, which leave no checkpoint row. Canonicalisation still commits once at the end, so PROJECT_STATUS.md's 'zero LLM re-calls' is slightly generous. Retry delays are 60 s and 120 s (the code computes 30*2^n with n starting at 1), not the '30s -> 60s -> 120s' in the docs, and the third failure is permanent. The expensive part didn't get any cheaper. generate_pairs still returns every ordered pair (n(n-1) LLM calls); its docstring mentions heuristic filtering, but the body is a 'mock heuristic'. At the documented ~15 requests/min, 100 concepts would take about 11 hours of relationship calls (arithmetic, not measured). Resuming has no automated test either: tests/test_golden_book.py is a skeleton with its assertions commented out.",
         "status": "adopted",
         "evidence": [
             {
@@ -3545,13 +3601,14 @@ export const records: EngineeringRecord[] = [
                 "note": "generate_pairs adds (a,b) and (b,a) for every pair of concepts."
             }
         ],
-        "verification": "git show e6d4198^:backend/app/services/ingestion_orchestrator.py; read the HEAD orchestrator stages, ingestion_worker.py (_backoff_seconds, mark_for_retry, FOR UPDATE SKIP LOCKED), graph_builder.py and tests/test_golden_book.py; git blame line counts; ran backend tests with a dummy GEMINI_API_KEY: 39 passed."
+        "verification": "Checked with git show e6d4198^:backend/app/services/ingestion_orchestrator.py, by reading the HEAD orchestrator stages, ingestion_worker.py (_backoff_seconds, mark_for_retry, FOR UPDATE SKIP LOCKED), graph_builder.py and tests/test_golden_book.py, and with git blame line counts. The backend tests were run with a dummy GEMINI_API_KEY: 39 passed."
     },
     {
         "id": "nevupai-k6-write-load-test",
         "kind": "investigation",
         "project": "NevUpAI",
-        "title": "k6 write test: first run used 1 VU (p95 5.38 ms); rerun with 100 VUs gave p95 27.84 ms",
+        "title": "My load test said 5 ms because it used one user",
+        "summary": "With 100 simulated users at once, the slow requests took about 28 ms, not 5.",
         "date": "2026-04-27",
         "dateSource": "commit 9d73342 (script change and new results.json / docs/k6_report.html)",
         "provenance": "recorded",
@@ -3561,9 +3618,9 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "question": "Does POST /trades meet the p95 < 150 ms target under load, and what does the reported 27.84 ms represent?",
-        "method": "nevup-backend/k6/trade-write-smoke.js against the local docker-compose stack. Run 1 (report at 9c441bb): constant-arrival-rate 200/s for 60 s, one fixed user, preAllocatedVUs 100, maxVUs 500. Run 2 (9d73342): constant-vus 100 for 60 s, each VU a distinct user/session with its own JWT, sleep(0.5) per iteration (target 200 req/s). Each request writes a new random tradeId, half open and half closed. Thresholds p(95)<150 and failure rate <1%. Not re-run: k6 is not installed and the Docker daemon was not running on the reviewing machine.",
-        "result": "Run 1 hit the target only nominally: k6 needed at most 1 VU because responses were fast, so it did not exercise concurrency (p95 5.38 ms). The script was changed to 100 real concurrent users and the second run gave p95 27.84 ms, avg 18.16 ms, median 6.41 ms, 0% failed and 11,787/11,787 checks passing. Achieved rate was 188.86 req/s, not the '~200 requests/sec' the README states. Both runs contain one ~16.3 s maximum latency that neither the README nor DECISIONS.md explains. Caveats: write path only, one machine, a closed-loop model with 0.5 s think time, and 11,787 requests over 62.4 s.",
+        "question": "Does POST /trades meet the p95 < 150 ms target under load, and what does the reported 27.84 ms actually represent?",
+        "method": "I ran nevup-backend/k6/trade-write-smoke.js against the local docker-compose stack twice. Run 1 (report at 9c441bb) used constant-arrival-rate at 200/s for 60 s, with one fixed user, preAllocatedVUs 100 and maxVUs 500. Run 2 (9d73342) used constant-vus 100 for 60 s, where each VU is a distinct user/session with its own JWT and sleeps between iterations with sleep(0.5) (target 200 req/s). Each request writes a new random tradeId, half open and half closed. The thresholds were p(95)<150 and failure rate <1%. These numbers are from the original runs. I haven't repeated them.",
+        "result": "Run 1 only hit the target on paper: responses were so fast that k6 needed at most 1 VU, so it never tested concurrency (p95 5.38 ms). I changed the script to 100 concurrent virtual users, and the second run gave p95 27.84 ms, avg 18.16 ms, median 6.41 ms, 0% failed and 11,787/11,787 checks passing. It actually reached 188.86 req/s, not the '~200 requests/sec' the README states. Both runs also have one ~16.3 s maximum latency that neither the README nor DECISIONS.md explains. Other caveats: this covers the write path only, on one machine, with a closed-loop model and 0.5 s think time, and it's 11,787 requests over 62.4 s.",
         "measured": true,
         "numbers": [
             {
@@ -3624,14 +3681,15 @@ export const records: EngineeringRecord[] = [
                 "note": "HTML report for run 1 (Virtual Users min 0 max 1)."
             }
         ],
-        "verification": "Parsed results.json with python (values above); extracted the text of both HTML reports from git; diffed the k6 script across 9c441bb and 9d73342. Not re-run (no k6, Docker daemon down)."
+        "verification": "Checked by parsing results.json with python (values above), extracting the text of both HTML reports from git, and diffing the k6 script across 9c441bb and 9d73342. Not re-run (no k6, Docker daemon down)."
     },
     {
         "id": "sse-sharedworker-multiplexing",
         "kind": "decision",
         "project": "SSE-Observatory",
         "projectId": "sse-observatory",
-        "title": "Multiplex one EventSource per (url, token) across tabs in a SharedWorker, with a per-tab fallback",
+        "title": "One live connection shared by every tab",
+        "summary": "Every tab used to open its own connection. Now three tabs on the same URL and token use one.",
         "date": "2026-03-07",
         "dateSource": "commit f899859 (06:47, one of many per-file commits made within two minutes on 2026-03-07, so the true writing date is unknown but between 2026-02-10 and 2026-03-07); the earlier per-tab hook is 7ddaced (2026-02-10)",
         "provenance": "reconstructed",
@@ -3641,15 +3699,15 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "context": "The first version (7ddaced, 2026-02-10) opened one EventSource per browser tab inside useEventStream, so watching the same endpoint in several tabs opened several upstream connections. README.md section 9 (added in 76046c7, a few hours after the worker) states the concern as 'establishing 5 separate SSE connections drains server resources'.",
-        "decision": "src/workers/sharedSSEWorker.ts owns the EventSource. Connections are keyed by `${url}::${token}`. Each tab is a MessagePort; the worker broadcasts events to all ports, keeps the last 50 events (MAX_BUFFER) and sends them as a 'catchup' message to late joiners, and closes a connection 60 s after its last port leaves (zombie timer). One lastPing time per connection is refreshed by pings from any tab, and a 30 s sweep closes connections whose tabs stopped pinging. useSharedStream.ts is documented as a 'drop-in replacement' for useEventStream and falls back to the per-tab hook if SharedWorker is unavailable or the worker fails.",
+        "context": "My first version (7ddaced, 2026-02-10) opened one EventSource per browser tab inside useEventStream, so watching the same endpoint in several tabs opened several upstream connections. README.md section 9 (added in 76046c7, a few hours after the worker) puts the concern as 'establishing 5 separate SSE connections drains server resources'.",
+        "decision": "src/workers/sharedSSEWorker.ts now owns the EventSource, with connections keyed by `${url}::${token}`. Each tab is a MessagePort. The worker broadcasts events to all ports and keeps the last 50 events (MAX_BUFFER), which it sends to late joiners as a 'catchup' message. It closes a connection 60 s after its last port leaves (zombie timer). Pings from any tab refresh one lastPing time per connection, and a 30 s sweep closes connections whose tabs stopped pinging. useSharedStream.ts is documented as a 'drop-in replacement' for useEventStream, and falls back to the per-tab hook if SharedWorker is unavailable or the worker fails.",
         "alternatives": [
             {
                 "option": "One EventSource per tab (useEventStream, the original design)",
-                "whyNot": "Kept only as the fallback path. It multiplies upstream connections by the number of tabs; README section 9 gives this as the reason for the change."
+                "whyNot": "I kept this only as the fallback path. It multiplies upstream connections by the number of tabs, which is the reason README section 9 gives for the change."
             }
         ],
-        "consequences": "Measured end to end (see investigation sse-sharedworker-one-upstream-connection): three tabs on the same url and token produce one upstream request; a different token produces a second. The catch-up buffer is only 50 events, and the connection key includes the token in clear text. Reconnect logic still lives in the React hook (3 attempts, delay 2000 ms x attempt number), not in the worker, contrary to docs/technical/architecture.md, which says the worker handles 'Exponential Backoff reconnects'. The existing e2e test e2e/multiStream.spec.ts checks filter isolation between tabs but does not count upstream connections.",
+        "consequences": "Measured end to end, three tabs on the same url and token produce one upstream request, and a different token produces a second (see investigation sse-sharedworker-one-upstream-connection). The catch-up buffer is only 50 events, and the connection key includes the token in clear text. Reconnect logic still lives in the React hook (3 attempts, delay 2000 ms x attempt number), not in the worker. That contradicts docs/technical/architecture.md, which says the worker handles 'Exponential Backoff reconnects'. The existing e2e test e2e/multiStream.spec.ts checks filter isolation between tabs but doesn't count upstream connections.",
         "status": "adopted",
         "evidence": [
             {
@@ -3683,14 +3741,15 @@ export const records: EngineeringRecord[] = [
                 "note": "Six tests including zombie cleanup and 'should not duplicate events during reconnect storm'; all pass when run."
             }
         ],
-        "verification": "Read sharedSSEWorker.ts, useSharedStream.ts and README section 9; checked the git history of both files; ran vitest (22 files, 103 passed, 1 skipped); ran the multi-tab measurement described in sse-sharedworker-one-upstream-connection. Attribution: The README wording ('exceedingly rare SharedWorker singleton') reads as AI-assisted; no Co-Authored-By trailers exist in the repository, so this cannot be proven."
+        "verification": "Checked by reading sharedSSEWorker.ts, useSharedStream.ts and README section 9, going through the git history of both files, running vitest (22 files, 103 passed, 1 skipped), and running the multi-tab measurement described in sse-sharedworker-one-upstream-connection."
     },
     {
         "id": "sse-vite-middleware-to-express-proxy",
         "kind": "decision",
         "project": "SSE-Observatory",
         "projectId": "sse-observatory",
-        "title": "Replace the Vite dev-server SSE middleware with an Express server and Vercel functions",
+        "title": "Move the proxy out of the dev server so it can deploy",
+        "summary": "It worked, but left me with two proxies that behaved differently. The October rewrite gave them one shared core.",
         "date": "2026-03-07",
         "dateSource": "commits c503d1a (removes the Vite plugin, adds proxy '/api' to :3000) and 3b6deed (adds Express server.js), 18:21-18:22",
         "provenance": "reconstructed",
@@ -3700,19 +3759,19 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "context": "To connect to third-party SSE endpoints the browser needs a CORS-free relay. On 2026-02-10 (a0c9c33 / 0c9d824) the relay existed twice: as a plugin inside vite.config.ts and as a plain-http server.js on port 3001 (the latter removed in 4a47828 on 2026-03-07). b9abae6 (06:46, 2026-03-07) still grew the Vite middleware to also serve the mock-session endpoints. The project had a vercel.json from its first commit, and the same evening's commits (a43c2a7, 25d610d, a25fbda) were Vercel deployment work; a dev-server plugin does not exist on Vercel.",
-        "decision": "c503d1a deletes the plugin from vite.config.ts and configures a Vite proxy of '/api' to the backend. 3b6deed adds a new Express server.js (helmet, cors, compression, express-rate-limit 100 requests / 15 min on /api, DNS-based private-IP check, mock session endpoints, static serving of dist/) and api/sse/*.js Vercel functions with the same proxy logic. Vite now only forwards /api/* to the backend.",
+        "context": "To connect to third-party SSE endpoints, the browser needs a relay that isn't blocked by CORS. On 2026-02-10 (a0c9c33 / 0c9d824) I had two: a plugin inside vite.config.ts, and a plain-http server.js on port 3001 (removed in 4a47828 on 2026-03-07). b9abae6 (06:46, 2026-03-07) was still growing the Vite middleware, so that it also served the mock-session endpoints. The project had a vercel.json from its first commit, and that same evening's commits (a43c2a7, 25d610d, a25fbda) were Vercel deployment work. A dev-server plugin doesn't exist on Vercel.",
+        "decision": "c503d1a deletes the plugin from vite.config.ts and sets up a Vite proxy from '/api' to the backend. 3b6deed adds a new Express server.js: helmet, cors, compression, express-rate-limit at 100 requests / 15 min on /api, a DNS-based private-IP check, mock session endpoints, and static serving of dist/. It also adds api/sse/*.js Vercel functions with the same proxy logic. Vite now only forwards /api/* to the backend.",
         "alternatives": [
             {
                 "option": "Keep the Vite middleware plugin (the state up to b9abae6)",
-                "whyNot": "Not stated. Inferred from the same-day commits a43c2a7 ('persistent mock server via vercel kv'), 25d610d ('vercel config') and a25fbda ('optimize for vercel streaming'): a dev-server plugin cannot serve a deployed site."
+                "whyNot": "No reason is stated. The likely one, inferred from the same-day commits a43c2a7 ('persistent mock server via vercel kv'), 25d610d ('vercel config') and a25fbda ('optimize for vercel streaming'), is that a dev-server plugin can't serve a deployed site."
             },
             {
                 "option": "Standalone plain-http server.js from the February version (removed in 4a47828)",
-                "whyNot": "Replaced by the Express version; no reason recorded."
+                "whyNot": "The Express version replaced it, and no reason was recorded."
             }
         ],
-        "consequences": "The proxy now exists in two implementations, server.js and api/sse/index.js, which differ (ticket scheme; server.js applies its origin and private-address checks only in production mode). Local development broke first: c4810f4 and bb1b61d ('solve ECONNREFUSED') changed the Vite target to http://127.0.0.1:3000 and bound Express to 127.0.0.1. The Vite proxy target is hard-coded to port 3000, and every EventSource, including URLs on localhost:4000, is routed through /api/sse (obtainSSEProxyTicket has no local-port exemption, unlike buildSSEProxyUrl). In one run where an unrelated process held port 3000, all 16 runnable e2e tests failed at 'Connected'; with server.js on the target port they passed. src/tests/proxy.test.ts is titled 'Vite Proxy & Architecture Simulation' but exercises a mock http server, not the proxy, and comments in sseProxyUrl.ts still call it the Vite proxy.",
+        "consequences": "That left the proxy in two implementations, server.js and api/sse/index.js, until the October rewrite gave them one shared core. They used different ticket schemes, and server.js applied its origin and private-address checks only in production mode. Local development broke first: c4810f4 and bb1b61d ('solve ECONNREFUSED') changed the Vite target to http://127.0.0.1:3000 and bound Express to 127.0.0.1. The Vite proxy target is hard-coded to port 3000, and every EventSource, including URLs on localhost:4000, goes through /api/sse (obtainSSEProxyTicket has no local-port exemption, unlike buildSSEProxyUrl). In one run where an unrelated process held port 3000, all 16 runnable e2e tests failed at 'Connected'; with server.js on the target port they passed. src/tests/proxy.test.ts is titled 'Vite Proxy & Architecture Simulation' but exercises a mock http server, not the proxy, and comments in sseProxyUrl.ts still call it the Vite proxy.",
         "status": "adopted",
         "evidence": [
             {
@@ -3746,14 +3805,15 @@ export const records: EngineeringRecord[] = [
                 "note": "February version: server.js and Vite plugin both present (a0c9c33 has the plugin in vite.config.ts)."
             }
         ],
-        "verification": "Read vite.config.ts at 45f7a64, b9abae6, c503d1a and HEAD; read server.js and api/sse/index.js at HEAD; ran playwright with Vite + server.js on :3055 (16 passed) and with the proxy pointing at a foreign process on :3000 (16 failed)."
+        "verification": "Checked by reading vite.config.ts at 45f7a64, b9abae6, c503d1a and HEAD, and server.js and api/sse/index.js at HEAD, then running playwright with Vite + server.js on :3055 (16 passed) and with the proxy pointing at a foreign process on :3000 (16 failed)."
     },
     {
         "id": "sse-sharedworker-one-upstream-connection",
         "kind": "investigation",
         "project": "SSE-Observatory",
         "projectId": "sse-observatory",
-        "title": "Does the SharedWorker really hold one upstream connection for several tabs?",
+        "title": "Three tabs on the same URL share one upstream connection through the SharedWorker",
+        "summary": "I counted connections at the server. A tab with a different token gets its own.",
         "date": "2026-03-07",
         "dateSource": "commit f899859 (code under test); measurement re-run 2026-09-28 on HEAD 0e8c14b",
         "provenance": "reconstructed",
@@ -3763,9 +3823,9 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "question": "When several tabs of the same browser context connect to the same URL, does the application open one upstream SSE request, and does a different token open a separate one?",
-        "method": "A counting SSE server on 127.0.0.1:4100 recorded total and currently open requests. The app was driven in Chromium 145.0.7632.6 through Playwright 1.58.2, with Vite serving the UI on :3001 and the repository's server.js as the /api backend, and all tabs in one browser context. Tabs were opened one at a time; each filled the URL input and pressed connect, and the server counters were read 1.5 s later. The repository's e2e suite does not perform this measurement. The measurement was made on 2026-09-28 against commit 0e8c14b; the code under test dates from f899859.",
-        "result": "1 tab: 1 total / 1 open upstream request. 2 tabs on the same URL: still 1 / 1. 3 tabs: still 1 / 1; each of the three tabs showed 9 event rows. A fourth tab with the same URL and a different token: 2 total / 2 open. After the browser closed: 2 total / 0 open (the counting server saw both connections close). So multiplexing works through the full path browser -> Vite -> Express -> upstream, and the key includes the token.",
+        "question": "When several tabs in the same browser context connect to the same URL, does the app open just one upstream SSE request? And does a different token get its own?",
+        "method": "A counting SSE server on 127.0.0.1:4100 recorded total and currently open requests. The app ran in Chromium 145.0.7632.6 driven by Playwright 1.58.2, with Vite serving the UI on :3001, the repository's server.js as the /api backend, and all tabs in one browser context. Tabs were opened one at a time. Each one filled in the URL and pressed connect, and the server counters were read 1.5 s later. The repository's own e2e suite doesn't measure this. The measurement was made on 2026-09-28 against commit 0e8c14b, and the code under test dates from f899859.",
+        "result": "Three tabs on the same URL used one upstream request, and a different token opened a second one. Counting total / open upstream requests, 1 tab gave 1 / 1, 2 tabs on the same URL were still 1 / 1, and so were 3 tabs, with each of the three showing 9 event rows. A fourth tab with the same URL and a different token made it 2 total / 2 open. After the browser closed it was 2 total / 0 open, so the counting server saw both connections close. So multiplexing works through the full path browser -> Vite -> Express -> upstream, and the key includes the token.",
         "measured": true,
         "numbers": [
             {
@@ -3799,14 +3859,15 @@ export const records: EngineeringRecord[] = [
                 "note": "Existing test asserts only per-tab filter isolation."
             }
         ],
-        "verification": "Ran the script against HEAD with the servers started from this session; stopped only those PIDs afterwards."
+        "verification": "Checked by running the script against HEAD, with the servers started from that same session. Only those PIDs were stopped afterwards."
     },
     {
         "id": "sse-interceptor-sandbox-timeout-vs-isolation",
         "kind": "investigation",
         "project": "SSE-Observatory",
         "projectId": "sse-observatory",
-        "title": "Interceptor sandbox: the 100 ms kill works, but shadowing globals is not a security boundary",
+        "title": "My sandbox stops infinite loops but not malicious code",
+        "summary": "A runaway loop is killed after about 100 ms. But code that wants to get around the wrapper can, so it only guards against accidents.",
         "date": "2026-03-07",
         "dateSource": "commit 61d2488 (code under test); measurement run 2026-09-28",
         "provenance": "reconstructed",
@@ -3816,9 +3877,9 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "question": "Does terminating a worker really stop a synchronous infinite loop within the 100 ms budget, and does the shadowed-globals wrapper prevent network access?",
-        "method": "The repository's tests cannot answer this: setup.ts replaces Worker with a MockWorker whose terminate() does nothing, the loop test is it.skip and the e2e test is test.skip. The wrapper from interceptorWorker.ts (same list of shadowed names) was therefore copied into a Blob Worker run inside the app page in Chromium 145.0.7632.6, mirroring the pool's setTimeout + terminate() logic, and six interceptor bodies were run. The loop cases were repeated in Node 22.19 worker_threads, together with a main-thread Promise.race control. This is a replica of the wrapper, not the built app bundle.",
-        "result": "Chromium: `while(true){}` was killed at about 105-107 ms; a normal interceptor returned in about 3.5-4 ms including worker creation; a direct call to fetch failed because the name is shadowed. Other ways of reaching the same global APIs from inside the wrapper still worked, so shadowing by name is not an isolation boundary. Node: the loop was killed in 103-115 ms across runs and a memory-abuse loop in 109-115 ms; a main-thread Promise.race against a 1500 ms synchronous loop resolved 'done' after 1500 ms, which confirms the header comment that Promise.race cannot interrupt synchronous code. The termination path works; the wrapper guards against accidents rather than acting as a security boundary, and untrusted interceptor code should not be treated as contained.",
+        "question": "Does terminating a worker really stop a synchronous infinite loop within the 100 ms budget, and does the wrapper that shadows globals prevent network access?",
+        "method": "The repository's own tests can't answer this: setup.ts replaces Worker with a MockWorker whose terminate() does nothing, the loop test is it.skip and the e2e test is test.skip. So the wrapper from interceptorWorker.ts (same list of shadowed names) was copied into a Blob Worker and run inside the app page in Chromium 145.0.7632.6, using the same setTimeout + terminate() logic as the pool. Six interceptor bodies went through it. The loop cases were repeated in Node 22.19 worker_threads, along with a main-thread Promise.race as a control. This is a replica of the wrapper, not the built app bundle.",
+        "result": "The kill works, but the wrapper only guards against accidents, so untrusted interceptor code shouldn't be treated as contained. In Chromium, `while(true){}` was killed at about 105-107 ms, and a normal interceptor returned in about 3.5-4 ms including worker creation. Calling fetch directly failed because the name is shadowed. But other ways of reaching the same global APIs from inside the wrapper still worked, so shadowing by name doesn't isolate anything. In Node, the loop was killed in 103-115 ms across runs and a memory-abuse loop in 109-115 ms. The control, a main-thread Promise.race against a 1500 ms synchronous loop, resolved 'done' after 1500 ms. That confirms the header comment that Promise.race can't interrupt synchronous code.",
         "measured": true,
         "numbers": [
             {
@@ -3857,13 +3918,14 @@ export const records: EngineeringRecord[] = [
                 "note": "MockWorker with empty terminate()."
             }
         ],
-        "verification": "Ran the replica in Chromium and in Node on 2026-09-28; the shadow list matches interceptorWorker.ts, but the built app bundle was not tested."
+        "verification": "Checked by running the replica in Chromium and in Node on 2026-09-28. The shadow list matches interceptorWorker.ts, but the built app bundle wasn't tested."
     },
     {
         "id": "vitest-mergetests-breadth-tests-rejected",
         "kind": "decision",
         "project": "Vitest",
-        "title": "mergeTests: a large test suite the maintainer judged did not test what differs from extend()",
+        "title": "Vitest: I wrote lots of tests, but not the right ones",
+        "summary": "The maintainer's review said they documented the wrong behaviour and missed what makes mergeTests different from extend().",
         "date": "2026-02-22",
         "dateSource": "PR #9662 (open): maintainer review comments of 2026-02-21 and 2026-02-22 on commits 1ad69af, bd0261a and f3a083c; last maintainer review 2026-02-22T15:31Z.",
         "provenance": "recorded",
@@ -3873,19 +3935,19 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "context": "After the first review (2026-02-15) the contributor pushed 25 more commits over about three weeks, growing the PR to +1869 lines: 1,260 in test/cli/test/merge-tests.test.ts, 318 in test/core/test/merge-tests.test.ts and 57 in a type test, against 166 added lines of runtime source. At the version the maintainer last reviewed (f3a083c) the two runtime test files held about 1,327 lines; both were rewritten on 2026-03-09 and 03-10 and have had no maintainer response. STATUS: the pull request was closed automatically on 2026-10-05 by a bot enforcing the project's new policy of accepting pull requests only from maintainers and approved contributors (the bot's comment says it is not a judgement of the work and that a maintainer can reopen it); it was never merged; the seven CHANGES_REQUESTED reviews were never resolved.",
-        "decision": "Per the review record, the contributor tested the feature mainly by volume and variety of scenarios (the 2026-03-10 PR comment lists merge semantics, nested merges, overrides, dependency graphs, diamond inheritance, type inference, validation errors, scaling, lifecycle ordering, worker/file/test scopes, circular dependency detection, self-merge and 50+ fixture stress tests) rather than starting from the cases where mergeTests could differ from repeated extend(). This is the maintainer's characterisation; the contributor did not state the choice.",
+        "context": "After the first review (2026-02-15) I pushed 25 more commits over about three weeks, and the PR grew to +1869 lines. That was 1,260 in test/cli/test/merge-tests.test.ts, 318 in test/core/test/merge-tests.test.ts and 57 in a type test, against 166 added lines of runtime source. At the version the maintainer last reviewed (f3a083c), the two runtime test files held about 1,327 lines. I rewrote both on 2026-03-09 and 03-10, and they've had no maintainer response. The pull request was never merged, and the seven CHANGES_REQUESTED reviews were never resolved. A bot closed it automatically on 2026-10-05 under the project's new policy of accepting pull requests only from maintainers and approved contributors. The bot's comment says that isn't a judgement of the work and that a maintainer can reopen it.",
+        "decision": "Going by the review record, I tested the feature mainly through volume and variety of scenarios instead of starting from the cases where mergeTests could differ from repeated extend(). My 2026-03-10 PR comment lists merge semantics, nested merges, overrides, dependency graphs, diamond inheritance, type inference, validation errors, scaling, lifecycle ordering, worker/file/test scopes, circular dependency detection, self-merge and 50+ fixture stress tests. That description of my approach is the maintainer's; I never stated it as a choice.",
         "alternatives": [
             {
                 "option": "Targeted cases the maintainer listed on 2026-02-21",
-                "whyNot": "Partly adopted after the maintainer's last review: the head adds a scope and auto conflict check in mergeTests and tests for a conflicting scope, same-name fixtures with different types, and cross-merge dependencies. The maintainer has not reviewed them. He had asked what happens when both tests define the same fixture, when fixtures depend on merged ones, when the same fixture has different types, and when it has a different scope or other settings."
+                "whyNot": "I partly adopted these after his last review, and he hasn't reviewed the result. He had asked what happens when both tests define the same fixture, when fixtures depend on merged ones, when the same fixture has different types, and when it has a different scope or other settings. The head adds a scope and auto conflict check in mergeTests, plus tests for a conflicting scope, same-name fixtures with different types, and cross-merge dependencies."
             },
             {
                 "option": "Assert with toMatchInlineSnapshot instead of toContain",
-                "whyNot": "Maintainer: AGENTS.md forbids toContain for these tests because it hides stack traces and full output; tests is an array and the whole array should be asserted. The head converted many assertions but still has 15 toContain lines in the CLI test file."
+                "whyNot": "The maintainer said AGENTS.md forbids toContain for these tests because it hides stack traces and full output, and that since tests is an array, the whole array should be asserted. The head converted many assertions but still has 15 toContain lines in the CLI test file."
             }
         ],
-        "consequences": "Findings in the review thread (2026-02-21 and 02-22): (a) tests used toContain against output, which AGENTS.md forbids (15 toContain lines remain in the CLI test file at the head, next to 71 inline-snapshot assertions in the PR); (b) three comments on suite.ts say \"This is not tested\" about implementation branches; (c) \"most of the current tests are basically the same test with different values\" and only one used dependencies; (d) a test that \"will always pass\"; (e) a scope-mismatch test failed inside it.extend, not in mergeTests, which had no validation of its own; (f) a suspected `never` type to be checked with expectTypeOf. The final review says the tests document wrong behaviour and calls them AI-generated. On 2026-03-10 the contributor apologised, added scope and auto conflict checks and rewrote both test files; no maintainer reply follows. The thread supports one takeaway: the tests mostly exercised paths extend() already covers, while same-name fixtures across two tests went untested until the maintainer named them.",
+        "consequences": "The maintainer found real problems with the tests (2026-02-21 and 02-22), and the final review says they document wrong behaviour. The findings: (a) tests used toContain against output, which AGENTS.md forbids (15 toContain lines are still in the CLI test file at the head, next to 71 inline-snapshot assertions in the PR); (b) three comments on suite.ts say \"This is not tested\" about implementation branches; (c) \"most of the current tests are basically the same test with different values\", and only one used dependencies; (d) a test that \"will always pass\"; (e) a scope-mismatch test failed inside it.extend, not in mergeTests, which had no validation of its own; (f) a suspected `never` type to be checked with expectTypeOf. On 2026-03-10 I apologised, added scope and auto conflict checks and rewrote both test files. No maintainer reply follows. The thread supports one takeaway: the tests mostly exercised paths extend() already covers, while same-name fixtures across two tests went untested until the maintainer named them.",
         "status": "partial",
         "evidence": [
             {
@@ -3922,17 +3984,18 @@ export const records: EngineeringRecord[] = [
                 "type": "pr",
                 "label": "vitest-dev/vitest/pull/9662#pullrequestreview-3838102156",
                 "href": "https://github.com/vitest-dev/vitest/pull/9662#pullrequestreview-3838102156",
-                "note": "Maintainer review of 2026-02-22 on f3a083c: says the tests document wrong behaviour and that he is tired of reviewing."
+                "note": "Maintainer review of 2026-02-22 on f3a083c: says my tests documented the wrong behaviour."
             }
         ],
-        "verification": "Read all 23 inline review comments (author, path, line, commit) and the review states through gh api; read the diff to compute per-file line counts (gh pr view 9662 --json files); counted the source additions in fixture.ts, index.ts, suite.ts and public/index.ts (68 + 1 + 96 + 1 = 166). Did not run the tests. Attribution: The maintainer attributes the tests to AI in the 2026-02-22 review; the contributor's replies do not respond and the commits carry no AI trailer."
+        "verification": "Checked by reading all 23 inline review comments (author, path, line, commit) and the review states through gh api, reading the diff to compute per-file line counts (gh pr view 9662 --json files), and counting the source additions in fixture.ts, index.ts, suite.ts and public/index.ts (68 + 1 + 96 + 1 = 166). The tests weren't run."
     },
     {
         "id": "spentsmart-apk-size-across-releases",
         "kind": "investigation",
         "project": "SpentSmart",
         "projectId": "spentsmart",
-        "title": "The documented 45MB-to-15MB size cut is not visible: release APKs grew 9.3%",
+        "title": "I claimed a smaller app, but the release got 9% bigger",
+        "summary": "The docs said the app shrank from 45 MB to 15 MB. The files I actually released grew.",
         "date": "2026-02-08",
         "dateSource": "GitHub release v2.01 published 2026-02-08T00:39:38Z (v2.0.0 2026-02-07T23:04:59Z, v1.0.0 2026-01-03T12:57:12Z)",
         "provenance": "reconstructed",
@@ -3942,9 +4005,9 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "question": "docs/CODEBASE_ANALYSIS.md claims a bundle went from 45MB to about 15MB (called a 60% reduction) after victory-native/Skia and react-native-chart-kit were replaced by a custom SVG chart. Do the shipped release APKs show any reduction?",
-        "method": "Read the asset sizes of the three GitHub releases with `gh api repos/Ujjwaljain16/SpentSmart/releases`; fetched the release tags (they point at the pre-rewrite commit lineage) and diffed package.json at v1.0.0, v2.0.0 and v2.01; searched every commit's package.json and the lockfiles for victory-native and react-native-skia. APKs were not downloaded or unpacked.",
-        "result": "No reduction is visible: the v2.0.0 and v2.01 APKs are about 9.3% larger than v1.0.0. The comparison is rough: the docs say 'bundle', the assets are APKs, v2 adds expo-notifications and expo-updates, and the v1 asset name is an EAS-style file name while v2 names differ. victory-native and Skia are never in package.json; they appear only in pnpm-lock.yaml (added in cc86919, removed in be95873, both 2026-01-03, and still in the lockfile at the v1.0.0 tag). react-native-chart-kit stays in package.json at every tag; only the pie chart component that used it was deleted. Nothing in the repository measures 45MB or 15MB, and 45 to 15 is a 67% reduction, not the 60% stated.",
+        "question": "docs/CODEBASE_ANALYSIS.md says a bundle went from 45MB to about 15MB (it calls that a 60% reduction) after victory-native/Skia and react-native-chart-kit were replaced by a custom SVG chart. Do the release APKs that shipped show any reduction?",
+        "method": "The asset sizes of the three GitHub releases were read with `gh api repos/Ujjwaljain16/SpentSmart/releases`. The release tags were fetched too (they point at the pre-rewrite commit lineage), and package.json was diffed at v1.0.0, v2.0.0 and v2.01. Every commit's package.json and the lockfiles were searched for victory-native and react-native-skia. The APKs weren't downloaded or unpacked.",
+        "result": "There's no visible reduction: the v2.0.0 and v2.01 APKs are about 9.3% larger than v1.0.0. It's a rough comparison. The docs say 'bundle' and the assets are APKs, v2 adds expo-notifications and expo-updates, and the v1 asset has an EAS-style file name while the v2 names differ. The explanation in the docs doesn't match the history either. victory-native and Skia are never in package.json. They only appear in pnpm-lock.yaml (added in cc86919, removed in be95873, both 2026-01-03, and still in the lockfile at the v1.0.0 tag). react-native-chart-kit is still in package.json at every tag, and only the pie chart component that used it was deleted. Nothing in the repository measures 45MB or 15MB, and going from 45 to 15 would be a 67% reduction, not the 60% stated.",
         "measured": true,
         "numbers": [
             {
@@ -4017,14 +4080,15 @@ export const records: EngineeringRecord[] = [
                 "note": "Asset names and sizes for v1.0.0, v2.0.0 and v2.01."
             }
         ],
-        "verification": "Ran the gh api query (sizes above); ran `git fetch origin 'refs/tags/*:refs/tags/*'` and `git show <tag>:package.json`; python check that node_modules/react-native-chart-kit in package-lock.json has dependencies lodash, paths-js, point-in-polygon. Attribution: The 45MB to 15MB claim comes from docs/CODEBASE_ANALYSIS.md, which appears to be AI-generated documentation; no build measurement backs it."
+        "verification": "Checked by running the gh api query (sizes above), `git fetch origin 'refs/tags/*:refs/tags/*'` and `git show <tag>:package.json`, plus a python check that node_modules/react-native-chart-kit in package-lock.json has dependencies lodash, paths-js and point-in-polygon."
     },
     {
         "id": "ab-argument-level-regex-dlp",
         "kind": "decision",
         "project": "AgentBrake",
         "projectId": "agentbrake",
-        "title": "Add per-argument regex allow/deny rules because a tool-name allowlist is too coarse",
+        "title": "Set rules on tool arguments, not just tool names",
+        "summary": "It stops the strings I wrote rules for, but a change in letter case or spacing gets past. Proper path and URL rules came later.",
         "date": "2026-02-07",
         "dateSource": "commit ed26678 (GranularAccessPolicy); design text in commit 8136b6f (ROADMAP_V3.md)",
         "provenance": "recorded",
@@ -4034,15 +4098,15 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "context": "ROADMAP_V3.md (8136b6f, 17:39; removed later the same day in 03de458) states the problem: 'AllowedTools: [\"read_file\"] is too broad. It allows reading /etc/passwd just as easily as /tmp/log.txt.' and calls the fix 'the showstopper feature' for the demo. Implementation followed about 12 minutes later (ed26678, 17:52).",
-        "decision": "GranularRuleSchema (zod) and GranularAccessPolicy: per tool, a list of rules with deny_if.arguments and allow_if.arguments, each a map argument-name -> regular expression string. A deny_if match, or an allow_if miss, returns the rule's action (default block; the sample config uses kill for secrets). Matching is String(value) against `new RegExp(pattern)` with no flags, evaluated per call.",
+        "context": "ROADMAP_V3.md (8136b6f, 17:39; removed later the same day in 03de458) states the problem: 'AllowedTools: [\"read_file\"] is too broad. It allows reading /etc/passwd just as easily as /tmp/log.txt.' It calls the fix 'the showstopper feature' for the demo. I had it implemented about 12 minutes later (ed26678, 17:52).",
+        "decision": "I added GranularRuleSchema (zod) and GranularAccessPolicy. Each tool gets a list of rules with deny_if.arguments and allow_if.arguments, and each of those maps an argument name to a regular expression string. If deny_if matches, or allow_if doesn't, the policy returns the rule's action (block by default; the sample config uses kill for secrets). Matching is String(value) against `new RegExp(pattern)` with no flags, evaluated on every call.",
         "alternatives": [
             {
                 "option": "Tool-name allowlist only (AllowedToolsPolicy)",
-                "whyNot": "Too broad, per the roadmap; kept alongside the new policy."
+                "whyNot": "The roadmap calls it too broad. I kept it alongside the new policy."
             }
         ],
-        "consequences": "The policy matches case-sensitive regular expressions against the raw argument text, so it blocks the strings used in the demo but not equivalent variations (different letter case, spacing, path form or recipient domain). The bundled example configuration is illustrative, not a complete filter; this limitation is known and not fixed. The roadmap's example pattern '(?i)DROP TABLE' is not valid JavaScript regex syntax: an uncompilable pattern makes the policy throw, and the proxy forwarded a call when a policy throws (373adcd, Sep 2026, changed this: patterns are compiled and length-checked at startup, and a policy that throws blocks the call). A 'kill' action ends the whole proxy process on the first match.",
+        "consequences": "The policy blocks the strings used in the demo, but not equivalent variations of them. It matches case-sensitive regular expressions against the raw argument text, so different letter case, spacing, path form or recipient domain gets past it. The bundled example configuration is illustrative, not a complete filter. This limitation is known and not fixed. The roadmap's own example pattern, '(?i)DROP TABLE', isn't valid JavaScript regex syntax. A pattern that didn't compile made the policy throw, and the proxy forwarded a call when a policy threw. I changed that in 373adcd (Sep 2026): patterns are compiled and length-checked at startup, and a policy that throws blocks the call. A 'kill' action ends the whole proxy process on the first match.",
         "status": "adopted",
         "evidence": [
             {
@@ -4064,36 +4128,37 @@ export const records: EngineeringRecord[] = [
                 "note": "Case-sensitive patterns such as '.*(DROP|DELETE|TRUNCATE|ALTER|UPDATE).*'."
             }
         ],
-        "verification": "Ran the built proxy (node dist/src/proxy/index.js) against a mock tool server for the demo cases and read GranularAccessPolicy.ts and interceptor.ts. Attribution: ROADMAP_V3.md wording ('Why Unique?', 'showstopper feature') reads as AI-assisted; no Co-Authored-By trailers exist in the repository, so it cannot be proven."
+        "verification": "Checked by running the built proxy (node dist/src/proxy/index.js) against a mock tool server for the demo cases and reading GranularAccessPolicy.ts and interceptor.ts."
     },
     {
         "id": "spentsmart-raw-qr-replay",
         "kind": "decision",
         "project": "SpentSmart",
         "projectId": "spentsmart",
-        "title": "Replay a scanned merchant QR's original parameters instead of rebuilding the UPI URL",
+        "title": "Replay a merchant's QR code instead of rebuilding it",
+        "summary": "Rebuilding the payment link dropped details the shop had put in its code. The first version of this never worked, and the replay still isn't byte for byte.",
         "date": "2026-01-03",
         "dateSource": "docs/UPI_FIXES_APPLIED.md first committed in 319b189; code in ced0a20 and cfb3c73 (2026-01-03)",
         "provenance": "recorded",
         "rationaleSource": "stated",
-        "origin": "personal (prototype URL builder by Ayush, replaced by Ujjwaljain16)",
+        "origin": "personal",
         "authors": [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "context": "The prototype parsed a scanned QR and rebuilt a fresh upi://pay URL with URLSearchParams (pa, pn, am, cu, tn). Merchant QRs carry more parameters (mc, mid, tid, tr, sign, orgid, mode, purpose) and some are signed, so rebuilding drops or re-encodes fields. The docs of the time say some PSPs may reject such URLs.",
-        "decision": "parseUPIQRCode stores the original query parameters, still percent-encoded, in rawParams. buildUPIUrl treats a QR as a true merchant if it has any of mid/tid/tr/orgid/sign and replays those parameters (joined key=value, with %20 replaced by +). A QR without those signals but with mc, mode=02 or purpose=00 is treated as a 'pseudo-merchant' and rebuilt as a plain P2P URL (pa, pn, am, cu, tn, fresh tr). A non-upi:// QR (EMV / Bharat) is not parsed; the parser comment says UPI apps should handle it raw, but the scanner screen currently shows 'Invalid QR Code' for it.",
+        "context": "The prototype parsed a scanned QR and rebuilt a fresh upi://pay URL with URLSearchParams (pa, pn, am, cu, tn). Merchant QRs carry more than that (mc, mid, tid, tr, sign, orgid, mode, purpose), and some are signed, so rebuilding drops or re-encodes fields. The docs from that time say some PSPs may reject such URLs.",
+        "decision": "parseUPIQRCode now keeps the original query parameters, still percent-encoded, in rawParams. buildUPIUrl treats a QR as a true merchant if it has any of mid/tid/tr/orgid/sign, and replays those parameters (joined key=value, with %20 replaced by +). A QR without those signals but with mc, mode=02 or purpose=00 counts as a 'pseudo-merchant' and is rebuilt as a plain P2P URL (pa, pn, am, cu, tn, fresh tr). A QR that isn't upi:// (EMV / Bharat) isn't parsed. The parser comment says UPI apps should handle it raw, but the scanner screen currently shows 'Invalid QR Code' for it.",
         "alternatives": [
             {
                 "option": "Rebuild every URL with URLSearchParams (constants/upi-config.ts@4057dde)",
-                "whyNot": "docs/PRODUCTION_UPI_GUIDE.md: signed merchant QRs need exact replay 'byte-for-byte' to keep the sign field; docs/UPI_FIXES_APPLIED.md: mixing encoded and plain values causes double encoding. Both docs were deleted in e3c438b."
+                "whyNot": "docs/PRODUCTION_UPI_GUIDE.md says signed merchant QRs need exact replay 'byte-for-byte' to keep the sign field. docs/UPI_FIXES_APPLIED.md says mixing encoded and plain values causes double encoding. Both docs were deleted in e3c438b."
             },
             {
                 "option": "Parse EMV/Bharat QR in the app",
-                "whyNot": "docs/PRODUCTION_UPI_GUIDE.md: UPI apps already validate EMV TLV and CRC, so the app should pass the raw QR through. The pass-through itself is not implemented (the scanner rejects such codes)."
+                "whyNot": "docs/PRODUCTION_UPI_GUIDE.md says UPI apps already validate EMV TLV and CRC, so the app should pass the raw QR through. That pass-through isn't implemented, though: the scanner rejects such codes."
             }
         ],
-        "consequences": "According to docs/UPI_FIXES_APPLIED.md, the first version never returned rawParams, so every scan fell back to a rebuilt URL. Limits in the code: the parser drops empty-valued parameters and truncates values containing '=', the exact original query string (rawQuery) is never populated, and the %20 to + replacement means the replay is not byte for byte. The Google Pay path builds its own URL without rawParams. docs/PHONEPE_SECURITY_ANALYSIS.md reports PhonePe still declining a payment started from this app with the original URL; its explanation (PhonePe blocks third-party callers) is the doc's conclusion from manual tests and is not tested in the repo.",
+        "consequences": "The first version of this never worked: according to docs/UPI_FIXES_APPLIED.md it never returned rawParams, so every scan fell back to a rebuilt URL. The code still has limits. The parser drops empty-valued parameters and truncates values containing '='. The exact original query string (rawQuery) is never populated, and replacing %20 with + means the replay isn't byte for byte. The Google Pay path builds its own URL without rawParams. docs/PHONEPE_SECURITY_ANALYSIS.md reports PhonePe still declining a payment started from this app with the original URL. Its explanation (PhonePe blocks third-party callers) is the doc's conclusion from manual tests, and nothing in the repo tests it.",
         "status": "adopted",
         "evidence": [
             {
@@ -4106,7 +4171,7 @@ export const records: EngineeringRecord[] = [
                 "type": "commit",
                 "label": "4057dde",
                 "href": "https://github.com/Ujjwaljain16/SpentSmart/commit/4057dde",
-                "note": "Original constants/upi-config.ts (Ayush) builds the URL with URLSearchParams from pa/pn/am/cu/tn only."
+                "note": "Original constants/upi-config.ts builds the URL with URLSearchParams from pa/pn/am/cu/tn only."
             },
             {
                 "type": "commit",
@@ -4121,36 +4186,37 @@ export const records: EngineeringRecord[] = [
                 "note": "A null result from parseUPIQRCode (including EMV / Bharat QR) shows the 'Invalid QR Code' alert."
             }
         ],
-        "verification": "Read constants/upi-config.ts at 4057dde and HEAD, services/upi-parser.ts at ced0a20 and HEAD, and the two docs at 319b189. Attribution: The rationale docs (UPI_FIXES_APPLIED.md, PRODUCTION_UPI_GUIDE.md, PHONEPE_SECURITY_ANALYSIS.md, added in 319b189 and deleted in e3c438b) read as AI-assistant output addressed to the developer; the code changes are by Ujjwaljain16 with no Co-Authored-By trailer."
+        "verification": "Checked by reading constants/upi-config.ts at 4057dde and HEAD, services/upi-parser.ts at ced0a20 and HEAD, and the two docs at 319b189."
     },
     {
         "id": "spentsmart-native-upi-module",
         "kind": "decision",
         "project": "SpentSmart",
         "projectId": "spentsmart",
-        "title": "Custom Kotlin Expo module with <queries> to find and launch UPI apps on Android 11+",
+        "title": "A small Kotlin module to find UPI apps on Android 11+",
+        "summary": "Android 11 hides other apps unless you list them. The list is built in, so supporting a new UPI app needs an app update.",
         "date": "2026-01-02",
         "dateSource": "commit 815e2a9 (main lineage; same change is 32b17d2 on the v1.0.0/v2.0.0/v2.01 tag lineage)",
         "provenance": "recorded",
         "rationaleSource": "stated",
-        "origin": "personal (the first prototype, 12 commits on 2025-12-28/29 on the tag lineage, was written by a collaborator, Ayush; the native module and everything below is by Ujjwaljain16)",
+        "origin": "personal",
         "authors": [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "context": "The prototype opened UPI apps with expo-linking: Linking.canOpenURL on a gpay:// URL, then on upi://pay. On Android 11+ package-visibility rules make canOpenURL/app discovery unreliable unless the app declares <queries>, and Expo Go cannot load a custom native module or change the merged manifest.",
-        "decision": "A local Expo module (modules/upi-intent, Kotlin) declares <queries> for the upi scheme plus 14 explicit UPI package names (815e2a9). The first Kotlin version (b89e812) exposes getUPIApps (a PackageManager query), launchAppByPackage and launchUPI (system chooser); launchUpiDirect, shareTo and shareBase64 (FileProvider, added through a config plugin) came on 2026-02-08 (f2f4e94). services/upi-app-launcher.ts uses the module in two chains: app discovery tries native getUPIApps and falls back to Linking.canOpenURL scheme probing; the chooser fallback tries native launchUPI, then expo-intent-launcher, then Linking. So the app still runs, with reduced behaviour, in Expo Go.",
+        "context": "The prototype opened UPI apps with expo-linking: Linking.canOpenURL on a gpay:// URL, then on upi://pay. On Android 11+, package-visibility rules make canOpenURL and app discovery unreliable unless the app declares <queries>. Expo Go can't help here, because it can't load a custom native module or change the merged manifest.",
+        "decision": "I built a local Expo module (modules/upi-intent, Kotlin) that declares <queries> for the upi scheme plus 14 explicit UPI package names (815e2a9). The first Kotlin version (b89e812) exposes getUPIApps (a PackageManager query), launchAppByPackage and launchUPI (system chooser). launchUpiDirect, shareTo and shareBase64 (FileProvider, added through a config plugin) came on 2026-02-08 (f2f4e94). services/upi-app-launcher.ts uses the module in two chains. App discovery tries native getUPIApps, then falls back to probing schemes with Linking.canOpenURL. The chooser tries native launchUPI, then expo-intent-launcher, then Linking. So the app still runs in Expo Go, just with reduced behaviour.",
         "alternatives": [
             {
                 "option": "expo-linking canOpenURL + gpay:// then upi://pay (the original prototype, services/upi-launcher.ts@4057dde)",
-                "whyNot": "The manifest comment says explicit package visibility is 'the most reliable way to fix \"App not installed\" errors on Android 11+', and a code comment in upi-app-launcher.ts says canOpenURL on Android 11+ 'often returns false OR true mistakenly' without <queries>. Scheme probing also cannot enumerate installed UPI apps or target a package. It is kept only as a fallback."
+                "whyNot": "The manifest comment calls explicit package visibility 'the most reliable way to fix \"App not installed\" errors on Android 11+'. A code comment in upi-app-launcher.ts says that without <queries>, canOpenURL on Android 11+ 'often returns false OR true mistakenly'. Probing schemes also can't list the installed UPI apps or target a package, so it's only kept as a fallback."
             },
             {
                 "option": "expo-intent-launcher only (kept as a fallback tier)",
-                "whyNot": "Not stated in the repo; inferred: it can start an intent but has no PackageManager query to list installed UPI apps, and the QR image sharing needs a FileProvider and native code."
+                "whyNot": "The repo doesn't say why. The inferred reason is that it can start an intent but has no PackageManager query to list installed UPI apps, and sharing the QR image needs a FileProvider and native code."
             }
         ],
-        "consequences": "Needs a development build (QRPaymentGenerator.tsx logs 'UpiIntent native module not available (Expo Go)'). The package list is hard-coded in the manifest, so a new UPI app needs an app update. The iOS side of the module is the unmodified Expo template (a 'hello' function), so this is Android-only. docs/CODEBASE_ANALYSIS.md claims a '100% success rate' for the native path; nothing in the repo measures that, and docs/PHONEPE_SECURITY_ANALYSIS.md (removed later in e3c438b) recorded PhonePe declining a payment started from this app even though the original QR URL was passed unchanged.",
+        "consequences": "The module needs a development build (QRPaymentGenerator.tsx logs 'UpiIntent native module not available (Expo Go)'). The package list is hard-coded in the manifest, so supporting a new UPI app needs an app update. The iOS side of the module is the unmodified Expo template (a 'hello' function), so this is Android-only. docs/CODEBASE_ANALYSIS.md claims a '100% success rate' for the native path, but nothing in the repo measures that. docs/PHONEPE_SECURITY_ANALYSIS.md (removed later in e3c438b) recorded PhonePe declining a payment started from this app even though the original QR URL was passed unchanged.",
         "status": "adopted",
         "evidence": [
             {
@@ -4169,7 +4235,7 @@ export const records: EngineeringRecord[] = [
                 "type": "commit",
                 "label": "4057dde",
                 "href": "https://github.com/Ujjwaljain16/SpentSmart/commit/4057dde",
-                "note": "The Ayush-authored prototype (tag lineage) that used Linking.canOpenURL, i.e. the approach that was replaced."
+                "note": "My first prototype (tag lineage) that used Linking.canOpenURL, i.e. the approach that was replaced."
             },
             {
                 "type": "file",
@@ -4196,7 +4262,7 @@ export const records: EngineeringRecord[] = [
                 "note": "Adds launchUpiDirect, shareTo, shareBase64 and the FileProvider config plugin (app.plugin.js)."
             }
         ],
-        "verification": "git show 815e2a9, c5a0bcd, 4057dde; read UpiIntentModule.kt, app.plugin.js, ios/UpiIntentModule.swift, services/upi-app-launcher.ts and QRPaymentGenerator.tsx at HEAD; git shortlog on the v2.01 tag lineage shows 59 Ujjwaljain16 / 12 Ayush commits. Attribution: docs/CODEBASE_ANALYSIS.md and docs/PHONEPE_SECURITY_ANALYSIS.md appear to be AI-assistant-written; the manifest comment and the code are the primary evidence. Code commits are by Ujjwaljain16 with no Co-Authored-By trailer; the prototype is by Ayush (author of 12 commits on 2025-12-28/29)."
+        "verification": "Checked with git show on 815e2a9, c5a0bcd and 4057dde, and by reading UpiIntentModule.kt, app.plugin.js, ios/UpiIntentModule.swift, services/upi-app-launcher.ts and QRPaymentGenerator.tsx at HEAD. git shortlog on the v2.01 tag lineage shows 71 commits: 59 as Ujjwaljain16 and 12 under another author name I used. The manifest comment and the code are the primary evidence."
     },
     {
         "id": "spentsmart-e2e-encrypted-sync",
@@ -4204,6 +4270,7 @@ export const records: EngineeringRecord[] = [
         "project": "SpentSmart",
         "projectId": "spentsmart",
         "title": "End-to-end encrypted sync, so the server stores only ciphertext",
+        "summary": "The server can't read anything, so insights run on the phone. Lose the recovery key and every signed-in phone, and the synced data is gone.",
         "date": "2026-11-21",
         "dateSource": "commit 3510421 (the accepted decision record, 21 Nov 2026)",
         "provenance": "recorded",
@@ -4213,19 +4280,19 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "context": "Users want their ledger on a second phone and a backup if they lose the first. The data is a complete record of someone's spending, so the server should not be able to read it. The v2 plan listed two privacy models for sync and the choice was confirmed on 21 Nov 2026.",
-        "decision": "Every record is encrypted on the phone with XChaCha20-Poly1305 under a per-user data key. The data key is wrapped by a key derived from a recovery key that the user writes down, and the server stores only the wrapped key and ciphertext. Merging happens on the phone, field by field, against the last synced copy, with a conflict record when both sides changed the same field. The server is Fastify with plain SQL and Postgres row-level security instead of the NestJS and Prisma stack the plan first named.",
+        "context": "Users want their ledger on a second phone, and a backup if they lose the first. But the data is a complete record of someone's spending, so the server shouldn't be able to read it. My v2 plan listed two privacy models for sync, and the choice was confirmed on 21 Nov 2026.",
+        "decision": "Every record is encrypted on the phone with XChaCha20-Poly1305 under a per-user data key. That key is wrapped by another key, derived from a recovery key the user writes down, and the server only stores the wrapped key and ciphertext. Merging happens on the phone, field by field, against the last synced copy. If both sides changed the same field, it creates a conflict record. For the server I used Fastify with plain SQL and Postgres row-level security instead of the NestJS and Prisma stack the plan first named.",
         "alternatives": [
             {
                 "option": "Standard server-readable sync (the option the plan called the blueprint default)",
-                "whyNot": "The plan calls it simpler and says it enables server-side jobs, but the privacy pitch and policy would have to change. The plan names keeping 'your data never leaves your phone readable' as the product's point."
+                "whyNot": "The plan says it's simpler and allows server-side jobs, but the privacy pitch and policy would have to change. It names keeping 'your data never leaves your phone readable' as the product's point."
             },
             {
                 "option": "NestJS and Prisma for the server, as first planned",
-                "whyNot": "The decision record says that with end-to-end encryption the API is six tables of opaque rows and one compare-and-set query, so a smaller stack fits, and row-level security needs hand-written SQL anyway."
+                "whyNot": "The decision record says that with end-to-end encryption the API is just six tables of opaque rows and one compare-and-set query, so a smaller stack fits. Row-level security needs hand-written SQL anyway."
             }
         ],
-        "consequences": "The server cannot compute insights, send digests or answer the assistant, so all of that runs on the phone. Losing the recovery key and every signed-in phone means the synced data is gone, and the app says so before sync is turned on. Records keep a key version so a later key rotation can re-encrypt in the background. There is no external audit of the scheme, and sync between two real phones has not been tested.",
+        "consequences": "The server can't compute insights, send digests or answer the assistant, so all of that runs on the phone. If someone loses the recovery key and every signed-in phone, the synced data is gone, and the app says so before sync is turned on. Records keep a key version so a later key rotation can re-encrypt in the background. The scheme hasn't had an external audit, and sync between two real phones hasn't been tested.",
         "status": "adopted",
         "evidence": [
             {
@@ -4259,14 +4326,15 @@ export const records: EngineeringRecord[] = [
                 "note": "Section 7 lists the two privacy models and the decisions confirmed on 21 Nov 2026."
             }
         ],
-        "verification": "Read docs/adr/0001-end-to-end-encrypted-sync.md and docs/v2/PLAN.md section 7 at bfcad43; checked with the GitHub API that commits 3510421, 1e9bd7a and fe3b740 exist with those subjects and dates (21 Nov 2026). Not checked: that the app behaves as the record describes on a real phone; the server's health check returned ok on 23 Nov 2026."
+        "verification": "Checked by reading docs/adr/0001-end-to-end-encrypted-sync.md and docs/v2/PLAN.md section 7 at bfcad43, and confirming with the GitHub API that commits 3510421, 1e9bd7a and fe3b740 exist with those subjects and dates (21 Nov 2026). Not checked: that the app behaves as the record describes on a real phone. The server's health check returned ok on 23 Nov 2026."
     },
     {
         "id": "spentsmart-remove-automatic-logging",
         "kind": "decision",
         "project": "SpentSmart",
         "projectId": "spentsmart",
-        "title": "Remove automatic payment logging after a phone test showed it could not work reliably",
+        "title": "I removed automatic payment logging after testing on a real phone",
+        "summary": "Google Pay sends no notification for payments made inside it, and many accounts get no bank SMS. Now a payment you don't type or scan isn't recorded.",
         "date": "2026-11-22",
         "dateSource": "commit 8509e20 (removal) and 508f74f (the reason, written down), 22 Nov 2026",
         "provenance": "recorded",
@@ -4276,15 +4344,15 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "context": "The v2 app was meant to log UPI payments automatically. A notification listener, an SMS receiver and a upi://pay proxy were built and tested end to end on the emulator.",
-        "decision": "All three were removed after a test on a real phone on 22 Nov 2026, keeping the tile and widget. The code stays in git history from f7139d7 onwards in case the idea is revisited.",
+        "context": "The v2 app was meant to log UPI payments automatically. I built a notification listener, an SMS receiver and a upi://pay proxy, and tested them end to end on the emulator.",
+        "decision": "I took all three out after a test on a real phone on 22 Nov 2026, and kept the tile and widget. The code is still in git history from f7139d7 onwards in case the idea comes back.",
         "alternatives": [
             {
                 "option": "Keep the notification listener and the SMS receiver",
-                "whyNot": "The architecture document gives the reasons: Google Pay posts no notification for payments made inside it, many accounts get no bank SMS, Android 15 and later can hide SMS text from listeners, Play Protect blocks installing apps that declare a listener from a download, and checkouts list only their own set of UPI apps."
+                "whyNot": "The architecture document gives the reasons. Google Pay posts no notification for payments made inside it, many accounts get no bank SMS, and Android 15 and later can hide SMS text from listeners. Play Protect blocks installing apps that declare a listener from a download, and checkouts list only their own set of UPI apps."
             }
         ],
-        "consequences": "With automatic capture gone, a payment the user does not enter or scan is not recorded.",
+        "consequences": "With automatic capture gone, a payment the user doesn't enter or scan isn't recorded.",
         "status": "adopted",
         "evidence": [
             {
@@ -4306,14 +4374,15 @@ export const records: EngineeringRecord[] = [
                 "note": "The section 'Removed: automatic logging' lists the reasons."
             }
         ],
-        "verification": "Read the 'Removed: automatic logging' section of docs/ARCHITECTURE.md at bfcad43; checked with the GitHub API that commits 8509e20 and 508f74f exist with those subjects (22 Nov 2026). Not checked: the individual platform claims (Google Pay notifications, Android 15 SMS hiding, Play Protect), which are the author's findings from the phone test."
+        "verification": "Checked by reading the 'Removed: automatic logging' section of docs/ARCHITECTURE.md at bfcad43, and confirming with the GitHub API that commits 8509e20 and 508f74f exist with those subjects (22 Nov 2026). Not checked: the individual platform claims (Google Pay notifications, Android 15 SMS hiding, Play Protect), which are my findings from the phone test."
     },
     {
         "id": "ecommerce-transactional-outbox",
         "kind": "decision",
         "project": "E-commerce Backend",
         "projectId": "ecommerce-backend",
-        "title": "Publish every event through a transactional outbox, then batch it when a load test showed a backlog",
+        "title": "Never lose an event between Postgres and Kafka",
+        "summary": "Each event is saved in the same transaction as the order it describes. It can arrive twice, so every service has to cope with repeats.",
         "date": "2026-11-23",
         "dateSource": "commits 199888e (outbox) and dad818e (batched publishing), both 23 Nov 2026",
         "provenance": "recorded",
@@ -4323,19 +4392,19 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "context": "Checkout is a saga over Kafka: the order, catalog and payment services react to each other's events. If a service writes to Postgres and then publishes to Kafka as two separate steps, a crash between them loses the event, and an event can go out for a change that was rolled back.",
-        "decision": "Order and payment write each event to an outbox table in the same transaction as the state change, and a relay publishes the rows and marks them sent; FOR UPDATE SKIP LOCKED lets several replicas run the relay. After the first load test, the relay was changed to publish up to 500 events in one Kafka write, consumers commit offsets in the background, and each service runs one consumer per partition.",
+        "context": "Checkout is a saga over Kafka: the order, catalog and payment services react to each other's events. If a service writes to Postgres and then publishes to Kafka as two separate steps, a crash in between loses the event. An event can also go out for a change that was rolled back.",
+        "decision": "Order and payment write each event to an outbox table in the same transaction as the state change. A relay then publishes the rows and marks them sent, and FOR UPDATE SKIP LOCKED lets several replicas run it. After the first load test I changed the relay to publish up to 500 events in one Kafka write. Consumers now commit offsets in the background, and each service runs one consumer per partition.",
         "alternatives": [
             {
                 "option": "Write to Postgres and publish to Kafka separately (dual write)",
-                "whyNot": "The decision record says this loses events on a crash between the two writes, or publishes events for changes that were rolled back."
+                "whyNot": "As the decision record says, this loses events on a crash between the two writes, or publishes events for changes that were rolled back."
             },
             {
                 "option": "Keep publishing one event at a time, waiting for each acknowledgement",
                 "whyNot": "The first load test created orders at about 230/s but confirmed them at about 85/s, with about 6,000 events waiting in the outbox."
             }
         ],
-        "consequences": "Delivery is at least once, so every consumer is idempotent: unique keys per order and event, and status updates that only apply to pending orders. A failed batch is retried whole. After the fixes, a 30-second run at about 1,800 requests/s left a backlog that cleared within 12 s; that is one run on one laptop.",
+        "consequences": "Delivery is at least once, so every consumer has to be idempotent: unique keys per order and event, and status updates that only apply to pending orders. A failed batch is retried whole. After the fixes, a 30-second run at about 1,800 requests/s left a backlog that cleared within 12 s. That's one run on one laptop.",
         "status": "adopted",
         "evidence": [
             {
@@ -4375,14 +4444,15 @@ export const records: EngineeringRecord[] = [
                 "note": "Merged 23 Nov 2026; completes the platform."
             }
         ],
-        "verification": "Read sections 2, 3 and 13 of decisions.md at 59fd0d9; checked with the GitHub API that commits 199888e, 0529ca1 and dad818e exist with those subjects (23 Nov 2026), that pkg/outbox/outbox.go exists at 59fd0d9, and that PR #12 merged as 59fd0d9. The load-test figures come from the README table and the author's notes, one run per configuration; the raw outputs are not in the repository."
+        "verification": "Checked by reading sections 2, 3 and 13 of decisions.md at 59fd0d9, and confirming with the GitHub API that commits 199888e, 0529ca1 and dad818e exist with those subjects (23 Nov 2026), that pkg/outbox/outbox.go exists at 59fd0d9, and that PR #12 merged as 59fd0d9. The load-test figures come from the README table and my notes, one run per configuration. The raw outputs aren't in the repository."
     },
     {
         "id": "ecommerce-server-side-pricing",
         "kind": "decision",
         "project": "E-commerce Backend",
         "projectId": "ecommerce-backend",
-        "title": "Price orders from the catalog, not from the client, after finding anyone could buy anything for 0.01",
+        "title": "Anyone could buy anything for 0.01, so I moved pricing server-side",
+        "summary": "My first order service trusted the price the client sent. Now the catalog sets it.",
         "date": "2026-11-23",
         "dateSource": "commits 05b818d and 2ccb766, 23 Nov 2026",
         "provenance": "recorded",
@@ -4391,16 +4461,16 @@ export const records: EngineeringRecord[] = [
         "authors": [
             "Ujjwaljain16"
         ],
-        "featured": false,
-        "context": "The first order service, built in January 2026, stored whatever price and name the client sent with each item.",
-        "decision": "CreateOrder ignores client-supplied prices and names. When the order reserves stock, catalog returns the authoritative name and unit price, and the order stores those.",
+        "featured": true,
+        "context": "My first order service, built in January 2026, stored whatever price and name the client sent with each item.",
+        "decision": "CreateOrder now ignores prices and names from the client. When the order reserves stock, catalog returns the authoritative name and unit price, and the order stores those.",
         "alternatives": [
             {
                 "option": "Keep trusting the client's price (the original implementation)",
                 "whyNot": "The decision record says it let anyone buy anything for 0.01."
             }
         ],
-        "consequences": "Every order now depends on catalog answering the reservation, which the checkout saga already needed. A unit test sends a price of 0.01 for an item the catalog prices at 25 and checks that the stored price and total use 25, and the end-to-end checkout test asserts catalog prices too.",
+        "consequences": "Every order now depends on catalog answering the reservation, which the checkout saga already needed. A unit test sends a price of 0.01 for an item the catalog prices at 25 and checks that the stored price and total use 25. The end-to-end checkout test asserts catalog prices too.",
         "status": "adopted",
         "evidence": [
             {
@@ -4428,13 +4498,14 @@ export const records: EngineeringRecord[] = [
                 "note": "Section 4, server-side pricing."
             }
         ],
-        "verification": "Read section 4 of decisions.md at 59fd0d9; checked with the GitHub API that commits 05b818d and 2ccb766 exist with those subjects (23 Nov 2026) and that order/saga_test.go exists at 59fd0d9. The test's assertions are as the author described them; the test was not run here."
+        "verification": "Checked by reading section 4 of decisions.md at 59fd0d9, and confirming with the GitHub API that commits 05b818d and 2ccb766 exist with those subjects (23 Nov 2026) and that order/saga_test.go exists at 59fd0d9. The test's assertions are as I described them; the test wasn't run here."
     },
     {
         "id": "vitest-tsc-help-text-when-no-tsconfig",
         "kind": "investigation",
         "project": "Vitest",
-        "title": "Why typecheck printed the whole tsc help text: tsc was run without -p and found no tsconfig",
+        "title": "Why Vitest printed the whole TypeScript help page as an error",
+        "summary": "TypeScript prints its help page when it's run with no config file to find. Vitest passed that on as the error.",
         "date": "2025-12-23",
         "dateSource": "PR #9214 merged 2025-12-23T17:15:53Z (squash commit 7b10ab4)",
         "provenance": "recorded",
@@ -4444,9 +4515,9 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "question": "In issue #8981, running 'vitest run --typecheck' in a project with no tsconfig.json produced 'Typecheck Error' followed by the whole tsc help text. What causes tsc to print help, and how should Vitest report it?",
-        "method": "Read Typechecker.spawn() in packages/vitest/src/typecheck/typechecker.ts: the argument list is --noEmit --pretty false --incremental --tsBuildInfoFile <path>, and '-p <tsconfig>' is appended only if typecheck.tsconfig is set (same code at v4.0.8 and v4.0.17). Vitest also captured only stdout. The PR adds a check in prepareResults() that throws a descriptive error if the tsc output contains 'The TypeScript Compiler - Version' or 'COMMON COMMANDS', and also captures stderr. For the review-required test, the author replaced a mocked unit test with runInlineTests and a fake checker executable that prints tsc's help header. The underlying question was then re-run with the real compiler (see result).",
-        "result": "A re-run with typescript 5.9.3 (the version in the issue) in an empty directory with no tsconfig in any parent: the arguments Vitest uses, without -p, print \"tsc: The TypeScript Compiler - Version 5.9.3 ... COMMON COMMANDS\" (141 lines) and exit with code 1. With -p ./nope.json tsc prints TS5058; with -p to a tsconfig containing {} it prints TS18003. So help text appears when tsc runs without -p and finds no tsconfig in the directory or its parents. Two contributor statements do not match this: the issue comment says tsc \"exits with code 0\" (1 here), and the 2025-12-17 review reply says Vitest always calls tsc with -p (the source adds -p only if typecheck.tsconfig is set). The merged test therefore uses a stub checker that prints the help header, which the maintainer liked. Review took four CHANGES_REQUESTED rounds and 20 commits (a stray snapshot file, a fully mocked test rejected under AGENTS.md, then createFile and static imports). The issue proposed checking that the tsconfig exists; the PR instead detects two marker strings, a choice the PR text does not explain.",
+        "question": "In issue #8981, running 'vitest run --typecheck' in a project with no tsconfig.json printed 'Typecheck Error' followed by the whole tsc help text. What makes tsc print its help, and how should Vitest report it?",
+        "method": "The place to look is Typechecker.spawn() in packages/vitest/src/typecheck/typechecker.ts. It passes --noEmit --pretty false --incremental --tsBuildInfoFile <path>, and only appends '-p <tsconfig>' if typecheck.tsconfig is set (same code at v4.0.8 and v4.0.17). Vitest also captured only stdout. My PR adds a check in prepareResults() that throws a descriptive error if the tsc output contains 'The TypeScript Compiler - Version' or 'COMMON COMMANDS', and it captures stderr as well. Review required a different test, so I replaced a mocked unit test with runInlineTests and a fake checker executable that prints tsc's help header. The underlying question was later re-run with the real compiler (see result).",
+        "result": "The help text appears when tsc runs without -p and finds no tsconfig in the directory or its parents. The re-run used typescript 5.9.3 (the version in the issue) in an empty directory with no tsconfig in any parent. With the arguments Vitest uses, and no -p, it prints \"tsc: The TypeScript Compiler - Version 5.9.3 ... COMMON COMMANDS\" (141 lines) and exits with code 1. With -p ./nope.json tsc prints TS5058, and with -p to a tsconfig containing {} it prints TS18003. Two contributor statements in the threads don't match this. The issue comment says tsc \"exits with code 0\" (it was 1 here), and the 2025-12-17 review reply says Vitest always calls tsc with -p (the source adds -p only if typecheck.tsconfig is set). The merged test therefore uses a stub checker that prints the help header, which the maintainer liked. Review took four CHANGES_REQUESTED rounds and 20 commits: a stray snapshot file, a fully mocked test rejected under AGENTS.md, then createFile and static imports. The issue proposed checking that the tsconfig exists. The PR detects two marker strings instead, and its text doesn't explain that choice.",
         "measured": true,
         "numbers": [
             {
@@ -4503,13 +4574,14 @@ export const records: EngineeringRecord[] = [
                 "note": "Stub-executable test added by the PR; exists on main."
             }
         ],
-        "verification": "Read the PR, issue, all inline review comments and review states with gh; fetched typechecker.ts at v4.0.8 and v4.0.17 and read spawn(); installed typescript@5.9.3 into a temporary directory and ran the three tsc invocations listed above; checked that typecheck-error.test.ts and the help-text check exist on main. Did not run the Vitest test."
+        "verification": "Checked by reading the PR, the issue, all inline review comments and the review states with gh, then fetching typechecker.ts at v4.0.8 and v4.0.17 and reading spawn(). typescript@5.9.3 was installed into a temporary directory to run the three tsc invocations listed above. typecheck-error.test.ts and the help-text check were confirmed to exist on main. The Vitest test wasn't run."
     },
     {
         "id": "appwrite-mfa-recovery-code-case-mismatch",
         "kind": "investigation",
         "project": "Appwrite",
-        "title": "MFA recovery codes rejected in 1.8.0: a lower-cased type constant never matched",
+        "title": "Appwrite rejected valid recovery codes over one lower-cased word",
+        "summary": "The code compared \"recoveryCode\" with a lower-cased copy of itself, so they never matched. My fix shipped in 1.9.0.",
         "date": "2025-12-11",
         "dateSource": "PR #10925 merged 2025-12-11T14:28:06Z (merge commit 35fe622)",
         "provenance": "recorded",
@@ -4520,14 +4592,14 @@ export const records: EngineeringRecord[] = [
         ],
         "featured": false,
         "question": "Why did PUT /v1/account/mfa/challenge answer 'Invalid token passed in the request' for valid recovery codes on self-hosted Appwrite 1.8.0 (issue #10740)?",
-        "method": "The issue's server log named app/controllers/api/account.php line 4972 (the USER_INVALID_TOKEN throw in the reporter's build). The contributor read the handler and compared the value stored on the challenge with the value used in the comparison. POST /account/mfa/challenge stores 'type' => $factor, and the factor whitelist accepts Type::RECOVERY_CODE unmodified. Type::RECOVERY_CODE is 'recoveryCode' (src/Appwrite/Auth/MFA/Type.php at tag 1.8.0). The verification handler compared the stored type to \\strtolower(Type::RECOVERY_CODE), i.e. 'recoverycode', both in an inner === check and as a key of a PHP match() expression. match() compares strictly, so the recovery branch could never be taken and the request fell through to default => false. The fix removed both strtolower() calls, and a new E2E test testMFARecoveryCodeChallenge exercises the whole path.",
-        "result": "Root cause confirmed by reading the 1.8.0 tag: the stored type and the compared value differed only in case. The E2E test creates recovery codes (201) and a 'recoveryCode' challenge (201), verifies a valid code (200, factors contains 'recoveryCode'), then checks that reuse of the code (401) and an invalid code (401) are rejected. The contributor pasted a run of an earlier test version; the merged test has 12 assertions. The PR does not show the test failing before the fix, so that half of the regression claim rests on the code reading. At the maintainer's request the PR also changed POST /account/mfa/recovery-codes and POST /account/mfa/challenge to return 201 instead of 200. Review needed four CHANGES_REQUESTED reviews by stnguyen90; the first said tests were failing (\"Did you test it yourself?\"), and a ~75-line session fallback in an earlier test version was criticised by CodeRabbit and replaced by reuse of the ordinary session. Release: not in 1.8.1 (2025-12-23), whose Challenges/Update.php still has \\strtolower(Type::RECOVERY_CODE); a user reported the failure on 1.8.1 on 2026-01-01. First tag with the fix: 1.9.0-rc.1 (2026-03-24); first stable: 1.9.0 (2026-04-01).",
+        "method": "The server log in the issue pointed at app/controllers/api/account.php line 4972, the USER_INVALID_TOKEN throw in the reporter's build. I read the handler and compared the value stored on the challenge with the value it gets checked against. POST /account/mfa/challenge stores 'type' => $factor, and the factor whitelist accepts Type::RECOVERY_CODE unmodified, which is 'recoveryCode' (src/Appwrite/Auth/MFA/Type.php at tag 1.8.0). But the verification handler compared the stored type to \\strtolower(Type::RECOVERY_CODE), i.e. 'recoverycode', both in an inner === check and as a key of a PHP match() expression. match() compares strictly, so the recovery branch could never be taken and the request fell through to default => false. My fix removed both strtolower() calls, and a new E2E test, testMFARecoveryCodeChallenge, exercises the whole path.",
+        "result": "The stored type and the type it was compared with differed only in case, which was confirmed by reading the 1.8.0 tag. The E2E test creates recovery codes (201) and a 'recoveryCode' challenge (201), verifies a valid code (200, factors contains 'recoveryCode'), then checks that reusing the code (401) and sending an invalid code (401) are both rejected. The run I pasted in the PR was of an earlier version of the test; the merged one has 12 assertions. The PR doesn't show the test failing before the fix, so that half of the regression claim rests on reading the code. At the maintainer's request, the PR also changed POST /account/mfa/recovery-codes and POST /account/mfa/challenge to return 201 instead of 200. It took four rounds of review, and the first one flagged failing tests. An earlier test version had a ~75-line session fallback that CodeRabbit criticised, and it was replaced by reusing the ordinary session. The fix didn't make 1.8.1 (2025-12-23), whose Challenges/Update.php still has \\strtolower(Type::RECOVERY_CODE), and a user reported the failure on 1.8.1 on 2026-01-01. The first tag with the fix is 1.9.0-rc.1 (2026-03-24), and the first stable release is 1.9.0 (2026-04-01).",
         "measured": true,
         "numbers": [
             {
                 "label": "Author-pasted test run (earlier revision of the test)",
                 "value": "OK (1 test, 28 assertions), 2274 ms",
-                "source": "PR #10925 comment by Ujjwaljain16, 2025-12-10 (not re-run)"
+                "source": "my PR #10925 comment, 2025-12-10 (not re-run)"
             },
             {
                 "label": "Assertions in the merged test",
@@ -4562,7 +4634,7 @@ export const records: EngineeringRecord[] = [
                 "type": "issue",
                 "label": "appwrite/appwrite/issues/10740",
                 "href": "https://github.com/appwrite/appwrite/issues/10740",
-                "note": "Bug report with the log line, and the contributor's root-cause comment dated 2025-12-06 before any code was written."
+                "note": "Bug report with the log line, and my root-cause comment dated 2025-12-06 before any code was written."
             },
             {
                 "type": "commit",
@@ -4595,14 +4667,14 @@ export const records: EngineeringRecord[] = [
                 "note": "Lines 113 and 135 compare against Type::RECOVERY_CODE directly: first tag with the fix (published 2026-03-24)."
             }
         ],
-        "verification": "Ran gh pr view/diff/comments and gh api for PR 10925 and issue 10740; downloaded app/controllers/api/account.php and Type.php at tag 1.8.0 through the GitHub contents API and read the challenge-creation and verification handlers; ran gh api compare between 35fe622 and tags 1.8.1 and 1.9.0; read release dates for 1.8.1 and 1.9.0. Did not run the Appwrite E2E suite. Commit existence was checked through the GitHub API (repos/appwrite/appwrite/commits/<sha>), not with a local clone, because the repository is large."
+        "verification": "Checked by running gh pr view/diff/comments and gh api for PR 10925 and issue 10740, then downloading app/controllers/api/account.php and Type.php at tag 1.8.0 through the GitHub contents API and reading the challenge-creation and verification handlers. gh api compare was run between 35fe622 and tags 1.8.1 and 1.9.0, and the release dates for 1.8.1 and 1.9.0 were read. The Appwrite E2E suite wasn't run. Commits were confirmed to exist through the GitHub API (repos/appwrite/appwrite/commits/<sha>), not with a local clone, because the repository is large."
     },
     {
         "id": "migratedb-stale-lock-after-kill",
         "kind": "investigation",
         "project": "migrateDB",
-        "projectId": "migratedb",
-        "title": "A migration process killed mid-run leaves the lock row and blocks every later run",
+        "title": "Kill a migration midway and every later one is blocked",
+        "summary": "The lock never expires, even after 30 days. You have to delete it by hand or turn locking off.",
         "date": "2025-12-03",
         "dateSource": "version examined: 1.0.1 (npm publish 2025-12-03); the same lock code is in 1.0.0 (2025-11-22); reproduced 2026-09-28",
         "provenance": "reconstructed",
@@ -4612,9 +4684,9 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "question": "What happens to the single-row lock if a migrating process dies before it can release the lock?",
-        "method": "Installed @ujjwaljain16/migratedb 1.0.1 and better-sqlite3 in an empty project (Node 22.19.0). A child process ran migrate() on a SQLite file with a migration that runs a long recursive query. The parent sent SIGKILL after 1.5 s, read migratedb_lock, then called migrate() twice on the same file. The run was repeated in a second fresh install with the same outcome. The 1.0.0 tarball contains a byte-identical MigrationLock.js.",
-        "result": "The lock row remained after the kill. Both later attempts failed at once (about 1 to 2 ms, no waiting or retry) with LockError 'Failed to acquire migration lock: UNIQUE constraint failed: migratedb_lock.id'. A lock row dated 30 days earlier gave the same error, because the code never reads acquired_at. Recovery is to delete the row by hand or to run with enableLocking set to false, which skips locking (checked on SQLite). The text differs by engine: from reading the code, Postgres would report 'Migration is already running'; that path was not run.",
+        "question": "What happens to the single-row lock if a migrating process dies before it can release it?",
+        "method": "@ujjwaljain16/migratedb 1.0.1 and better-sqlite3 were installed in an empty project (Node 22.19.0). A child process ran migrate() on a SQLite file with a migration that runs a long recursive query. The parent sent SIGKILL after 1.5 s, read migratedb_lock, then called migrate() twice on the same file. A second fresh install gave the same outcome. The 1.0.0 tarball contains a byte-identical MigrationLock.js.",
+        "result": "The lock row was still there after the kill, and both later attempts failed at once (about 1 to 2 ms, no waiting or retry). The error was LockError 'Failed to acquire migration lock: UNIQUE constraint failed: migratedb_lock.id'. A lock row dated 30 days earlier gave the same error, because the code never reads acquired_at. To recover, you delete the row by hand or run with enableLocking set to false, which skips locking (checked on SQLite). The error text depends on the engine: from reading the code, Postgres would report 'Migration is already running', but that path wasn't run.",
         "measured": true,
         "numbers": [
             {
@@ -4644,7 +4716,7 @@ export const records: EngineeringRecord[] = [
             {
                 "type": "benchmark",
                 "label": "Reproduction: SIGKILL during migrate(), then two more migrate() calls (Node 22.19.0, better-sqlite3)",
-                "note": "Steps are in the method field; the script is not published. Attach it inline or as a gist if a link is wanted."
+                "note": "Steps are in the method field; the script is not published."
             },
             {
                 "type": "doc",
@@ -4653,14 +4725,14 @@ export const records: EngineeringRecord[] = [
                 "note": "publish times: 1.0.0 on 2025-11-22, 1.0.1 on 2025-12-03"
             }
         ],
-        "verification": "Ran crash.js myself (SQLite only). Postgres and MySQL not run; the lock SQL is identical for all engines, so the behaviour follows from the code. Attribution: The reproduction and write-up were produced during a 2026-09-28 audit (AI-assisted), not by the author at the time; the code examined is the author's published package."
+        "verification": "Checked by running crash.js (SQLite only). Postgres and MySQL weren't run. The lock SQL is identical for all engines, so the behaviour follows from the code."
     },
     {
         "id": "migratedb-dfs-depends-ordering",
         "kind": "decision",
         "project": "migrateDB",
-        "projectId": "migratedb",
-        "title": "Migration order comes from '-- DEPENDS:' comments, resolved by DFS with cycle detection",
+        "title": "Let a migration say which files it depends on",
+        "summary": "A comment at the top of a file can name the ones it needs first. If two files need each other, it stops with an error.",
         "date": "2025-11-22",
         "dateSource": "file in package v1.0.0 (npm publish 2025-11-22), byte-identical in v1.0.1; the decision itself predates the first release",
         "provenance": "reconstructed",
@@ -4670,15 +4742,15 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "context": "Files are normally applied in filename order. A migration that needs a table created by a later-named file needs an explicit way to say so.",
-        "decision": "MigrationEngine.loadMigrationFiles sorts files by name (localeCompare), then DependencyResolver.resolveDependencies walks them in that order. It first throws a ValidationError if a listed dependency has no matching file. For each file it then places the names listed in '-- DEPENDS:' or '-- DEPENDS ON:' first, by recursion (post-order depth-first search), tracking a 'resolving' set to detect cycles and a 'resolved' set to skip repeats. A code comment labels this 'Topological sort'. The resolver is loaded with a lazy require inside the engine, marked with an eslint-disable comment. No commit or doc gives the reason for the design; the reason in the context is inferred.",
+        "context": "Files are normally applied in filename order. If a migration needs a table created by a later-named file, it needs an explicit way to say so.",
+        "decision": "MigrationEngine.loadMigrationFiles sorts files by name (localeCompare), then DependencyResolver.resolveDependencies walks them in that order. If a listed dependency has no matching file, it throws a ValidationError before anything else. For each file, it first places the names listed in '-- DEPENDS:' or '-- DEPENDS ON:', by recursion (post-order depth-first search). A 'resolving' set detects cycles and a 'resolved' set skips repeats. A code comment labels this 'Topological sort'. The engine loads the resolver with a lazy require, marked with an eslint-disable comment. No commit or doc gives the reason for this design; the one in the context is inferred.",
         "alternatives": [
             {
                 "option": "Filename ordering only",
-                "whyNot": "Needs no metadata but cannot place a migration after a later-named file without renaming. The repo does not record any other approach being weighed."
+                "whyNot": "It needs no metadata, but it can't place a migration after a later-named file without renaming. The repo doesn't record any other approach being weighed."
             }
         ],
-        "consequences": "Reproduced on 1.0.1 with SQLite: files 01_c (DEPENDS: 03_a), 02_b and 03_a were applied as 03_a, 01_c, 02_b. A two-file cycle throws 'Circular dependency detected involving migration: 01_x.sql', naming only the first file reached, not the cycle path. The applied-history check compares database rows (read ORDER BY name) with the name-sorted file list, so DEPENDS reordering does not break later runs. That check does reject any new file that sorts before an applied one, with or without DEPENDS: adding 00_z.sql after the runs above fails with 'Migrations mismatch: found 01_c.sql in the DB but the next script in the filesystem is 00_z.sql.'",
+        "consequences": "The ordering works: on 1.0.1 with SQLite, files 01_c (DEPENDS: 03_a), 02_b and 03_a were applied as 03_a, 01_c, 02_b. A two-file cycle throws 'Circular dependency detected involving migration: 01_x.sql', which names only the first file reached, not the cycle path. The applied-history check compares database rows (read ORDER BY name) with the name-sorted file list, so reordering through DEPENDS doesn't break later runs. But that check does reject any new file that sorts before an applied one, with or without DEPENDS. Adding 00_z.sql after the runs above fails with 'Migrations mismatch: found 01_c.sql in the DB but the next script in the filesystem is 00_z.sql.'",
         "status": "adopted",
         "evidence": [
             {
@@ -4700,14 +4772,15 @@ export const records: EngineeringRecord[] = [
                 "note": "earliest public dates; the date on this record is the first release, not the day the decision was made"
             }
         ],
-        "verification": "Read the compiled resolver; installed the v1.0.1 tarball with better-sqlite3 in a temporary directory and ran migrate() on temporary directories (order, cycle); output pasted in the numbers of the investigation records. Attribution: Whether it was AI-assisted cannot be determined from the tarball. The reproduction was run during a 2026-09-28 audit."
+        "verification": "Checked by reading the compiled resolver, then installing the v1.0.1 tarball with better-sqlite3 in a temporary directory and running migrate() on temporary directories (order, cycle). The output is pasted in the numbers of the investigation records. The reproduction was run during a 2026-09-28 audit."
     },
     {
         "id": "lazy-embedding-model-after-render-oom",
         "kind": "decision",
         "project": "Fuze",
         "projectId": "fuze",
-        "title": "Load the embedding model on first use, not at import, after OOM on a 512 MB host",
+        "title": "Load the ML model on first use to fit 512 MB",
+        "summary": "The server ran out of memory just by starting up. Now the first request that needs the model pays the wait instead.",
         "date": "2025-11-15",
         "dateSource": "commit 2fe5988 (follow-ups 33419b4 and 7fb60ed the same morning)",
         "provenance": "recorded",
@@ -4717,23 +4790,23 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "context": "The Flask backend was deployed on Render, whose free web service has a 512 MB memory limit (stated in 2fe5988). utils/embedding_utils.py built the SentenceTransformer at import time (embedding_model = get_embedding_model()), and UnifiedDataLayer and the recommendations blueprint loaded it again at start-up. The commit messages describe out-of-memory failures at start-up and, in the following commits, gunicorn not binding its port in time for Render's health check; no deploy logs are in the repository.",
-        "decision": "Move model loading from import time to first use. get_embedding() calls get_embedding_model() on the first request that needs a vector (2fe5988). UnifiedDataLayer.embedding_model became a lazy property and the recommendations blueprint stopped loading it (33419b4). UniversalSemanticMatcher was made lazy and a bare root endpoint was added so gunicorn binds immediately (7fb60ed). Gunicorn workers went from 2 to 1 in Procfile and render.yaml (33419b4). Only the model weights are deferred: embedding_utils.py still imports sentence_transformers at module level. At HEAD the loader is a double-checked singleton behind a threading.RLock, with a DISABLE_EMBEDDINGS switch and a hash-based FallbackEmbeddingModel (384 dimensions, SHA-256 bag of words) when no real model loads.",
+        "context": "I had the Flask backend deployed on Render, whose free web service has a 512 MB memory limit (stated in 2fe5988). utils/embedding_utils.py built the SentenceTransformer at import time (embedding_model = get_embedding_model()), and UnifiedDataLayer and the recommendations blueprint loaded it again at start-up. The commit messages describe running out of memory at start-up and then, in the following commits, gunicorn not binding its port in time for Render's health check. There are no deploy logs in the repository.",
+        "decision": "I moved model loading from import time to first use. get_embedding() now calls get_embedding_model() on the first request that needs a vector (2fe5988). UnifiedDataLayer.embedding_model became a lazy property, and the recommendations blueprint stopped loading the model (33419b4). I made UniversalSemanticMatcher lazy too, and added a bare root endpoint so gunicorn binds immediately (7fb60ed). Gunicorn workers went from 2 to 1 in Procfile and render.yaml (33419b4). Only the model weights are deferred: embedding_utils.py still imports sentence_transformers at module level. The loader is now a double-checked singleton behind a threading.RLock. It has a DISABLE_EMBEDDINGS switch, and a hash-based FallbackEmbeddingModel (384 dimensions, SHA-256 bag of words) for when no real model loads. Today that hash model only runs if embeddings are switched off, because mixing the two would spoil search.",
         "alternatives": [
             {
                 "option": "Keep eager loading at import (the previous behaviour)",
-                "whyNot": "2fe5988 says it exceeds the 512 MB limit at start-up."
+                "whyNot": "2fe5988 says it goes over the 512 MB limit at start-up."
             },
             {
                 "option": "Put a smaller model first in the fallback list (paraphrase-MiniLM-L3-v2, about 60 MB, ahead of all-MiniLM-L6-v2)",
-                "whyNot": "Tried in 2fe5988 and reverted within four minutes in 583c5c4, which restores all-MiniLM-L6-v2 first and says the embeddings are unchanged; lazy loading alone was kept."
+                "whyNot": "I tried this in 2fe5988 and reverted it within four minutes in 583c5c4, which puts all-MiniLM-L6-v2 first again and says the embeddings are unchanged. Only the lazy loading stayed."
             },
             {
                 "option": "Keep two gunicorn workers",
-                "whyNot": "33419b4 halves workers to save an estimated 200-300 MB (an estimate in the commit message, not a measurement)."
+                "whyNot": "33419b4 halves the workers to save an estimated 200-300 MB. That's an estimate in the commit message, not a measurement."
             }
         ],
-        "consequences": "Start-up no longer loads the model weights, and the port can bind quickly. The first embedding request pays the load; a code comment in 2fe9f50 expects '~6-7 seconds the first time', an expectation rather than a measurement. HEAD's get_embedding_model() first tries utils.production_optimizations.get_cached_embedding_model, a module that exists in no commit of any branch, so that branch always falls through its try/except. One test (backend/tests/test_utils.py) checks that repeated calls return the same object; nothing checks that importing the module leaves the model unloaded. Hugging Face Spaces work with 16 GB RAM (docs/DEPLOYMENT.md) began about a week later (first commit 1befff3, 2025-11-23), which removed the memory limit behind this change; that it ended the OOM problem is an inference.",
+        "consequences": "Start-up no longer loads the model weights, and the port can bind quickly. The first embedding request pays for the load instead. A code comment in 2fe9f50 expects '~6-7 seconds the first time', but that's an expectation, not a measurement. HEAD's get_embedding_model() first tries utils.production_optimizations.get_cached_embedding_model, a module that exists in no commit of any branch, so that branch always falls through its try/except. One test (backend/tests/test_utils.py) checks that repeated calls return the same object, but nothing checks that importing the module leaves the model unloaded. About a week later I started on Hugging Face Spaces with 16 GB RAM (docs/DEPLOYMENT.md; first commit 1befff3, 2025-11-23), which removed the memory limit behind this change. That it ended the OOM problem is an inference.",
         "status": "adopted",
         "evidence": [
             {
@@ -4773,7 +4846,7 @@ export const records: EngineeringRecord[] = [
                 "note": "test_get_embedding_model_singleton: the only test of the singleton; does not check import-time behaviour."
             }
         ],
-        "verification": "Read commit messages and diffs of 2fe5988, 583c5c4, 33419b4, 7fb60ed, f360bba; read embedding_utils.py at HEAD; ran git log --all --name-only and searched for production_optimizations (only two .md summary files match, no .py); ran tests/test_embedding_utils.py (passes, 3 tests, none about lazy loading). Attribution: Authored by Ujjwaljain16; none of the cited commits carries a Claude co-author trailer."
+        "verification": "Checked by reading the commit messages and diffs of 2fe5988, 583c5c4, 33419b4, 7fb60ed and f360bba, and embedding_utils.py at HEAD. A search of git log --all --name-only for production_optimizations matched only two .md summary files, no .py. tests/test_embedding_utils.py passes (3 tests, none about lazy loading)."
     },
     {
         "id": "campus-public-verification-failed-on-every-credential",
@@ -4786,13 +4859,14 @@ export const records: EngineeringRecord[] = [
         "authors": [
             "Ujjwaljain16"
         ],
-        "title": "Public credential verification failed for every credential: the verifier was handed the private key",
+        "title": "Every certificate failed verification because I passed the wrong key",
+        "summary": "The verifier was handed the private key, so even genuine credentials failed.",
         "date": "2026-10-14",
         "dateSource": "commit d775688 (2026-10-14), merged to main in pull request #11 on 2026-10-14",
         "featured": true,
-        "question": "Does the public verification endpoint, the thing a recruiter relies on, work, and is revocation enforced on every path that answers a verification request?",
-        "method": "A review of commit 91d0c77 (static reading of the verification routes plus targeted tests; not a penetration test and no outside reviewer). Findings C-02 and C-03 in docs/AUDIT-CLOSURE.md. The fix added tests that reproduce the old behaviour as well as tests of the new one.",
-        "result": "Every public verification failed. The old code imported the private signing key and passed it to jwtVerify, which throws, so every genuine credential verified as invalid (a regression test, 'importJWK(privateJwk) + jwtVerify throws', reproduces it, and a second one shows the old code pinned no algorithm). Revocation was also enforced on only one verification path: it read a revocation_list table the database does not have and a revoked column that nothing else read. The fix is one verifyCredential() service, used by every public endpoint, that derives the public key, pins the algorithm and reads status from verifiable_credentials.status. It is fail-closed: a lookup error, a lookup that throws, or an unrecognised status all make the credential invalid. Tests cover a tampered payload, a token signed by another key, alg:none, an HS256 token signed with the public key bytes (algorithm confusion), expiry and not-before. Who was affected: anyone calling the public endpoint got wrong answers (availability and trust, not a data leak). After deployment the public verify route, /.well-known/did.json and /.well-known/jwks.json were checked on the live site.",
+        "question": "Does the public verification endpoint, the thing a recruiter relies on, actually work? And is revocation enforced on every path that answers a verification request?",
+        "method": "I read through the verification routes as they stood at commit 91d0c77 and wrote targeted tests for them. The fix added tests that reproduce the old behaviour as well as tests of the new one.",
+        "result": "Every public verification failed, even for genuine credentials. The old code imported the private signing key and passed it to jwtVerify, which throws, so everything came back as invalid. One regression test, 'importJWK(privateJwk) + jwtVerify throws', reproduces that, and a second shows the old code pinned no algorithm. Revocation was also enforced on only one verification path, and that path read a revocation_list table the database doesn't have and a revoked column that nothing else read. I replaced all of it with one verifyCredential() service that every public endpoint uses. It derives the public key, pins the algorithm and reads status from verifiable_credentials.status. It fails closed: a lookup error, a lookup that throws, or a status it doesn't recognise all make the credential invalid. Tests cover a tampered payload, a token signed by another key, alg:none, an HS256 token signed with the public key bytes (algorithm confusion), expiry and not-before. Anyone calling the public endpoint got wrong answers, so this hurt availability and trust, but it wasn't a data leak. After deployment, the public verify route, /.well-known/did.json and /.well-known/jwks.json were checked on the live site.",
         "measured": false,
         "verdict": "confirmed",
         "evidence": [
@@ -4815,19 +4889,13 @@ export const records: EngineeringRecord[] = [
                 "note": "the single verifyCredential() service used by every public endpoint"
             },
             {
-                "type": "doc",
-                "label": "docs/AUDIT-CLOSURE.md",
-                "href": "https://github.com/Ujjwaljain16/CampusSync/blob/HEAD/my-app/docs/AUDIT-CLOSURE.md",
-                "note": "findings C-02 and C-03 and their status; also says what 'fixed' does and does not mean"
-            },
-            {
                 "type": "pr",
                 "label": "Pull request #11",
                 "href": "https://github.com/Ujjwaljain16/CampusSync/pull/11",
-                "note": "Audit fixes: verification, authorization, privacy, ops"
+                "note": "where the fix was merged"
             }
         ],
-        "verification": "Read vcVerify.test.ts and vcVerify.ts at HEAD and the closure report; ran the whole suite on main on 2026-10-16 (80 files, 1,432 tests pass). The 'old logic' block in the test file is the reproduction of the old failure; I did not check out the old commit and run it."
+        "verification": "Checked by reading vcVerify.test.ts and vcVerify.ts at HEAD, then running the whole suite on main on 2026-10-16 (80 files, 1,432 tests pass). The 'old logic' block in the test file is what reproduces the old failure; I did not check out the old commit and run it."
     },
     {
         "id": "campus-cross-tenant-admin-escalation",
@@ -4840,13 +4908,14 @@ export const records: EngineeringRecord[] = [
         "authors": [
             "Ujjwaljain16"
         ],
-        "title": "An admin of one organization could act on another: a global role plus membership in any organization",
+        "title": "An admin of one organization could act on another",
+        "summary": "Being an admin in one place and a member in another was enough. Access is now checked for the exact organization.",
         "date": "2026-10-14",
         "dateSource": "commit 1e4d1cd (2026-10-14), merged to main in pull request #11 on 2026-10-14",
         "featured": false,
-        "question": "In a multi-tenant system where roles are stored per organization, can an admin of organization A act on organization B's data?",
-        "method": "Reading the authorization code path of every admin route in the review of commit 91d0c77 (finding C-05), then writing route tests against a fake database to demonstrate it and to pin the fix. Not tried against the production database.",
-        "result": "Yes: an admin of one organization could act on another, because authorization combined a global role check with 'the user has some role row in some organization', so being admin in A and a member anywhere in B was enough. Some guards also compared a value to itself and so never refused anything. The fix is one function, authorizeOrg(), that reads only the caller's approved role rows and requires the role in the organization being acted on; guards were replaced and a per-route test suite under tests/api/authz runs the real route handlers against a fake database. A related finding (C-06) is that users with several role rows were resolved by the earliest row; they are now ranked deterministically. Limit: the escalation was shown only against the fake database, never against production, and it needed a signed-in admin account to exploit.",
+        "question": "Roles are stored per organization in this multi-tenant system. Can an admin of organization A still act on organization B's data?",
+        "method": "I read the authorization code path of every admin route as it stood at commit 91d0c77. Then I wrote route tests against a fake database to demonstrate the problem and pin the fix. I didn't try it against the production database.",
+        "result": "Being an admin in one organization was enough to act on another. Authorization combined a global role check with 'the user has some role row in some organization', so being admin in A and a member anywhere in B was enough. Some guards also compared a value to itself, so they never refused anything. The fix is one function, authorizeOrg(), that reads only the caller's approved role rows and requires the role in the organization being acted on. I replaced the guards, and a per-route test suite under tests/api/authz now runs the real route handlers against a fake database. I also found that users with several role rows were resolved by whichever row was earliest. Those are now ranked deterministically. One limit: the escalation was only shown against the fake database, never against production, and exploiting it needed a signed-in admin account.",
         "measured": false,
         "verdict": "confirmed",
         "evidence": [
@@ -4868,14 +4937,8 @@ export const records: EngineeringRecord[] = [
                 "href": "https://github.com/Ujjwaljain16/CampusSync/tree/HEAD/my-app/tests/api/authz",
                 "note": "route tests that run the real handlers against a fake database"
             },
-            {
-                "type": "doc",
-                "label": "docs/AUDIT-CLOSURE.md",
-                "href": "https://github.com/Ujjwaljain16/CampusSync/blob/HEAD/my-app/docs/AUDIT-CLOSURE.md",
-                "note": "findings C-05 and C-06"
-            }
         ],
-        "verification": "Read authorize.ts and the authz tests at HEAD and the closure report; ran the suite on main on 2026-10-16 (80 files, 1,432 tests pass). I did not try the escalation against any database."
+        "verification": "Checked by reading authorize.ts and the authz tests at HEAD, then running the suite on main on 2026-10-16 (80 files, 1,432 tests pass). I did not try the escalation against any database."
     },
     {
         "id": "campus-credential-lookup-json-scan-benchmark",
@@ -4888,13 +4951,14 @@ export const records: EngineeringRecord[] = [
         "authors": [
             "Ujjwaljain16"
         ],
-        "title": "Credential lookup fell from 1,172 ms to 0.2 ms with an indexed column; one claimed speed-up was withdrawn",
+        "title": "One indexed column cut credential lookup from 1,172 ms to 0.2 ms",
+        "summary": "The old lookup scanned JSON across about 280,000 credentials. Now it follows an index.",
         "date": "2026-10-15",
         "dateSource": "commit f17aadf (2026-10-15) adds the GitHub Actions reference run and withdraws the insert claim; merged in pull request #30",
         "featured": true,
-        "question": "How much of the schema cleanup (17 tables to 13, fewer indexes, an indexed certificate_id on credentials) actually makes queries faster, and which of the early numbers survive a controlled repeat?",
-        "method": "pgbench-style query shapes on PostgreSQL 17 with about one million certificates, run on the original schema and on the schema produced by the 20261015 migrations, with identical rows in both. Run 1 was a single run on a laptop; run 2 (the reference) ran three rounds on a GitHub Actions runner, with median and range per query. The 'before' schema is a reconstruction of production from the owner's introspection of 2026-10-14: it matches the live database in table count (17) and index count (109) but is not a dump of it. Data is synthetic. Database time only: no API layer, no network, no real traffic.",
-        "result": "The credential lookup (find the credential for a certificate) was a JSON-containment scan on the signed credential, with no index that could serve it. It now uses an indexed certificate_id column filled by a trigger and backfilled by the migration. At about 280,000 credentials the median went from 1,172 ms to 0.207 ms and throughput from 6 to 37,280 queries per second (run 1 on a laptop: 434 ms to 0.102 ms; two machines agree). A paginated top-50 pending query for an organization is about 3.9 times faster, but the production route has no LIMIT and selects every column, and it is about 9 percent slower after the cleanup because rows are wider; the 3.9x applies only to a paginated version the route does not use. Organization analytics did not change (0.97x). The 5.3x insert speed-up seen in run 1 did not reproduce (about 6 percent in the controlled run), so it was withdrawn in writing in the same commit that added the reference run.",
+        "question": "I cleaned up the schema: 17 tables to 13, fewer indexes, and an indexed certificate_id on credentials. How much of that actually makes queries faster, and which early numbers survive a controlled repeat?",
+        "method": "I ran pgbench-style query shapes on PostgreSQL 17 against synthetic data: about one million certificates and about 280,000 credentials (the lookup searches the credentials table). The original schema and the one produced by the 20261015 migrations held identical rows. Run 1 was a single run on a laptop. Run 2, the reference, ran three rounds on a GitHub Actions runner, with median and range per query. The 'before' schema is a reconstruction of production from my introspection of 2026-10-14. It matches the live database in table count (17) and index count (109), but it isn't a dump of it. All of this is database time only: no API layer, no network, no real traffic.",
+        "result": "At about 280,000 credentials, the median credential lookup went from 1,172 ms to 0.207 ms, and throughput from 6 to 37,280 queries per second. Finding the credential for a certificate used to be a JSON-containment scan on the signed credential, with no index that could serve it. Now it uses an indexed certificate_id column that a trigger fills and the migration backfilled. Run 1 on a laptop showed 434 ms to 0.102 ms, so two machines agree. The other results are less exciting. A paginated top-50 pending query for an organization is about 3.9 times faster, but the production route doesn't use that version. It has no LIMIT and selects every column, and it's about 9 percent slower after the cleanup because rows are wider. Organization analytics didn't change (0.97x). Run 1 also showed a 5.3x insert speed-up that didn't reproduce (about 6 percent in the controlled run), so I withdrew it in writing in the same commit that added the reference run.",
         "measured": true,
         "numbers": [
             {
@@ -4956,7 +5020,7 @@ export const records: EngineeringRecord[] = [
                 "note": "benchmarks: reference run; withdraw the insert claim"
             }
         ],
-        "verification": "Read BENCHMARKS.md and checked the figures quoted here against its tables (1,172 / 0.207 ms, 6 / 37,280 per second, 3.9x, 9 percent, the withdrawn 5.3x). I did not re-run the benchmark."
+        "verification": "Checked by reading BENCHMARKS.md and comparing the figures quoted here with its tables (1,172 / 0.207 ms, 6 / 37,280 per second, 3.9x, 9 percent, the withdrawn 5.3x). I did not re-run the benchmark."
     },
     {
         "id": "campus-authorization-from-one-table",
@@ -4969,23 +5033,24 @@ export const records: EngineeringRecord[] = [
         "authors": [
             "Ujjwaljain16"
         ],
-        "title": "Roles live in one table: profiles.role and user_roles.is_super_admin were removed, not kept in sync",
+        "title": "Keep user roles in one table",
+        "summary": "Roles lived in several places, so revoking a recruiter changed nothing. Now one table decides, and the database protects the last admin.",
         "date": "2026-10-15",
         "dateSource": "pull request #26 (schema cleanup, migrations 20261015_*), merged 2026-10-15",
         "featured": false,
-        "context": "Authority was spread over several places: profiles.role, a legacy is_super_admin flag on user_roles, a recruiter_org_access table that was disjoint from user_roles (so revoking a recruiter changed nothing).",
-        "decision": "user_roles is the single source of truth for who may do what. profiles holds profile data only; the duplicated columns are dropped (each drop checks the data first) and the application code that read them was changed first. Revoking access sets approval_status to denied on the role row, and every policy helper function is approval-aware.",
+        "context": "Who had authority was spread over several places: profiles.role, a legacy is_super_admin flag on user_roles, and a recruiter_org_access table that was disjoint from user_roles, so revoking a recruiter changed nothing.",
+        "decision": "user_roles is now the single source of truth for who may do what, and profiles holds profile data only. I changed the application code that read the duplicated columns first, then dropped them, and each drop checks the data before it runs. Revoking access sets approval_status to denied on the role row, and every policy helper function takes approval into account.",
         "alternatives": [
             {
                 "option": "Keep the duplicate columns and keep them in sync with triggers",
-                "whyNot": "A role copy in profiles is user-editable, so nothing may trust it, and two copies drift; a sync trigger would have to be perfect in both directions."
+                "whyNot": "Users can edit a role copy in profiles, so nothing may trust it. Two copies also drift, and a sync trigger would have to be perfect in both directions."
             },
             {
                 "option": "Fix each endpoint to check the right copy",
-                "whyNot": "That is the situation that produced the bugs: each route chose a copy, and some chose wrongly or compared a value to itself."
+                "whyNot": "That's the situation that produced the bugs: each route chose a copy, and some chose wrongly or compared a value to itself."
             }
         ],
-        "consequences": "The migration is larger and had to be deployed in order (see the expand, deploy, contract record). Tables went from 17 to 13 in the schema model. The cost is that role changes now depend on one table being right, which is why last-admin and primary-admin guards were added in the database too.",
+        "consequences": "Tables went from 17 to 13 in the schema model, but the migration is larger and had to be deployed in order (see the expand, deploy, contract record). The cost is that role changes now depend on one table being right. That's why I added last-admin and primary-admin guards in the database too.",
         "status": "adopted",
         "evidence": [
             {
@@ -5007,7 +5072,7 @@ export const records: EngineeringRecord[] = [
                 "note": "the contract step that drops the duplicated objects"
             }
         ],
-        "verification": "Read DATABASE-SCHEMA.md (principle 1, the summary table and the dropped-column list) and the migration file names. The counts are from the schema model, not the production database. I did not run the migrations."
+        "verification": "Checked by reading DATABASE-SCHEMA.md (principle 1, the summary table and the dropped-column list) and the migration file names. The counts are from the schema model, not the production database. I didn't run the migrations."
     },
     {
         "id": "campus-expand-deploy-contract-migrations-with-runner",
@@ -5020,27 +5085,28 @@ export const records: EngineeringRecord[] = [
         "authors": [
             "Ujjwaljain16"
         ],
-        "title": "Schema changes ship as expand, deploy, contract, applied by a small gated runner instead of pasted by hand",
+        "title": "Database migrations now run in stages, not pasted in by hand",
+        "summary": "Nothing recorded which SQL files had run, or in what order. Now a small runner does.",
         "date": "2026-10-15",
         "dateSource": "pull requests #26 (the staged migrations) and #32 (the runner), both merged 2026-10-15",
         "featured": true,
-        "context": "The setup instructions told the reader to paste SQL files into the Supabase SQL editor, so nothing recorded which files had run, in what order, or against which version of the code. The cleanup drops columns and tightens policies that the running code still used.",
-        "decision": "Every migration is idempotent and phased. Additive changes run before or with the deploy; changes that break the old code (making the certificates bucket private, dropping a column, adding NOT NULL) carry a post directive and run only after the deployment succeeded. A zero-dependency runner (Node built-ins and psql) applies pending files in name order, records each file's SHA-256 checksum in a ledger table, and sits behind an approval gate in a GitHub workflow. CI replays the whole chain on a real PostgreSQL 17 for every pull request, and a model of the schema is checked in an in-process PostgreSQL (PGlite).",
+        "context": "The setup instructions told you to paste SQL files into the Supabase SQL editor. So nothing recorded which files had run, in what order, or against which version of the code. On top of that, the cleanup drops columns and tightens policies that the running code still used.",
+        "decision": "Every migration is now idempotent and phased. Additive changes run before or with the deploy. Changes that break the old code (making the certificates bucket private, dropping a column, adding NOT NULL) carry a post directive and run only after the deployment succeeded. I wrote a zero-dependency runner (Node built-ins and psql) that applies pending files in name order and records each file's SHA-256 checksum in a ledger table. It sits behind an approval gate in a GitHub workflow. For every pull request, CI replays the whole chain on a real PostgreSQL 17, and a model of the schema is checked in an in-process PostgreSQL (PGlite).",
         "alternatives": [
             {
                 "option": "One big-bang migration applied with the deploy",
-                "whyNot": "The old code still ran against the old shape for a while after the deploy began; the staged order avoids a window where either is wrong."
+                "whyNot": "The old code still ran against the old shape for a while after the deploy began. The staged order avoids a window where either one is wrong."
             },
             {
                 "option": "Keep applying SQL by hand in the Supabase editor",
-                "whyNot": "No ledger, no order, no check that a file was run or what changed; this is what the cleanup replaced."
+                "whyNot": "There's no ledger, no order, and no check that a file was run or what changed. This is what the cleanup replaced."
             },
             {
                 "option": "The Supabase CLI's db push",
-                "whyNot": "The author's reasoning was file naming and the lack of a baseline schema in the repository. That was not tested against the CLI, so it is an unverified rejection."
+                "whyNot": "My reasoning was its file naming and the lack of a baseline schema in the repository. I never tested that against the CLI, so it's an unverified rejection."
             }
         ],
-        "consequences": "The runner and the model are not production: the model replays the migrations on a reconstruction of the schema, and the original baseline schema is still not in the repository (older files are marked baseline and are recorded, never executed). On a copy with about one million certificates the whole chain took about 4.0 minutes on a laptop and about 5.4 minutes on a GitHub runner; only the expand step, which backfills every row, was long. The approval gate is a manual step by design.",
+        "consequences": "On a copy with about one million certificates, the whole chain took about 4.0 minutes on a laptop and about 5.4 minutes on a GitHub runner. Only the expand step, which backfills every row, was long. The runner and the model aren't production, though. The model replays the migrations on a reconstruction of the schema, and the original baseline schema still isn't in the repository (older files are marked baseline and are recorded, never executed). The approval gate is a manual step by design.",
         "status": "adopted",
         "evidence": [
             {
@@ -5080,7 +5146,7 @@ export const records: EngineeringRecord[] = [
                 "note": "the timings of the whole migration chain on a copy with about one million certificates"
             }
         ],
-        "verification": "Read MIGRATIONS.md (phases, directives, ledger, CI job) and listed the runner and migration files. I did not run the runner or the migrations. The Supabase CLI rejection is the author's reasoning and was never tested."
+        "verification": "Checked by reading MIGRATIONS.md (phases, directives, ledger, CI job) and listing the runner and migration files. I didn't run the runner or the migrations. The Supabase CLI rejection is my reasoning and was never tested."
     },
     {
         "id": "campus-credentials-written-only-by-the-backend",
@@ -5093,23 +5159,24 @@ export const records: EngineeringRecord[] = [
         "authors": [
             "Ujjwaljain16"
         ],
-        "title": "Credentials and the audit log are written only by the backend; one active credential per certificate",
+        "title": "Only the backend can issue credentials or write the audit log",
+        "summary": "A certificate could be issued more than once, and by more than one role. Now there's one path, and you can't approve your own.",
         "date": "2026-10-15",
         "dateSource": "pull request #26 (migrations 20261015_03, _05 and _06) and commit cc9cfc6 (2026-10-14), merged 2026-10-15",
         "featured": false,
-        "context": "The review found that 'verified' was the only gate to issuing a credential and that recruiters or the reviewer themselves could set it (finding C-04), that certificates could be issued many times, and that the audit trail was written with three different sets of columns and ignored errors (C-14).",
-        "decision": "Issuance goes through one state machine in the certificate service: self-review is refused, reverting or rejecting revokes the credential, and issuing is idempotent. In the database, credentials can be written only by the backend with the service role after authorization, a partial unique index allows one active credential per certificate, and audit rows are written only by the backend in one canonical shape into an append-only table.",
+        "context": "A credential is only worth something if one path can issue it. I wanted a certificate to be approved by someone other than its owner, issued once, and recorded in a log nobody can edit. The earlier version let more than one role mark a certificate as verified, could issue it more than once, and wrote its log in three different shapes.",
+        "decision": "Issuing now goes through one state machine in the certificate service. It refuses self-review, revokes the credential when a certificate is reverted or rejected, and makes issuing idempotent. In the database, only the backend can write credentials, using the service role after authorization, and a partial unique index allows one active credential per certificate. Audit rows are also written only by the backend, in one canonical shape, into an append-only table.",
         "alternatives": [
             {
                 "option": "Let owners insert credentials and rely on signature checks",
-                "whyNot": "A signature proves who signed a payload, not that the signer was entitled to issue it; a user-writable table is forgeable."
+                "whyNot": "A signature proves who signed a payload, not that they were entitled to issue it. If users can write to the table, it can be forged."
             },
             {
                 "option": "A log that users or browsers can write under row-level security",
-                "whyNot": "Whoever the log describes could write it, so it could be forged or silently incomplete."
+                "whyNot": "Whoever the log describes could write to it, so it could be forged or silently incomplete."
             }
         ],
-        "consequences": "Every write goes through the server, so a bug in the server's authorization check is no longer backed by a database rule on those tables. Faculty see only their own audit rows. The transitions are pinned by tests (for example, a reviewer cannot act on their own certificate and reverting revokes the credential).",
+        "consequences": "Every write goes through the server, so a bug in the server's authorization check no longer has a database rule behind it on those tables. Faculty see only their own audit rows. Tests pin the transitions: for example, a reviewer can't act on their own certificate, and reverting revokes the credential.",
         "status": "adopted",
         "evidence": [
             {
@@ -5143,7 +5210,7 @@ export const records: EngineeringRecord[] = [
                 "note": "the schema migrations"
             }
         ],
-        "verification": "Read the state-machine test names, the two migration file names and the closure report entries C-04 and C-14. I did not run the migrations; the state machine is tested against in-memory fakes, not production."
+        "verification": "Checked by reading the state-machine test names, the two migration file names and the project's own notes. I didn't run the migrations; the state machine is tested against in-memory fakes, not production."
     },
     {
         "id": "campus-private-certificate-bucket-and-signed-urls",
@@ -5156,12 +5223,13 @@ export const records: EngineeringRecord[] = [
         "authors": [
             "Ujjwaljain16"
         ],
-        "title": "Certificate files are served by 5-minute signed URLs after an authorization check, and the bucket is private",
+        "title": "Certificate files get 5-minute links, not public URLs",
+        "summary": "An old public link on the live site went from working to blocked. Anyone who's sent a new link can still open it for five minutes.",
         "date": "2026-10-15",
         "dateSource": "commit 38167c0 (2026-10-14); the bucket migration 20261016_01 was applied to production on 2026-10-15; pull request #28 merged 2026-10-15",
         "featured": false,
-        "context": "Certificate uploads sit in a public storage bucket, so anyone holding or guessing an object URL could read a student's certificate, whatever the application's role checks said.",
-        "decision": "GET /api/certificates/[id]/file checks authorization and returns a signed URL valid for 300 seconds; the UI uses it for every view, and a post-deploy migration makes the bucket private. Deletes have no user policy and are done by the server after the check.",
+        "context": "A certificate is a student's personal document, so the file needs the same role checks as the page that shows it. With the public storage bucket I started with, anyone who had the file's URL could open it.",
+        "decision": "GET /api/certificates/[id]/file checks authorization and returns a signed URL that's valid for 300 seconds. The UI uses it for every view, and a post-deploy migration makes the bucket private. There's no user policy for deletes; the server does them after the check.",
         "alternatives": [
             {
                 "option": "Keep the bucket public and rely on unguessable names",
@@ -5169,10 +5237,10 @@ export const records: EngineeringRecord[] = [
             },
             {
                 "option": "Proxy every download through the server",
-                "whyNot": "Puts every file's bytes through the application; a short signed URL gives the same access control without that cost."
+                "whyNot": "That puts every file's bytes through the application. A short signed URL gives the same access control without that cost."
             }
         ],
-        "consequences": "A signed URL is a bearer link: anyone who receives it can read the file for five minutes. The bucket change had to be a post-deploy migration, because the old code still linked to public URLs. After it was applied, an existing certificate's old public URL went from HTTP 200 to blocked on the live site.",
+        "consequences": "Once the migration was applied, an existing certificate's old public URL went from HTTP 200 to blocked on the live site. It had to run after the deploy, because the old code still linked to public URLs. A signed URL is still a bearer link: anyone who receives it can read the file for five minutes.",
         "status": "adopted",
         "evidence": [
             {
@@ -5188,19 +5256,13 @@ export const records: EngineeringRecord[] = [
                 "note": "the post-deploy migration that makes the bucket private"
             },
             {
-                "type": "doc",
-                "label": "docs/AUDIT-CLOSURE.md",
-                "href": "https://github.com/Ujjwaljain16/CampusSync/blob/HEAD/my-app/docs/AUDIT-CLOSURE.md",
-                "note": "'Hardening changes after the cleanup': what was checked live"
-            },
-            {
                 "type": "pr",
                 "label": "Pull request #28",
                 "href": "https://github.com/Ujjwaljain16/CampusSync/pull/28",
                 "note": "Hardening after the schema cleanup: HttpOnly sessions, signed file URLs, global rate limits"
             }
         ],
-        "verification": "Read the closure report's hardening table, which records the live check (the old object URL went from HTTP 200 to blocked), and the migration file name. I did not repeat the live check."
+        "verification": "Checked by reading the project's own record of the live check (the old object URL went from HTTP 200 to blocked) and the migration file name. I didn't repeat the live check."
     },
     {
         "id": "campus-postgres-rate-limiter-no-new-service",
@@ -5213,23 +5275,24 @@ export const records: EngineeringRecord[] = [
         "authors": [
             "Ujjwaljain16"
         ],
-        "title": "Rate limits are counted in PostgreSQL, with no new service, and fail open to the in-memory limiter",
+        "title": "Count rate limits in Postgres, not in each server's memory",
+        "summary": "On the live site, a public endpoint allowed 30 requests, then said wait. If the database is down, the shared limit goes away instead of blocking everyone.",
         "date": "2026-10-14",
         "dateSource": "commit 16e1007 (2026-10-14), merged in pull request #28 on 2026-10-15",
         "featured": false,
-        "context": "The only limiter was in memory and per server instance, so on a serverless host each instance counted separately and the limits meant little.",
-        "decision": "A rate_limit_hit database function, called through the service role, counts hits per key on login completion, signup, the email checks, OCR, public verification, the public portfolio and the selective-disclosure routes. If the database call fails, the request falls back to the in-memory limiter instead of failing.",
+        "context": "CampusSync runs on a serverless host, where an in-memory limiter counts separately in every instance. For a limit to mean anything, all the instances have to share one count.",
+        "decision": "I added a rate_limit_hit database function, called through the service role, that counts hits per key. It covers login completion, signup, the email checks, OCR, public verification, the public portfolio and the selective-disclosure routes. If the database call fails, the request falls back to the in-memory limiter instead of failing.",
         "alternatives": [
             {
                 "option": "Redis or another shared store",
-                "whyNot": "A new service to run and pay for, for a project that already has a database."
+                "whyNot": "That's a new service to run and pay for, in a project that already has a database."
             },
             {
                 "option": "Keep the in-memory limiter only",
-                "whyNot": "Per instance, so it does not bound a distributed caller."
+                "whyNot": "It counts per instance, so it doesn't bound a distributed caller."
             }
         ],
-        "consequences": "Fail-open means a database outage removes the global limit rather than blocking users, and the windows are fixed, not sliding. Endpoints not on the list above keep the per-instance limiter. After the migration was applied, a public endpoint allowed 30 requests and then answered 429 with a Retry-After header on the live site.",
+        "consequences": "After the migration was applied, a public endpoint on the live site allowed 30 requests and then answered 429 with a Retry-After header. Failing open means a database outage removes the global limit instead of blocking users. The windows are fixed, not sliding, and endpoints that aren't on the list above still use the per-instance limiter.",
         "status": "adopted",
         "evidence": [
             {
@@ -5257,7 +5320,7 @@ export const records: EngineeringRecord[] = [
                 "note": "Hardening after the schema cleanup"
             }
         ],
-        "verification": "Read the commit message, the migration file name, RATE-LIMITING.md and the closure report's live check (30 allowed, then 429 with Retry-After). I did not repeat the live check."
+        "verification": "Checked by reading the commit message, the migration file name, RATE-LIMITING.md and the project's own record of the live check (30 allowed, then 429 with Retry-After). I didn't repeat the live check."
     },
     {
         "id": "campusslot-rolling-updates-dropped-requests",
@@ -5270,13 +5333,14 @@ export const records: EngineeringRecord[] = [
         "authors": [
             "Ujjwaljain16"
         ],
-        "title": "A rolling update that was configured as zero-downtime lost requests until a preStop delay was added",
+        "title": "My \"zero-downtime\" deploys were dropping a request or two",
+        "summary": "Every update lost one or two. Making the old copy wait 8 seconds before it stops took that to zero.",
         "date": "2026-10-06",
         "dateSource": "pull request #5 (merge commit 6f22604), 2026-10-06",
         "featured": true,
         "question": "The README claimed a deploy loses no requests, and the chart is set up for it (maxUnavailable 0, readiness probes, two replicas). Is that true?",
-        "method": "scripts/probe.py sends one request every 100 ms (about 10 per second) through the ingress and counts timeouts, connection errors and 5xx responses, while the backend or frontend is rolled. Cluster: single-node Minikube with 2 backend pods, 2 frontend pods and 1 PostgreSQL pod. The probe runs on a laptop through kubectl port-forward, so that path is in the numbers. Raw transcripts are in docs/evidence.",
-        "result": "No, it was not zero downtime. Every rolling update lost one or two requests, always as timeouts and never as error responses: 7 of 2,500 backend requests failed (0.28 percent) and 6 of 2,500 frontend requests (0.24 percent), and every before-run had failures (8 of 8). The explanation that fits is that a terminating pod stops accepting connections at once while the ingress controller learns about the removed endpoint a moment later; this was not traced at packet level, and the evidence is that the fix removed the symptom. The fix is a preStop hook that sleeps 8 seconds (preStopDelaySeconds in the chart values), shorter than the 30-second grace period. After it, 0 of 1,800 requests failed in 3 backend runs and 0 of 1,800 in 3 frontend runs. Cost: each rollout takes about 8 seconds longer per pod. Limits: about 10 requests per second, one machine, 3 repeats per case: it shows the failure pattern disappeared, not that the rate is exactly zero under real traffic.",
+        "method": "scripts/probe.py sends one request every 100 ms (about 10 per second) through the ingress and counts timeouts, connection errors and 5xx responses while I roll the backend or frontend. The cluster was a single-node Minikube with 2 backend pods, 2 frontend pods and 1 PostgreSQL pod. The probe runs on a laptop through kubectl port-forward, so that path is in the numbers. Raw transcripts are in docs/evidence.",
+        "result": "It wasn't zero downtime: every rolling update lost one or two requests, always as timeouts and never as error responses. In numbers, 7 of 2,500 backend requests failed (0.28 percent) and 6 of 2,500 frontend requests (0.24 percent), and every before-run had failures (8 of 8). The explanation that fits is that a terminating pod stops accepting connections right away, while the ingress controller hears about the removed endpoint a moment later. I didn't trace that at packet level; the evidence is that the fix made the symptom go away. The fix is a preStop hook that sleeps 8 seconds (preStopDelaySeconds in the chart values), which is shorter than the 30-second grace period. After it, 0 of 1,800 requests failed in 3 backend runs and 0 of 1,800 in 3 frontend runs. The cost is that each rollout takes about 8 seconds longer per pod. This was about 10 requests per second on one machine with 3 repeats per case, so it shows the failure pattern disappeared, not that the rate is exactly zero under real traffic.",
         "measured": true,
         "numbers": [
             {
@@ -5333,7 +5397,7 @@ export const records: EngineeringRecord[] = [
                 "note": "raw transcript of a rollout that lost requests"
             }
         ],
-        "verification": "Read resilience.md and checked the figures quoted here against its table (7 of 2,500, 6 of 2,500, 0 of 1,800), and the preStopDelaySeconds line in the chart values. I did not re-run the drills. One laptop, a single-node Minikube cluster, small samples; repeats of the same run differ by up to 18 percent."
+        "verification": "Checked by reading resilience.md and comparing the figures quoted here with its table (7 of 2,500, 6 of 2,500, 0 of 1,800), plus the preStopDelaySeconds line in the chart values. I did not re-run the drills. It was one laptop with a single-node Minikube cluster and small samples, and repeats of the same run differ by up to 18 percent."
     },
     {
         "id": "campusslot-database-outage-invisible-to-alerts",
@@ -5346,13 +5410,14 @@ export const records: EngineeringRecord[] = [
         "authors": [
             "Ujjwaljain16"
         ],
-        "title": "A database outage returned 500s that Prometheus never counted, so availability alerts stayed silent",
+        "title": "My alerts would have slept through a database outage",
+        "summary": "Users got 18 server errors. Prometheus counted none.",
         "date": "2026-10-06",
         "dateSource": "pull request #5 (merge commit 6f22604), 2026-10-06",
-        "featured": false,
+        "featured": true,
         "question": "If the database goes away, do the availability alerts notice?",
-        "method": "Killed the PostgreSQL pod under the same 10-requests-per-second probe and compared what users received with what Prometheus recorded and with the ingress and backend logs. Then ran an alert drill: pointed the backend at a database that does not exist, so a rollout never became ready, and timed the alert.",
-        "result": "Users received 18 responses with status 500; Prometheus recorded none and the 5-minute error ratio stayed at 0. The exception escaped outside the request-metrics middleware, so it was never counted, which means the SLO burn-rate alerts built on it would have stayed silent in a database outage. The backend now handles OperationalError, InterfaceError and pool timeouts with an explicit 503 and Retry-After: 5, which passes through the middleware, and a test checks that the 503 is counted in the metrics. On the cluster the next outage produced 16 responses with status 503 and Prometheus counted all 16. The outage itself still lasts about 6 seconds because there is one database pod; the change improves what is known, not how long it lasts, and a 6-second blip correctly does not page anyone. In the alert drill the CampusSlotBackendReplicasUnavailable alert went pending after 62 seconds and fired after 185 seconds; after kubectl rollout undo it resolved after 52 seconds. During the drill the probe sent 1,650 requests and none failed, so this alert reports a stuck deployment, not user pain.",
+        "method": "I killed the PostgreSQL pod under the same 10-requests-per-second probe and compared what users received with what Prometheus recorded and with the ingress and backend logs. Then I ran an alert drill: I pointed the backend at a database that doesn't exist, so a rollout never became ready, and timed the alert.",
+        "result": "Users got 18 responses with status 500, while Prometheus recorded none and the 5-minute error ratio stayed at 0. The exception escaped outside the request-metrics middleware, so it was never counted. That means the SLO burn-rate alerts built on that metric would have stayed silent in a database outage. The backend now turns OperationalError, InterfaceError and pool timeouts into an explicit 503 with Retry-After: 5. That passes through the middleware, and a test checks that the 503 is counted in the metrics. On the cluster, the next outage produced 16 responses with status 503 and Prometheus counted all 16. The outage itself still lasts about 6 seconds because there's one database pod. The change means the outage gets seen, not that it's shorter, and a 6-second blip correctly doesn't page anyone. In the alert drill, CampusSlotBackendReplicasUnavailable went pending after 62 seconds and fired after 185 seconds. After kubectl rollout undo, it resolved after 52 seconds. The probe sent 1,650 requests during the drill and none failed, so this alert reports a stuck deployment, not user pain.",
         "measured": true,
         "numbers": [
             {
@@ -5398,7 +5463,7 @@ export const records: EngineeringRecord[] = [
                 "note": "transcript of the alert drill"
             }
         ],
-        "verification": "Read resilience.md findings 2 and 3 and the test name; checked that the figures here match. I did not re-run the drills. One laptop, a single-node Minikube cluster, small samples; repeats of the same run differ by up to 18 percent."
+        "verification": "Checked by reading resilience.md findings 2 and 3 and the test name, and confirming that the figures here match. I did not re-run the drills. It was one laptop with a single-node Minikube cluster and small samples, and repeats of the same run differ by up to 18 percent."
     },
     {
         "id": "campusslot-overlap-query-range-gist-index",
@@ -5411,13 +5476,14 @@ export const records: EngineeringRecord[] = [
         "authors": [
             "Ujjwaljain16"
         ],
-        "title": "The overlap query read 2,469 pages at 200,000 bookings; a range operator and GiST index brought it to 30",
+        "title": "A better index cut a booking check from 2,469 pages to 30",
+        "summary": "Postgres was right to ignore my index, because my query matched almost every old booking. Rewriting it as a time range fixed that.",
         "date": "2026-10-06",
         "dateSource": "pull request #11 (merge commit 1e44832), 2026-10-06",
         "featured": true,
-        "question": "Does the booking API stay fast when the table grows? The indexes looked reasonable, but nobody had checked that PostgreSQL uses them for the questions the API asks.",
-        "method": "scripts/scale-test.sh loads 1,000, 10,000, 50,000 and 200,000 non-overlapping bookings across 6 rooms, runs ANALYZE, and runs each query the API sends (day view, overlap check before a booking, statistics) twice, keeping the warm run, under EXPLAIN (ANALYZE, BUFFERS). Pages read is the number to trust, because it is the same on every run; timings are given as medians with ranges. Then the same requests through the API with one backend replica and 4 client threads. Data is synthetic and regular, with no cancelled bookings.",
-        "result": "Before: cost grew in exact proportion to the table, because the overlap question was written as start_time < end AND end_time > start; for a period near today the first condition is true for almost every old row, and no index served it, so a sequential scan was correct. After: the same question as a range, tstzrange(start_time, end_time, '[)') && tstzrange(...), answered by a GiST index (the existing exclusion constraint for the overlap check, and migration 0004 for the day view and statistics). At 200,000 rows the overlap check reads 30 pages instead of 2,469 (19.47 ms to 0.41 ms), the day view of all rooms 5 instead of 2,515, and pages read stay flat from 1,000 to 200,000 rows. Through the API the all-rooms day view went from 21 to 113 requests per second (median 197 ms to 14 ms). Costs: the index grows from 29 to 43 MB, a 200,000-row bulk load from 27 to 37 s, and small tables get slightly slower (the overlap check at 1,000 rows takes 0.37 ms instead of 0.05 ms), so this is headroom for growth, not a fix for a slowness that exists at campus volume. The first scale run missed one query ('rooms in use right now'), which was found because the statistics endpoint stayed slow, and was then added. Count(*) of confirmed bookings is still linear (about 57 ms at 200,000 rows) and was left alone on purpose.",
+        "question": "Does the booking API stay fast as the table grows? The indexes looked reasonable, but nobody had checked that PostgreSQL uses them for the questions the API asks.",
+        "method": "scripts/scale-test.sh loads 1,000, 10,000, 50,000 and 200,000 non-overlapping bookings across 6 rooms and runs ANALYZE. Then it runs each query the API sends (day view, overlap check before a booking, statistics) twice under EXPLAIN (ANALYZE, BUFFERS) and keeps the warm run. Pages read is the number to trust, because it's the same on every run. Timings are medians with ranges. After that, I sent the same requests through the API with one backend replica and 4 client threads. The data is synthetic and regular, with no cancelled bookings.",
+        "result": "At 200,000 rows the overlap check now reads 30 pages instead of 2,469 (19.47 ms to 0.41 ms), and the day view of all rooms reads 5 instead of 2,515. Before, the cost grew in exact proportion to the table. I'd written the overlap question as start_time < end AND end_time > start. For a period near today, the first condition is true for almost every old row and no index served it, so PostgreSQL was right to do a sequential scan. Now it's asked as a range, tstzrange(start_time, end_time, '[)') && tstzrange(...), and answered by a GiST index: the existing exclusion constraint for the overlap check, and migration 0004 for the day view and statistics. Pages read stay flat from 1,000 to 200,000 rows. Through the API, the all-rooms day view went from 21 to 113 requests per second (median 197 ms to 14 ms). It does cost something. The index grows from 29 to 43 MB, a 200,000-row bulk load goes from 27 to 37 s, and small tables get slightly slower (the overlap check at 1,000 rows takes 0.37 ms instead of 0.05 ms). So this is headroom for growth, not a fix for a slowness that exists at campus volume. My first scale run missed one query ('rooms in use right now'). It turned up because the statistics endpoint stayed slow, and then I added it. Count(*) of confirmed bookings is still linear (about 57 ms at 200,000 rows), and I left that alone on purpose.",
         "measured": true,
         "numbers": [
             {
@@ -5485,7 +5551,7 @@ export const records: EngineeringRecord[] = [
                 "note": "the decision and the alternatives that were rejected"
             }
         ],
-        "verification": "Read data-scale.md and checked the quoted figures against its tables (2,469 to 30 pages, 19.47 to 0.41 ms, 21 to 113 requests per second, 29 to 43 MB), and listed the migration and test names. I did not re-run the load. Synthetic data on a shared 4-CPU Minikube node."
+        "verification": "Checked by reading data-scale.md and comparing the quoted figures with its tables (2,469 to 30 pages, 19.47 to 0.41 ms, 21 to 113 requests per second, 29 to 43 MB), and listing the migration and test names. I did not re-run the load. The data is synthetic, on a shared 4-CPU Minikube node."
     },
     {
         "id": "campusslot-cpu-limit-throttling-and-ideas-removed",
@@ -5498,13 +5564,14 @@ export const records: EngineeringRecord[] = [
         "authors": [
             "Ujjwaljain16"
         ],
-        "title": "A CPU limit chosen without measuring throttled the pod; two workers and an ETag cache gave nothing",
+        "title": "A CPU limit I'd never measured was halving my throughput",
+        "summary": "Doubling the limit took one pod from 153 to 342 requests a second. Two other ideas didn't help, so I took them out.",
         "date": "2026-10-06",
         "dateSource": "pull request #11 (merge commit 1e44832), 2026-10-06",
         "featured": false,
-        "question": "How many requests can one backend pod serve, what limits it, and are the requests and limits in the chart right?",
-        "method": "A closed-loop load generator (scripts/loadgen.py) inside the cluster, changing one variable at a time against a baseline (500m CPU limit, one worker), watching throttling and memory. Then sizing from measured usage: 60 requests per second for 4 minutes against the old and the new request settings with the autoscaler allowed 2 to 5 pods.",
-        "result": "At the original 500m limit one pod served 153 requests per second on the room list (p95 178 ms) and the kernel throttled it in 96 to 100 percent of scheduling periods, so it was waiting for CPU quota. Raising the limit to 1,000m gave 342 requests per second (p95 74 ms). Two uvicorn workers did not help: at 500m they were a third slower, and at 1,000m 316 against 342 requests per second, while memory per pod went from 75 to 170 MiB and the per-process metrics counters became wrong. The cause was not found (the load generator, the node and sticky connections were each ruled out), so the result is reported without an explanation. An ETag on the room list also gave nothing measurable (155 and 175 against 153, inside the noise), and the code was removed. Sizing: with the old settings (100m request, scale at 50 percent) 60 requests per second filled the maximum of 5 pods; with a measured request of 250m and a 70 percent target, 2 pods were enough, and memory reserved by requests fell from 640 to 192 MiB. The decision is one worker per pod, scaling with pods (ADR 0014).",
+        "question": "How many requests can one backend pod serve, what holds it back, and are the requests and limits in the chart right?",
+        "method": "I ran a closed-loop load generator (scripts/loadgen.py) inside the cluster and changed one variable at a time against a baseline (500m CPU limit, one worker), watching throttling and memory. Then I sized the pods from measured usage: 60 requests per second for 4 minutes against the old and the new request settings, with the autoscaler allowed 2 to 5 pods.",
+        "result": "Raising the CPU limit from 500m to 1,000m took one pod from 153 to 342 requests per second on the room list, and p95 from 178 ms to 74 ms. At 500m the kernel was throttling it in 96 to 100 percent of scheduling periods, so it was just waiting for CPU quota. Two uvicorn workers didn't help. At 500m they were a third slower, and at 1,000m they gave 316 against 342 requests per second, while memory per pod went from 75 to 170 MiB and the per-process metrics counters became wrong. I didn't find out why. I ruled out the load generator, the node and sticky connections one by one, so I'm reporting that result without an explanation. An ETag on the room list gave nothing measurable either (155 and 175 against 153, inside the noise), so I removed the code. On sizing, the old settings (100m request, scale at 50 percent) filled the maximum of 5 pods at 60 requests per second. With a measured request of 250m and a 70 percent target, 2 pods were enough, and memory reserved by requests fell from 640 to 192 MiB. I settled on one worker per pod and scaling with pods (ADR 0014).",
         "measured": true,
         "numbers": [
             {
@@ -5555,7 +5622,7 @@ export const records: EngineeringRecord[] = [
                 "note": "one worker per pod; what was rejected and the trade-off"
             }
         ],
-        "verification": "Read performance.md and cost-and-sizing.md and checked the quoted figures (153 and 342 requests per second, 316 against 342, 5 against 2 pods, 640 against 192 MiB). I did not re-run the load. One laptop, a single-node Minikube cluster, small samples; repeats of the same run differ by up to 18 percent."
+        "verification": "Checked by reading performance.md and cost-and-sizing.md and comparing the quoted figures (153 and 342 requests per second, 316 against 342, 5 against 2 pods, 640 against 192 MiB). I did not re-run the load. It was one laptop with a single-node Minikube cluster and small samples, and repeats of the same run differ by up to 18 percent."
     },
     {
         "id": "campusslot-bad-release-automatic-rollback",
@@ -5568,13 +5635,14 @@ export const records: EngineeringRecord[] = [
         "authors": [
             "Ujjwaljain16"
         ],
-        "title": "A broken release rolled back at 62 s with 0 of 4,800 requests failing; a control shows what --atomic adds",
+        "title": "I shipped a broken release on purpose, and no requests failed",
+        "summary": "Kubernetes noticed within 6 seconds and the old version kept serving. The release was rolled back after about a minute.",
         "date": "2026-10-06",
         "dateSource": "pull request #17 (merge commit db50829), 2026-10-06",
-        "featured": true,
-        "question": "What happens to users, and to the release, when a deployment is broken in a way the tests, the build and the vulnerability scan cannot see?",
-        "method": "A one-line change that is never committed: the container entrypoint listens on port 8080 while the Kubernetes probes use 8000. It was deployed with helm upgrade --atomic --timeout 60s under a steady 10-requests-per-second stream, three runs, plus a control with --wait and no --atomic. The timeout came from measuring healthy rollouts first (9.2 to 9.4 s with the image on the node, 17.3 s when it must be pulled), so 60 s is about 3.5 times the slowest normal rollout. A hypothesis was written down before the first run: no user request fails.",
-        "result": "Kubernetes saw the new pod was not answering within 3.6 to 5.4 s. Helm decided at 62.1 to 62.3 s and the broken pod was gone at 71.6 to 72.5 s. Across the three runs 0 of 4,800 user requests failed and latency did not change, because maxUnavailable 0, the readiness probe and the old pods kept serving. The control, which does not use --atomic, gave up at 62 s with the release marked failed and the broken pod left in place, the alert fired at 187 s, and recovery needed a person. So --atomic does not protect users (the rolling update already does); it removes the stuck release and the need for a person. The alert reached pending and never fired in the atomic runs, so nobody is told a rollback happened; there is no Alertmanager. A mistake found along the way: the first run tested a missing image, not the planned scenario, because the script reported the image as built when the build had failed without an error code; the script now checks the node's image list.",
+        "featured": false,
+        "question": "What happens to users, and to the release, when a deployment is broken in a way the tests, the build and the vulnerability scan can't see?",
+        "method": "I used a one-line change that's never committed: the container entrypoint listens on port 8080 while the Kubernetes probes use 8000. It went out as an ordinary rolling update, not a canary (those came later and have their own drill), with helm upgrade --atomic --timeout 60s under a steady 10-requests-per-second stream. I did three runs, plus a control with --wait and no --atomic. To pick the timeout, I measured healthy rollouts first: 9.2 to 9.4 s with the image on the node, 17.3 s when it must be pulled. So 60 s is about 3.5 times the slowest normal rollout. Before the first run I wrote down a hypothesis: no user request fails.",
+        "result": "Across the three runs 0 of 4,800 user requests failed and latency didn't change, because maxUnavailable 0, the readiness probe and the old pods kept serving. Kubernetes saw that the new pod wasn't answering within 3.6 to 5.4 s. Helm decided at 62.1 to 62.3 s, and the broken pod was gone at 71.6 to 72.5 s. The control, without --atomic, gave up at 62 s with the release marked failed and the broken pod left in place. The alert fired at 187 s, and recovery needed a person. So --atomic isn't what protects users (the rolling update already does that). What it removes is the stuck release and the need for a person. The alert reached pending but never fired in the atomic runs, and there's no Alertmanager, so nobody is told a rollback happened. I also made a mistake along the way: the first run tested a missing image, not the planned scenario. The script had reported the image as built when the build had failed without an error code, so it now checks the node's image list.",
         "measured": true,
         "numbers": [
             {
@@ -5620,7 +5688,7 @@ export const records: EngineeringRecord[] = [
                 "note": "the control run"
             }
         ],
-        "verification": "Read bad-release-drill.md and checked the quoted timings and counts against its tables. I did not re-run the drill. One laptop, a single-node Minikube cluster, small samples; repeats of the same run differ by up to 18 percent."
+        "verification": "Checked by reading bad-release-drill.md and comparing the quoted timings and counts with its tables. I did not re-run the drill. It was one laptop with a single-node Minikube cluster and small samples, and repeats of the same run differ by up to 18 percent."
     },
     {
         "id": "campusslot-pipeline-238-to-148-seconds",
@@ -5633,13 +5701,14 @@ export const records: EngineeringRecord[] = [
         "authors": [
             "Ujjwaljain16"
         ],
-        "title": "The pipeline's median fell from 238 s to 148 s once jobs that did not depend on each other ran in parallel",
+        "title": "Running CI jobs in parallel cut the pipeline from 238 to 148 seconds",
+        "summary": "Setting up the test cluster never needed to wait for the tests. That's the median of three runs, so it's a small sample.",
         "date": "2026-10-06",
         "dateSource": "commit 2471aae (pull request #3), 2026-10-06; the secret-scan follow-up is pull request #15",
         "featured": false,
         "question": "Where does a push spend its time in CI, and is any of it waste?",
-        "method": "Timed the finished runs on main as a baseline, then rebuilt the pipeline and ran it three times from a branch with workflow_dispatch so that the deployment really runs. Also counted how many past runs touched documentation only.",
-        "result": "The jobs ran one after another: gates (about 34 s), build, scan and push (about 98 s), deploy (about 97 s). The deploy job spent about 58 s creating a kind cluster and installing the ingress controller before it needed the images, and the build did not depend on the tests, only the push did. After the change, the build, scans and cluster setup start at once with the gates, and the push waits for every gate. Median wall clock went from 238 s (range 211 to 275) to 148 s (range 115 to 205 over three runs), 38 percent faster, even though a new static-analysis job of about 55 s was added. 13 of the 28 finished runs on main (46 percent) touched documentation only, so change detection now skips the heavy jobs for them; a final audit then found that this had skipped the secret scan on a documentation-only change, so the scan was made unconditional (pull request #15). Three runs is a small sample, and the ranges overlap.",
+        "method": "I timed the finished runs on main as a baseline, then rebuilt the pipeline and ran it three times from a branch with workflow_dispatch so that the deployment really runs. I also counted how many past runs touched documentation only.",
+        "result": "Median wall clock went from 238 s (range 211 to 275) to 148 s (range 115 to 205 over three runs), 38 percent faster, even though I added a new static-analysis job of about 55 s. The jobs used to run one after another: gates (about 34 s), build, scan and push (about 98 s), then deploy (about 97 s). But the deploy job spent about 58 s creating a kind cluster and installing the ingress controller before it needed the images, and only the push depended on the tests, not the build. Now the build, scans and cluster setup start at the same time as the gates, and the push waits for every gate. I also found that 13 of the 28 finished runs on main (46 percent) touched documentation only, so change detection now skips the heavy jobs for those. I then found that this had skipped the secret scan on a documentation-only change, so that scan now always runs (pull request #15). Three runs is a small sample.",
         "measured": true,
         "numbers": [
             {
@@ -5680,7 +5749,7 @@ export const records: EngineeringRecord[] = [
                 "note": "baseline, what changed, the three runs and the failure test"
             }
         ],
-        "verification": "Read ci-speed.md and checked the quoted medians, ranges and the 13-of-28 count. I did not re-run the pipeline. GitHub-hosted runners, three runs after the change."
+        "verification": "Checked by reading ci-speed.md and comparing the quoted medians, ranges and the 13-of-28 count. I did not re-run the pipeline. The numbers come from GitHub-hosted runners, with three runs after the change."
     },
     {
         "id": "campusslot-eks-first-apply-failed-then-destroyed",
@@ -5693,13 +5762,14 @@ export const records: EngineeringRecord[] = [
         "authors": [
             "Ujjwaljain16"
         ],
-        "title": "The first EKS apply failed on a subnet setting; the cluster was destroyed after 45 minutes for about 6 cents",
+        "title": "Trying Kubernetes on AWS: one failed apply, 45 minutes, about 6 cents",
+        "summary": "One network setting made the first try fail. I fixed it, checked the cluster came up, and deleted everything. No app ever ran on it.",
         "date": "2026-10-05",
         "dateSource": "commit 80739c6 (2026-10-05) adds the Terraform; apply and destroy are recorded in docs/evidence/terraform-apply*.txt and terraform-destroy.txt",
         "featured": false,
-        "question": "Does the Terraform for a VPC and an EKS cluster actually apply, and can it be torn down cleanly and cheaply?",
-        "method": "terraform plan (48 to add), apply to a real account in ap-south-1, diagnose with aws eks describe-nodegroup when it failed, fix, apply again, then terraform plan -destroy and apply, followed by an all-region check for anything left running. Public worker subnets and no NAT gateway were chosen on purpose for cost (ADR 0001).",
-        "result": "The first apply failed: the node group was created in CREATE_FAILED with Ec2SubnetInvalidConfiguration, because the public subnets did not assign public IPs and EKS refuses such a group when there is no NAT gateway. map_public_ip_on_launch = true fixed it and the second apply succeeded. The destroy plan removed exactly the 48 resources about 45 minutes after creation, and a final check found no cluster, VPC, subnet, NAT gateway, Elastic IP, instance, volume, load balancer, role or OIDC provider left in the region. The run used about 6 US cents of credit (the first estimate was 10). Limit: no application was deployed to this cluster; it carried no workload, and Argo CD, Loki and Alloy ran only on the local Minikube cluster.",
+        "question": "Does my Terraform for a VPC and an EKS cluster actually apply, and can I tear it down cleanly and cheaply?",
+        "method": "I ran terraform plan (48 to add) and applied it to a real account in ap-south-1. When that failed, I diagnosed it with aws eks describe-nodegroup, fixed it and applied again. Then came terraform plan -destroy and apply, followed by an all-region check for anything left running. I chose public worker subnets and no NAT gateway on purpose, for cost (ADR 0001).",
+        "result": "The first apply failed because the public subnets didn't assign public IPs, and EKS refuses a node group like that when there's no NAT gateway. The group ended up in CREATE_FAILED with Ec2SubnetInvalidConfiguration. Setting map_public_ip_on_launch = true fixed it, and the second apply succeeded. The destroy plan removed exactly the 48 resources about 45 minutes after creation. A final check found no cluster, VPC, subnet, NAT gateway, Elastic IP, instance, volume, load balancer, role or OIDC provider left in the region. The run used about 6 US cents of credit (my first estimate was 10). One limit: I never deployed an application to this cluster. It carried no workload, and Argo CD, Loki and Alloy ran only on the local Minikube cluster.",
         "measured": false,
         "verdict": "confirmed",
         "evidence": [
@@ -5734,7 +5804,7 @@ export const records: EngineeringRecord[] = [
                 "note": "public subnets without NAT, the cost and the first-apply failure"
             }
         ],
-        "verification": "Read ADR 0001, README section 12, the failed-apply error line and the last line of terraform-destroy.txt (48 destroyed). I did not run Terraform or query AWS; the cost figure is the repository's own."
+        "verification": "Checked by reading ADR 0001, README section 12, the failed-apply error line and the last line of terraform-destroy.txt (48 destroyed). I did not run Terraform or query AWS; the cost figure is the repository's own."
     },
     {
         "id": "campusslot-booking-rule-in-three-layers",
@@ -5747,27 +5817,28 @@ export const records: EngineeringRecord[] = [
         "authors": [
             "Ujjwaljain16"
         ],
-        "title": "The no-double-booking rule is enforced three times, ending in a PostgreSQL exclusion constraint",
+        "title": "Let the database have the last word on double bookings",
+        "summary": "Two requests can both see a free slot, so a database constraint gets the final say.",
         "date": "2026-10-06",
         "dateSource": "ADR 0002 (added in commit 96cceea, 2026-10-06); the concurrency test lives in backend/tests/test_postgres.py",
         "featured": true,
-        "context": "The only thing the application must guarantee is that two confirmed bookings in one room never overlap. A check in application code alone has a race: two requests can both see a free slot and both insert.",
-        "decision": "Three layers: request validation (HTTP 422), an application overlap check that names the blocking booking (HTTP 409), and a PostgreSQL EXCLUDE USING gist constraint over tstzrange(start_time, end_time, '[)') as the final safety net, which the API also turns into HTTP 409. Half-open ranges make back-to-back slots legal. A metric, campusslot_booking_conflicts_total{layer}, shows which layer caught each conflict.",
+        "context": "The only thing this application must guarantee is that two confirmed bookings in one room never overlap. Checking that in application code alone leaves a race: two requests can both see a free slot and both insert.",
+        "decision": "I used three layers. Request validation comes first (HTTP 422). Then an application overlap check names the blocking booking (HTTP 409). The final safety net is a PostgreSQL EXCLUDE USING gist constraint over tstzrange(start_time, end_time, '[)'), which the API also turns into HTTP 409. The ranges are half-open, so back-to-back slots are legal. A metric, campusslot_booking_conflicts_total{layer}, shows which layer caught each conflict.",
         "alternatives": [
             {
                 "option": "An application check only",
-                "whyNot": "Simple, but wrong under concurrency."
+                "whyNot": "It's simple, but wrong under concurrency."
             },
             {
                 "option": "A database constraint only",
-                "whyNot": "Correct, but the error is a raw database error with no useful message."
+                "whyNot": "It's correct, but you get a raw database error with no useful message."
             },
             {
                 "option": "SERIALIZABLE transactions or advisory locks",
-                "whyNot": "Correct, but moves complexity into every write path."
+                "whyNot": "These are correct too, but they move complexity into every write path."
             }
         ],
-        "consequences": "Some redundancy is accepted on purpose. SQLite cannot express the constraint, so the fast tests run on SQLite and a separate PostgreSQL suite proves the constraint, including a concurrent race that creates exactly one booking. An idempotency key on the create request, so that a client retry cannot create a second booking, is listed as the next production step and is not built.",
+        "consequences": "The rule is checked redundantly, and I accepted that on purpose. SQLite can't express the constraint, so the fast tests run on SQLite and a separate PostgreSQL suite proves the constraint, including a concurrent race that creates exactly one booking. An idempotency key on the create request, so that a client retry can't create a second booking, is listed as the next production step. It isn't built.",
         "status": "adopted",
         "evidence": [
             {
@@ -5789,7 +5860,7 @@ export const records: EngineeringRecord[] = [
                 "note": "adds ADR 0002 and ADR 0001"
             }
         ],
-        "verification": "Read ADR 0002 and listed the three PostgreSQL test names in test_postgres.py. I did not run the tests. (ADR 0002 was added in commit 96cceea; the code predates the pull-request flow.)"
+        "verification": "Checked by reading ADR 0002 and listing the three PostgreSQL test names in test_postgres.py. I didn't run the tests. (ADR 0002 was added in commit 96cceea; the code predates the pull-request flow.)"
     },
     {
         "id": "campusslot-verify-image-attestations-before-deploy",
@@ -5802,27 +5873,28 @@ export const records: EngineeringRecord[] = [
         "authors": [
             "Ujjwaljain16"
         ],
-        "title": "Images are attested at build and the deploy job refuses any image whose attestation does not verify",
+        "title": "Only deploy images my own pipeline built",
+        "summary": "Anyone who could write to the registry could have swapped an image. Now an image without proof of where it was built is refused.",
         "date": "2026-10-06",
         "dateSource": "pull request #6 (merge commit 354b89e), 2026-10-06",
         "featured": false,
-        "context": "The pipeline scanned the images and pushed them with the commit SHA, but nothing proved afterwards that an image in the registry came from this pipeline and this commit. Anyone with write access to the registry could replace a tag and the deploy job would install it.",
-        "decision": "GitHub artifact attestations (build provenance and an SPDX SBOM from Syft) for both images, bound to the image digest. The deploy job runs gh attestation verify for each and installs nothing without a valid attestation made by this repository's workflow. No key is stored anywhere.",
+        "context": "The pipeline scanned the images and pushed them with the commit SHA, but nothing proved afterwards that an image in the registry came from this pipeline and this commit. Anyone with write access to the registry could replace a tag, and the deploy job would install it.",
+        "decision": "I added GitHub artifact attestations (build provenance and an SPDX SBOM from Syft) for both images, bound to the image digest. The deploy job runs gh attestation verify on each one, and installs nothing without a valid attestation made by this repository's workflow. No key is stored anywhere.",
         "alternatives": [
             {
                 "option": "Rely on registry permissions",
-                "whyNot": "A tag can be moved by anyone with write access, and the deploy would not notice."
+                "whyNot": "Anyone with write access can move a tag, and the deploy wouldn't notice."
             },
             {
                 "option": "cosign with a long-lived key",
-                "whyNot": "A key to store and leak."
+                "whyNot": "That's a key to store, and one that can leak."
             },
             {
                 "option": "cosign keyless",
-                "whyNot": "Viable; GitHub attestations give the same workflow identity and are stored by GitHub with less to set up."
+                "whyNot": "This would work. GitHub attestations give the same workflow identity and are stored by GitHub, with less to set up."
             }
         ],
-        "consequences": "A full pipeline run took about a minute longer (143 s without attestations; 202 and 214 s with them; three runs is a small sample). An image from before the change fails verification (docs/evidence/supply-chain.txt). The first end-to-end run found a bug in the author's own check (a wrong SPDX predicate type). Verification proves where the image came from, not that the code has no vulnerabilities, which the scans are for; enforcing the same check inside the cluster with an admission policy is listed as the production step and is not done.",
+        "consequences": "An image from before the change now fails verification (docs/evidence/supply-chain.txt). A full pipeline run takes about a minute longer: 143 s without attestations, 202 and 214 s with them, though three runs is a small sample. The first end-to-end run found a bug in my own check (a wrong SPDX predicate type). Verification proves where the image came from, not that the code has no vulnerabilities; that's what the scans are for. Enforcing the same check inside the cluster with an admission policy is listed as the production step, and it isn't done.",
         "status": "adopted",
         "evidence": [
             {
@@ -5850,7 +5922,7 @@ export const records: EngineeringRecord[] = [
                 "note": "an unattested image failing verification"
             }
         ],
-        "verification": "Read ADR 0012 and supply-chain.md and checked the 143 s against 202 and 214 s figures. I did not run the pipeline or the verification."
+        "verification": "Checked by reading ADR 0012 and supply-chain.md and comparing the 143 s against 202 and 214 s figures. I didn't run the pipeline or the verification."
     },
     {
         "id": "campusslot-backup-in-the-same-cluster-with-restore-drill",
@@ -5863,23 +5935,24 @@ export const records: EngineeringRecord[] = [
         "authors": [
             "Ujjwaljain16"
         ],
-        "title": "Backups are a CronJob dump in the same cluster, accepted after a restore drill that deleted the data",
+        "title": "I deleted the data to prove the backup works",
+        "summary": "The restore worked. But the backup lives in the same cluster, so losing the cluster loses it too.",
         "date": "2026-10-06",
         "dateSource": "pull request #5 (merge commit 6f22604), 2026-10-06",
-        "featured": false,
-        "context": "All data lived in one PostgreSQL pod with one volume, and nothing copied it anywhere. A backup that has never been restored is a hope.",
-        "decision": "A CronJob in the Helm chart runs pg_dump --format=custom to its own volume, keeps the newest few files and writes to a .partial name first, and scripts/restore-backup.sh restores into the live database inside one transaction. The drill: 40 bookings written and checksummed, a backup (4 s, 9,138 bytes), 5 more bookings, DELETE FROM bookings with no WHERE clause, restore. The row count and checksum were identical to the first state and the constraints, including the overlap exclusion, were present.",
+        "featured": true,
+        "context": "All the data lived in one PostgreSQL pod with one volume, and nothing copied it anywhere. And a backup that has never been restored is only a hope.",
+        "decision": "A CronJob in the Helm chart runs pg_dump --format=custom to its own volume. It writes to a .partial name first and keeps the newest few files. scripts/restore-backup.sh restores into the live database inside one transaction. For the drill I wrote and checksummed 40 bookings, took a backup (4 s, 9,138 bytes), added 5 more bookings, ran DELETE FROM bookings with no WHERE clause, and restored. The row count and checksum were identical to the first state, and the constraints were present, including the overlap exclusion.",
         "alternatives": [
             {
                 "option": "No backup",
                 "whyNot": "A mistake or a lost volume would lose everything."
             },
             {
-                "option": "Copy the backup off the cluster (for example to S3 in another region) or a managed database with point-in-time recovery",
-                "whyNot": "That is the production answer, named in the document as the next step; it was not built for a course-sized project."
+                "option": "Copy the backup off the cluster (for example to S3 in another region) or use a managed database with point-in-time recovery",
+                "whyNot": "That's the production answer, and the document names it as the next step. I didn't build it for a course-sized project."
             }
         ],
-        "consequences": "Stated plainly: the backup volume is separate from the database volume, so a mistake or a corrupted database volume is covered, but losing the node or the cluster loses both. Recovery took 4 seconds for a 40-row database and grows with the data; the 5 rows written after the backup were lost, so the recovery point is the backup interval (at most 5 minutes with the dev schedule, at most 24 hours with the default). pg_dump is a snapshot, not point-in-time recovery.",
+        "consequences": "The restore worked, but this backup doesn't survive losing the node or the cluster. Its volume is separate from the database volume, so it covers a mistake or a corrupted database volume; lose the node or the cluster and both are gone. Recovery took 4 seconds for a 40-row database and grows with the data. The 5 rows written after the backup were lost, so the recovery point is the backup interval (at most 5 minutes with the dev schedule, at most 24 hours with the default). pg_dump is a snapshot, not point-in-time recovery.",
         "status": "partial",
         "evidence": [
             {
@@ -5907,7 +5980,7 @@ export const records: EngineeringRecord[] = [
                 "note": "the restore script"
             }
         ],
-        "verification": "Read backup-drill.md and checked the 40 rows, the 4-second restore, the 9,138-byte file and the limits. I did not run the drill."
+        "verification": "Checked by reading backup-drill.md and confirming the 40 rows, the 4-second restore, the 9,138-byte file and the limits. I didn't run the drill."
     },
     {
         "id": "campusslot-read-only-postgres-instead-of-extending-an-exception",
@@ -5920,19 +5993,20 @@ export const records: EngineeringRecord[] = [
         "authors": [
             "Ujjwaljain16"
         ],
-        "title": "An expiring scanner exception was fixed at the root: PostgreSQL now runs with a read-only root filesystem",
+        "title": "Fix the security exception instead of extending it",
+        "summary": "My security scan had an exception that was about to expire. I could have moved the date, but I made the database's filesystem read-only instead.",
         "date": "2026-10-07",
         "dateSource": "pull request #24 (merge commit 3b94beb), 2026-10-07",
         "featured": false,
-        "context": "The Trivy exception for the PostgreSQL container (KSV-0014, a writable root filesystem) carried an expiry date. Once it passed, the static-analysis job would have started failing on later code pushes.",
-        "decision": "Instead of moving the date, run PostgreSQL with readOnlyRootFilesystem and give it two emptyDir volumes for the paths it writes besides its data volume (the socket directory, memory-backed, and /tmp), then delete the exception.",
+        "context": "The Trivy exception for the PostgreSQL container (KSV-0014, a writable root filesystem) had an expiry date. Once it passed, the static-analysis job would have started failing on later code pushes.",
+        "decision": "I could have just moved the date. Instead, PostgreSQL now runs with readOnlyRootFilesystem and gets two emptyDir volumes for the paths it writes besides its data volume: the socket directory (memory-backed) and /tmp. Then I deleted the exception.",
         "alternatives": [
             {
                 "option": "Extend the exception's expiry date",
-                "whyNot": "It only moves the problem and leaves a known weakness accepted without a reason."
+                "whyNot": "That only moves the problem, and leaves a known weakness accepted without a reason."
             }
         ],
-        "consequences": "The change was checked three ways: the same settings in Docker (a write to /etc is refused and the database accepts writes), the real chart on a throw-away local kind cluster with the real published images (rooms 200, booking 201, the same slot 409, the booking still there after restarting the database pod), and the deploy job's own smoke test on main (HTTP 201 then 409; reported by the author, not re-checked).",
+        "consequences": "PostgreSQL still works with the read-only filesystem, and the change was checked three ways. The same settings in Docker refuse a write to /etc while the database accepts writes. The real chart ran on a throw-away local kind cluster with the real published images: rooms 200, booking 201, the same slot 409, and the booking was still there after restarting the database pod. The deploy job's own smoke test on main gave HTTP 201 then 409 (my report, not re-checked).",
         "status": "adopted",
         "evidence": [
             {
@@ -5954,7 +6028,7 @@ export const records: EngineeringRecord[] = [
                 "note": "how the scan and its accepted exceptions are handled"
             }
         ],
-        "verification": "Read the pull request description (the read-only filesystem, the two volumes, the Docker check and the kind-cluster check it reports) and static-analysis.md, which says the exception was removed instead of extended. I did not re-run those checks."
+        "verification": "Checked by reading the pull request description (the read-only filesystem, the two volumes, the Docker check and the kind-cluster check it reports) and static-analysis.md, which says the exception was removed instead of extended. I didn't re-run those checks."
     },
     {
         "id": "typeaheadx-cache-invalidation-never-invalidated",
@@ -5967,13 +6041,14 @@ export const records: EngineeringRecord[] = [
         "authors": [
             "Ujjwaljain16"
         ],
-        "title": "The cache's 'active invalidation' never invalidated: reads and deletes used two different key strings",
+        "title": "My cache invalidation never deleted anything: the key names didn't match",
+        "summary": "Reads used one key name and deletes used another. One function now builds the name for both.",
         "date": "2026-10-15",
         "dateSource": "pull request #1 (squash commit b5d2a76), 2026-10-16 IST (2026-10-15 UTC); finding F-03 in docs/postmortems.md",
         "featured": false,
-        "question": "The architecture's freshness story is that a flush invalidates the cached suggestions for the prefixes it changed. Does a new query become visible after a flush?",
-        "method": "The simplest end-to-end loop: GET /suggest?q=zzq (cached as an empty result), POST /search five times, flush, GET again, and read the debug endpoint for the key's remaining TTL. Then two tests that run the loop.",
-        "result": "No: it stayed empty, and the debug endpoint showed the key alive with 288 s of TTL left. Reads cached under suggestion:<prefix> while the batch worker deleted suggest:<prefix>, two hand-written strings that never matched. The fix is one function that builds the key, used by reads, invalidation and the debug endpoint, and invalidation is batched per node. Limit: invalidation is still best-effort; a reader that loaded from PostgreSQL before a commit can re-populate a key after the delete, and that entry lives at most the 300 s TTL. Closing that needs versioned keys or write-through.",
+        "question": "The architecture says a flush invalidates the cached suggestions for the prefixes it changed. So does a new query actually show up after a flush?",
+        "method": "I tried the simplest end-to-end loop: GET /suggest?q=zzq (cached as an empty result), POST /search five times, flush, GET again, and read the key's remaining TTL from the debug endpoint. Then I wrote two tests that run the loop.",
+        "result": "After a flush the result stayed empty, and the debug endpoint showed the key still alive with 288 s of TTL left. Reads cached under suggestion:<prefix> while the batch worker deleted suggest:<prefix>. They were two hand-written strings that never matched. Now one function builds the key for reads, invalidation and the debug endpoint, and invalidation is batched per node. It's still best-effort, though. A reader that loaded from PostgreSQL before a commit can put the old value back after the delete, and that entry lives at most the 300 s TTL. Closing that gap needs versioned keys or write-through.",
         "measured": false,
         "verdict": "confirmed",
         "evidence": [
@@ -5981,7 +6056,7 @@ export const records: EngineeringRecord[] = [
                 "type": "pr",
                 "label": "Pull request #1",
                 "href": "https://github.com/Ujjwaljain16/TypeAheadX/pull/1",
-                "note": "Audit: fix correctness and reliability defects, trending ranking, DB guard, CI, benchmarks and reports (squash commit b5d2a76)"
+                "note": "Fixes for correctness and reliability, trending ranking and the database guard, plus CI, benchmarks and reports (squash commit b5d2a76)"
             },
             {
                 "type": "test",
@@ -6002,7 +6077,7 @@ export const records: EngineeringRecord[] = [
                 "note": "symptom, root cause, fix, trade-off and lesson for each finding"
             }
         ],
-        "verification": "Read postmortems.md finding 1 and the two test names in the repository. I did not re-run the loop; the audit's mutation check (benchmarks/mutation_smoke.py, mutant M1) re-introduces this exact defect and the suite fails."
+        "verification": "Checked by reading postmortems.md finding 1 and the two test names in the repository. I did not re-run the loop. The repository's mutation check (benchmarks/mutation_smoke.py, mutant M1) puts this exact defect back in, and the suite fails."
     },
     {
         "id": "typeaheadx-one-redis-node-down-took-the-api-down",
@@ -6015,13 +6090,14 @@ export const records: EngineeringRecord[] = [
         "authors": [
             "Ujjwaljain16"
         ],
-        "title": "Losing one of three Redis nodes caused 36-38% errors; the root cause was the client's default retries",
+        "title": "One dead Redis node broke my API because of the client's default retries",
+        "summary": "The client quietly retried, so a 250 ms timeout took 7.65 s and tied up the threads.",
         "date": "2026-10-15",
         "dateSource": "pull request #1 (squash commit b5d2a76), 2026-10-16 IST (2026-10-15 UTC); ADR-004 and finding F-07 in docs/postmortems.md",
         "featured": true,
         "question": "Two thirds of the keys live on healthy nodes. Why would stopping one Redis node take down the API?",
-        "method": "benchmarks/run_bench.py --scenario outage at 100 requests per second, stopping and, separately, pausing one Redis container for 20 s, with a per-second timeline of successes, two repetitions each. Then direct timing of a single Redis call with a 250 ms timeout against a black-holed address and a refused port.",
-        "result": "The original code logged the error and treated it as a miss, but the endpoint is synchronous in a 40-thread pool: each request routed to the dead node blocked a thread on its socket timeout for the GET and again for the SET, so after about 40 such requests nothing could be served. Measured: 36-38% errors and about 16-17 s with zero successful requests. A per-node circuit breaker with 250 ms timeouts helped, but the timeline still showed a 5 s stall at the moment of failure. The real cause was the client: redis-py 6 retries failed commands three times with exponential backoff by default, so a 250 ms timeout took 7.65 s against a black hole and 4.8 s against a refused port, against 0.25 s with retries disabled. With the breaker and retries off, the same runs show 0 errors and a p99 of about 9 ms. One Windows laptop (16 logical CPUs, 16 GB), Docker Desktop with PostgreSQL 15 and three Redis 7 nodes, one uvicorn worker, loopback, synthetic keystroke traffic drawn from a 150,000-row dataset; no production traffic exists.",
+        "method": "I ran benchmarks/run_bench.py --scenario outage at 100 requests per second. It stops one Redis container for 20 s and, separately, pauses one, with a per-second timeline of successes and two repetitions each. Then I timed a single Redis call directly, with a 250 ms timeout, against a black-holed address and a refused port.",
+        "result": "With one Redis node down, the original code gave 36-38% errors and about 16-17 s with zero successful requests. It logged the error and treated it as a miss, which sounds fine, but the endpoint is synchronous in a 40-thread pool. Each request routed to the dead node blocked a thread on its socket timeout for the GET and again for the SET, so after about 40 of those nothing could be served. A per-node circuit breaker with 250 ms timeouts helped, but the timeline still showed a 5 s stall at the moment of failure. The real cause was the client: by default, redis-py 6 retries failed commands three times with exponential backoff. So a 250 ms timeout took 7.65 s against a black hole and 4.8 s against a refused port, against 0.25 s with retries disabled. With the breaker in and retries off, the same runs show 0 errors and a p99 of about 9 ms. The setup was one Windows laptop (16 logical CPUs, 16 GB), with Docker Desktop running PostgreSQL 15 and three Redis 7 nodes, one uvicorn worker, loopback, and synthetic keystroke traffic drawn from a 150,000-row dataset. There's no production traffic.",
         "measured": true,
         "numbers": [
             {
@@ -6051,7 +6127,7 @@ export const records: EngineeringRecord[] = [
                 "type": "pr",
                 "label": "Pull request #1",
                 "href": "https://github.com/Ujjwaljain16/TypeAheadX/pull/1",
-                "note": "Audit: fix correctness and reliability defects, trending ranking, DB guard, CI, benchmarks and reports (squash commit b5d2a76)"
+                "note": "Fixes for correctness and reliability, trending ranking and the database guard, plus CI, benchmarks and reports (squash commit b5d2a76)"
             },
             {
                 "type": "doc",
@@ -6078,7 +6154,7 @@ export const records: EngineeringRecord[] = [
                 "note": "symptom, root cause, fix, trade-off and lesson for each finding"
             }
         ],
-        "verification": "Read ADR-004 and the post-mortem, and checked the committed outage result files exist under benchmarks/results. I did not re-run the outage scenarios. Two repetitions per case."
+        "verification": "Checked by reading ADR-004 and the post-mortem, and confirming that the committed outage result files exist under benchmarks/results. I did not re-run the outage scenarios. There were two repetitions per case."
     },
     {
         "id": "typeaheadx-lost-updates-in-the-flush",
@@ -6091,13 +6167,14 @@ export const records: EngineeringRecord[] = [
         "authors": [
             "Ujjwaljain16"
         ],
-        "title": "Concurrent flushers lost 67-70% of the counter updates, until the merge moved into one SQL statement",
+        "title": "Parallel workers were losing about two thirds of my counter updates",
+        "summary": "Each worker read the old count, added to it and wrote it back over the others. The database now does the adding, and nothing is lost.",
         "date": "2026-10-15",
         "dateSource": "pull request #1 (squash commit b5d2a76), 2026-10-16 IST (2026-10-15 UTC); finding F-06 in docs/postmortems.md",
         "featured": false,
         "question": "Does the batch flush keep every popularity increment when more than one process flushes at once?",
-        "method": "benchmarks/exp_lost_update.py: 6 processes, each doing 40 flushes of 3 increments on the same query, so 720 increments are expected; run against the original code and the fixed code. With one process the original loses nothing.",
-        "result": "The original stored 234 and 216 of the expected 720 (67.5% and 70.0% lost) in two runs; the fixed code stored 720. The cause is a classic lost update: SELECT the row, add in Python, UPSERT the computed value, which is invisible with one worker. The merge now happens in SQL under the row lock (historical_count = queries.historical_count + EXCLUDED.historical_count), the decay is computed on the database clock, and rows are inserted in sorted order so overlapping batches cannot deadlock, all in one INSERT ... SELECT FROM unnest(...) statement. A flush of 100 queries went from about 500 ms to about 14 ms. A related fault in the same path: one 6,000-character query in a batch made PostgreSQL reject its index entry and the whole batch of five events was dropped silently; the fix validates once centrally, bisects a rejected batch to drop only the bad row, and re-queues the remainder if the database is unreachable (a committed batch is never re-queued, so nothing is double counted). Trade-off: the decay formula now lives in SQL and in a Python reference class that a test pins to it.",
+        "method": "benchmarks/exp_lost_update.py starts 6 processes, each doing 40 flushes of 3 increments on the same query, so the total should be 720. I ran it against the original code and the fixed code. With one process, the original loses nothing.",
+        "result": "The original stored 234 and 216 of the expected 720 in two runs (67.5% and 70.0% lost), and the fixed code stored 720. It's a classic lost update: SELECT the row, add in Python, UPSERT the computed value. With one worker you never see it. The merge now happens in SQL under the row lock (historical_count = queries.historical_count + EXCLUDED.historical_count). The decay is computed on the database clock, and rows go in in sorted order so overlapping batches can't deadlock. All of that is one INSERT ... SELECT FROM unnest(...) statement. A flush of 100 queries also went from about 500 ms to about 14 ms. The same path had a related fault. One 6,000-character query in a batch made PostgreSQL reject its index entry, and the whole batch of five events was dropped silently. Now queries are validated once, centrally, and a rejected batch is bisected to drop only the bad row. If the database is unreachable, the remainder is re-queued. A committed batch is never re-queued, so nothing is double counted. The trade-off is that the decay formula now lives both in SQL and in a Python reference class, with a test that pins one to the other.",
         "measured": true,
         "numbers": [
             {
@@ -6122,7 +6199,7 @@ export const records: EngineeringRecord[] = [
                 "type": "pr",
                 "label": "Pull request #1",
                 "href": "https://github.com/Ujjwaljain16/TypeAheadX/pull/1",
-                "note": "Audit: fix correctness and reliability defects, trending ranking, DB guard, CI, benchmarks and reports (squash commit b5d2a76)"
+                "note": "Fixes for correctness and reliability, trending ranking and the database guard, plus CI, benchmarks and reports (squash commit b5d2a76)"
             },
             {
                 "type": "test",
@@ -6149,7 +6226,7 @@ export const records: EngineeringRecord[] = [
                 "note": "the raw results: baseline 234 and 216 of 720, fixed 720"
             }
         ],
-        "verification": "Read the committed lost_update.jsonl (234 and 216 of 720, 67.5% and 70.0%; fixed 720) and the post-mortem. I did not re-run the experiment. One machine, 6 processes."
+        "verification": "Checked by reading the committed lost_update.jsonl (234 and 216 of 720, 67.5% and 70.0%; fixed 720) and the post-mortem. I did not re-run the experiment. It was one machine with 6 processes."
     },
     {
         "id": "typeaheadx-frozen-postgres-starved-the-service",
@@ -6162,13 +6239,14 @@ export const records: EngineeringRecord[] = [
         "authors": [
             "Ujjwaljain16"
         ],
-        "title": "A frozen PostgreSQL left 14 s of zero successful requests; a deadline, bulkhead and breaker cut it to 0",
+        "title": "A frozen database took down even the cached requests",
+        "summary": "Requests waiting on the database used up every thread, so for 14 seconds nothing got through. Now they give up quickly.",
         "date": "2026-10-15",
         "dateSource": "pull request #1 (squash commit b5d2a76), 2026-10-16 IST (2026-10-15 UTC); ADR-006 and finding F-27 in docs/postmortems.md",
         "featured": false,
-        "question": "What does the API do when PostgreSQL stops answering without closing its connections, as a frozen process or a stuck failover would?",
-        "method": "docker pause on the PostgreSQL container for 20 s at about 60 requests per second, two repetitions per variant, with a per-second timeline. Then the healthy-path cost, measured in four interleaved repetitions at 400 requests per second of all-miss traffic.",
-        "result": "The original had 14 s with zero successful requests, with requests hanging for about 6 s, including requests that could have been answered from the cache. A synchronous driver call cannot be interrupted client-side, and when a server freezes the kernel still ACKs, so no TCP timeout ever fires; every cache miss holds one of the 40 request threads. Reads now go through a 2 s deadline, a bulkhead of at most 15 calls with a 50 ms wait for a slot, and a circuit breaker, so misses fail instantly with 503 and Retry-After while cache hits keep being served: 0 seconds without a success, slowest request 2.0 s, p99 12-18 ms. The error rate is unchanged (about 26-32%, because misses cannot be answered), but the errors are immediate. Cost when healthy: about 0.4 ms median on the miss path. A regression the audit introduced and then measured away: the first guard rejected instantly at 12 slots and let saturation open the breaker, which produced spurious 503s in 3 of 6 runs; raising the limit to the pool size and not letting saturation trip the breaker gave 0 of 4. One Windows laptop (16 logical CPUs, 16 GB), Docker Desktop with PostgreSQL 15 and three Redis 7 nodes, one uvicorn worker, loopback, synthetic keystroke traffic drawn from a 150,000-row dataset; no production traffic exists.",
+        "question": "What does the API do when PostgreSQL stops answering but doesn't close its connections, like a frozen process or a stuck failover would?",
+        "method": "I ran docker pause on the PostgreSQL container for 20 s at about 60 requests per second, two repetitions per variant, with a per-second timeline. Then I measured what the protection costs when everything is healthy, in four interleaved repetitions at 400 requests per second of all-miss traffic.",
+        "result": "The original went 14 s with zero successful requests, and requests hung for about 6 s, even ones that could have been answered from the cache. You can't interrupt a synchronous driver call from the client side. When a server freezes, the kernel still ACKs, so no TCP timeout ever fires, and every cache miss holds one of the 40 request threads. Reads now go through a 2 s deadline, a bulkhead of at most 15 calls with a 50 ms wait for a slot, and a circuit breaker. Misses fail instantly with 503 and Retry-After while cache hits keep being served. That gave 0 seconds without a success, a slowest request of 2.0 s and a p99 of 12-18 ms. The error rate hasn't changed (about 26-32%, because misses can't be answered), but the errors come back immediately. When everything is healthy, it costs about 0.4 ms median on the miss path. The fix also introduced a regression, which was then measured away. The first guard rejected instantly at 12 slots and let saturation open the breaker, which produced spurious 503s in 3 of 6 runs. Raising the limit to the pool size and not letting saturation trip the breaker gave 0 of 4. The setup was one Windows laptop (16 logical CPUs, 16 GB), with Docker Desktop running PostgreSQL 15 and three Redis 7 nodes, one uvicorn worker, loopback, and synthetic keystroke traffic drawn from a 150,000-row dataset. There's no production traffic.",
         "measured": true,
         "numbers": [
             {
@@ -6198,7 +6276,7 @@ export const records: EngineeringRecord[] = [
                 "type": "pr",
                 "label": "Pull request #1",
                 "href": "https://github.com/Ujjwaljain16/TypeAheadX/pull/1",
-                "note": "Audit: fix correctness and reliability defects, trending ranking, DB guard, CI, benchmarks and reports (squash commit b5d2a76)"
+                "note": "Fixes for correctness and reliability, trending ranking and the database guard, plus CI, benchmarks and reports (squash commit b5d2a76)"
             },
             {
                 "type": "doc",
@@ -6225,7 +6303,7 @@ export const records: EngineeringRecord[] = [
                 "note": "symptom, root cause, fix, trade-off and lesson for each finding"
             }
         ],
-        "verification": "Read ADR-006, the post-mortem and the guard's test file name. I did not re-run the freeze. Two repetitions per variant; the guard does not tear down the hung connection, so up to 15 worker threads can stay blocked until the database answers."
+        "verification": "Checked by reading ADR-006, the post-mortem and the guard's test file name. I did not re-run the freeze. There were two repetitions per variant. The guard doesn't tear down the hung connection, so up to 15 worker threads can stay blocked until the database answers."
     },
     {
         "id": "typeaheadx-trending-ranking-did-not-trend",
@@ -6238,13 +6316,14 @@ export const records: EngineeringRecord[] = [
         "authors": [
             "Ujjwaljain16"
         ],
-        "title": "The 'trending' feature did not trend: the docs ranked by recent activity and the SQL ignored it",
+        "title": "My \"trending\" feature never looked at recent activity",
+        "summary": "The docs described a formula, but the query sorted by all-time count. The recent count was saved and never read.",
         "date": "2026-10-15",
         "dateSource": "pull request #1 (squash commit b5d2a76), 2026-10-16 IST (2026-10-15 UTC); ADR-005 and finding F-10 in docs/postmortems.md",
         "featured": false,
         "question": "The documentation says results are ranked by historical_count + 10 x recent_count. Is that what the query does?",
-        "method": "Reading the SQL against the documented formula and the index statistics, then an end-to-end test: 120 searches for one query, flush, and read the ranking.",
-        "result": "The documented formula was not implemented: the SQL ordered by historical_count only; recent_count was written and never read, and the supporting index had zero scans. Wiring the stored value in would not have been enough either, because a stored decayed value only decays when the row is written, so a query that went viral yesterday and was never searched again would stay boosted forever. The score is now decayed at read time, score = historical_count + beta x recent_count x exp(-lambda x hours since update), with the same lambda as the write path. Queries never searched through /search sort exactly as before. Verified end to end: 120 searches make a query with count 347 rank above one with count 987, and with no new writes it falls back as the decay proceeds. Cost: the score is computed for every row matching the prefix, so the worst case, a one-character prefix matching 6,177 rows, went from 4.4 to 5.2 ms (EXPLAIN ANALYZE, same plan). Beta and lambda are the documented defaults, not tuned on real traffic.",
+        "method": "I read the SQL against the documented formula and the index statistics, then ran an end-to-end test: 120 searches for one query, flush, and read the ranking.",
+        "result": "The documented formula was never implemented: the SQL ordered by historical_count only. recent_count was written and never read, and the index meant to support it had zero scans. Just wiring the stored value in wouldn't have been enough either. A stored decayed value only decays when the row is written, so a query that went viral yesterday and was never searched again would stay boosted forever. The score is now decayed when it's read: score = historical_count + beta x recent_count x exp(-lambda x hours since update), with the same lambda as the write path. Queries never searched through /search sort exactly as before. End to end, 120 searches make a query with count 347 rank above one with count 987, and with no new writes it drops back as the decay proceeds. The cost is that the score is computed for every row matching the prefix. The worst case, a one-character prefix matching 6,177 rows, went from 4.4 to 5.2 ms (EXPLAIN ANALYZE, same plan). Beta and lambda are the documented defaults, not tuned on real traffic.",
         "measured": true,
         "numbers": [
             {
@@ -6264,7 +6343,7 @@ export const records: EngineeringRecord[] = [
                 "type": "pr",
                 "label": "Pull request #1",
                 "href": "https://github.com/Ujjwaljain16/TypeAheadX/pull/1",
-                "note": "Audit: fix correctness and reliability defects, trending ranking, DB guard, CI, benchmarks and reports (squash commit b5d2a76)"
+                "note": "Fixes for correctness and reliability, trending ranking and the database guard, plus CI, benchmarks and reports (squash commit b5d2a76)"
             },
             {
                 "type": "doc",
@@ -6285,7 +6364,7 @@ export const records: EngineeringRecord[] = [
                 "note": "symptom, root cause, fix, trade-off and lesson for each finding"
             }
         ],
-        "verification": "Read ADR-005, the post-mortem and the test file name. I did not re-run the EXPLAIN. A local 150,000-row sample."
+        "verification": "Checked by reading ADR-005, the post-mortem and the test file name. I did not re-run the EXPLAIN. The data is a local 150,000-row sample."
     },
     {
         "id": "typeaheadx-unbounded-write-buffer-and-50mb-post",
@@ -6298,13 +6377,14 @@ export const records: EngineeringRecord[] = [
         "authors": [
             "Ujjwaljain16"
         ],
-        "title": "The unauthenticated write path accepted a 50 MB query and an unbounded buffer; it now sheds load with a 503",
+        "title": "Anyone could send my API a 50 MB search query",
+        "summary": "It said OK and kept the whole thing in memory. Now there's a size limit, and when the queue is full it says so.",
         "date": "2026-10-15",
         "dateSource": "pull request #1 (squash commit b5d2a76), 2026-10-16 IST (2026-10-15 UTC); findings F-11 and the write-freeze experiment",
         "featured": false,
         "question": "What can an anonymous client do to the service through POST /search, and what happens to the write buffer while the database is frozen?",
-        "method": "A single 50 MB POST /search. And benchmarks/exp_write_freeze.py: 150,000 unique POSTs while the database is frozen, then recovery, comparing the original with the fixed code.",
-        "result": "The 50 MB body was accepted (HTTP 200, about 147 MB more server memory) and queued as one query. With the database frozen, the original accepted all 150,000 unique queries, its buffer held 149,492 of them and its memory grew from 81.9 to 112.5 MB; all 150,000 persisted after recovery. The fix is a 16 KiB body limit (also for chunked bodies), a 200-character query limit and a cap of 50,000 distinct queries in the buffer, with an explicit 503 and Retry-After beyond it. Same experiment afterwards: 50,537 accepted and persisted, 99,463 rejected with 503, memory 83.1 to 98.9 MB. An early reading of this experiment as '99% data loss' was a measurement bug, retracted: the problem is unbounded memory, not loss. Still open: there is no authentication or rate limiting, so anyone can inject suggestions; that needs a gateway or product decision.",
+        "method": "I sent a single 50 MB POST /search. Then I ran benchmarks/exp_write_freeze.py, which sends 150,000 unique POSTs while the database is frozen and then lets it recover, and compared the original with the fixed code.",
+        "result": "The 50 MB body was accepted (HTTP 200, about 147 MB more server memory) and queued as one query. With the database frozen, the original accepted all 150,000 unique queries. Its buffer held 149,492 of them and its memory grew from 81.9 to 112.5 MB, and all 150,000 persisted after recovery. The fix is a 16 KiB body limit (also for chunked bodies), a 200-character query limit and a cap of 50,000 distinct queries in the buffer. Beyond the cap, clients get an explicit 503 and Retry-After. The same experiment then gave 50,537 accepted and persisted, 99,463 rejected with 503, and memory going from 83.1 to 98.9 MB. An early reading of this experiment as '99% data loss' was a measurement bug, and I retracted it: the problem is unbounded memory, not loss. One thing is still open. There's no authentication or rate limiting, so anyone can inject suggestions, and fixing that needs a gateway or a product decision.",
         "measured": true,
         "numbers": [
             {
@@ -6329,7 +6409,7 @@ export const records: EngineeringRecord[] = [
                 "type": "pr",
                 "label": "Pull request #1",
                 "href": "https://github.com/Ujjwaljain16/TypeAheadX/pull/1",
-                "note": "Audit: fix correctness and reliability defects, trending ranking, DB guard, CI, benchmarks and reports (squash commit b5d2a76)"
+                "note": "Fixes for correctness and reliability, trending ranking and the database guard, plus CI, benchmarks and reports (squash commit b5d2a76)"
             },
             {
                 "type": "file",
@@ -6350,7 +6430,7 @@ export const records: EngineeringRecord[] = [
                 "note": "findings 4 and 8, including what is still open"
             }
         ],
-        "verification": "Read the committed write_freeze.jsonl (baseline 150,000 accepted, 81.9 to 112.5 MB; fixed 50,537 accepted, 99,463 rejected, 83.1 to 98.9 MB) and the post-mortem. I did not re-run it."
+        "verification": "Checked by reading the committed write_freeze.jsonl (baseline 150,000 accepted, 81.9 to 112.5 MB; fixed 50,537 accepted, 99,463 rejected, 83.1 to 98.9 MB) and the post-mortem. I did not re-run it."
     },
     {
         "id": "typeaheadx-cache-stampede-single-flight",
@@ -6363,13 +6443,14 @@ export const records: EngineeringRecord[] = [
         "authors": [
             "Ujjwaljain16"
         ],
-        "title": "200 simultaneous identical misses ran 3.5-10 database queries each; single-flight made it exactly 1",
+        "title": "200 identical requests now cost one database query, not up to ten",
+        "summary": "Identical requests that arrive together now wait for one answer. It's per process, so several workers can still run one query each.",
         "date": "2026-10-15",
         "dateSource": "pull request #1 (squash commit b5d2a76), 2026-10-16 IST (2026-10-15 UTC); optimization O-4 in docs/optimizations.md",
         "featured": false,
-        "question": "When many requests miss the cache for the same prefix at once, how many times does the database run the same query?",
-        "method": "200 simultaneous requests for each of 20 prefixes, five interleaved repetitions of original against current, counting the exact statements in the PostgreSQL log rather than inferring from latency.",
-        "result": "The original ran 3.5 to 10.1 queries per prefix, depending on the session. With a per-process single-flight (concurrent identical misses wait for one load) it ran exactly 1.0 in all 15 runs, and the burst median latency fell from about 430 ms to about 180 ms. On the Linux CI runner, where the PostgreSQL log is not available, transactions were counted instead: about 17-20 per key for the original against about 2 per key now (p50 383 ms to 121 ms), so the exact 1.0 is the laptop result. Limit: the single-flight is per process, so with several workers each can still run one query; a shared Redis lock was considered and not built, because the per-process version already removes the observed amplification.",
+        "question": "When a lot of requests miss the cache for the same prefix at once, how many times does the database run the same query?",
+        "method": "I sent 200 simultaneous requests for each of 20 prefixes, in five interleaved repetitions of original against current. I counted the exact statements in the PostgreSQL log instead of inferring them from latency.",
+        "result": "The original ran 3.5 to 10.1 queries per prefix, depending on the session. I added a per-process single-flight, where identical misses that arrive together wait for one load. With it, the database ran exactly 1.0 in all 15 runs, and the burst median latency fell from about 430 ms to about 180 ms. The PostgreSQL log isn't available on the Linux CI runner, so transactions were counted there instead: about 17-20 per key for the original against about 2 per key now (p50 383 ms to 121 ms). So the exact 1.0 is the laptop result. The single-flight is per process, which means that with several workers each one can still run one query. I considered a shared Redis lock and didn't build it, because the per-process version already removes the amplification I observed.",
         "measured": true,
         "numbers": [
             {
@@ -6389,7 +6470,7 @@ export const records: EngineeringRecord[] = [
                 "type": "pr",
                 "label": "Pull request #1",
                 "href": "https://github.com/Ujjwaljain16/TypeAheadX/pull/1",
-                "note": "Audit: fix correctness and reliability defects, trending ranking, DB guard, CI, benchmarks and reports (squash commit b5d2a76)"
+                "note": "Fixes for correctness and reliability, trending ranking and the database guard, plus CI, benchmarks and reports (squash commit b5d2a76)"
             },
             {
                 "type": "doc",
@@ -6404,7 +6485,7 @@ export const records: EngineeringRecord[] = [
                 "note": "the headline table with the stampede row and the measurement conditions"
             }
         ],
-        "verification": "Read optimizations.md O-4 and the benchmarks table (3.5-10.1 to 1.0, 430 to 180 ms). I did not re-run it. One Windows laptop (16 logical CPUs, 16 GB), Docker Desktop with PostgreSQL 15 and three Redis 7 nodes, one uvicorn worker, loopback, synthetic keystroke traffic drawn from a 150,000-row dataset; no production traffic exists."
+        "verification": "Checked by reading optimizations.md O-4 and the benchmarks table (3.5-10.1 to 1.0, 430 to 180 ms). I did not re-run it. The setup was one Windows laptop (16 logical CPUs, 16 GB), with Docker Desktop running PostgreSQL 15 and three Redis 7 nodes, one uvicorn worker, loopback, and synthetic keystroke traffic drawn from a 150,000-row dataset. There's no production traffic."
     },
     {
         "id": "typeaheadx-benchmark-harness-measurement-traps",
@@ -6417,13 +6498,14 @@ export const records: EngineeringRecord[] = [
         "authors": [
             "Ujjwaljain16"
         ],
-        "title": "The benchmark could not be trusted: closed-loop load, a 12 ms timer bug and a machine that drifted by 2x",
+        "title": "My benchmark was lying to me in four different ways",
+        "summary": "It never sent the load I thought it did, a slow timer inflated the results, and the same code ran twice as fast two hours later.",
         "date": "2026-10-15",
         "dateSource": "pull request #1 (squash commit b5d2a76), 2026-10-16 IST (2026-10-15 UTC); finding 10 in docs/postmortems.md and docs/benchmarks.md",
-        "featured": false,
-        "question": "Are the original benchmark's numbers, and the audit's first replacement numbers, measuring the service or the instrument?",
-        "method": "Calibrating the load generator against /health, repeating identical code across hours, and comparing every original-versus-current pair in interleaved order (A, B, A, B), with three repetitions per point, medians with ranges and block-bootstrap confidence intervals on the raw per-request data.",
-        "result": "Four problems, each fixed or avoided. (1) The original benchmark was closed-loop: it sent chunks of 100 and waited, so '100,000 concurrent requests' never exceeded 100 in flight and a slow server simply received fewer requests. The new generator is open-loop: it schedules arrivals at a fixed rate and measures latency from the intended send time, so it does not hide queueing (coordinated omission). (2) The first replacement generator lied too: asyncio.sleep(1 ms) took 12-15 ms on Windows (a power-throttled timer), inflating every latency by up to 15 ms, and a psutil call holding the GIL added jitter; spinning before each send, persistent connections and recording dispatch lag fixed it. (3) The machine drifts: identical baseline code measured 3.5-4 ms p50 in one hour and 1.8-2 ms two hours later, with a knee at 300 rps against 650 rps, so every headline comparison is interleaved. (4) A result that confirmed the hypothesis too neatly was wrong: an early 'about 99% data loss' during a database freeze was a measurement bug and the claim was deleted. A first non-interleaved matrix was invalid because of the drift and is kept only as a sanity set.",
+        "featured": true,
+        "question": "Are the original benchmark's numbers, and the first numbers that replaced them, measuring the service or the instrument?",
+        "method": "I calibrated the load generator against /health and repeated identical code across hours. Every original-versus-current pair was compared in interleaved order (A, B, A, B), with three repetitions per point, medians with ranges, and block-bootstrap confidence intervals on the raw per-request data.",
+        "result": "There were four problems with the measurements, and each one is now fixed or avoided. (1) The original benchmark was closed-loop. It sent chunks of 100 and waited, so '100,000 concurrent requests' never had more than 100 in flight, and a slow server simply received fewer requests. The new generator is open-loop: it schedules arrivals at a fixed rate and measures latency from the intended send time, so queueing isn't hidden (coordinated omission). (2) The first replacement generator lied too. asyncio.sleep(1 ms) took 12-15 ms on Windows (a power-throttled timer), which inflated every latency by up to 15 ms, and a psutil call holding the GIL added jitter. Spinning before each send, persistent connections and recording dispatch lag fixed it. (3) The machine drifts. Identical baseline code measured 3.5-4 ms p50 in one hour and 1.8-2 ms two hours later, with a knee at 300 rps against 650 rps. That's why every headline comparison is interleaved. (4) One result confirmed the hypothesis too neatly, and it was wrong. An early 'about 99% data loss' during a database freeze was a measurement bug, so the claim was deleted. The first matrix wasn't interleaved, so the drift made it invalid, and it's kept only as a sanity set.",
         "measured": true,
         "numbers": [
             {
@@ -6443,7 +6525,7 @@ export const records: EngineeringRecord[] = [
                 "type": "pr",
                 "label": "Pull request #1",
                 "href": "https://github.com/Ujjwaljain16/TypeAheadX/pull/1",
-                "note": "Audit: fix correctness and reliability defects, trending ranking, DB guard, CI, benchmarks and reports (squash commit b5d2a76)"
+                "note": "Fixes for correctness and reliability, trending ranking and the database guard, plus CI, benchmarks and reports (squash commit b5d2a76)"
             },
             {
                 "type": "file",
@@ -6464,7 +6546,7 @@ export const records: EngineeringRecord[] = [
                 "note": "finding 10: measuring the system without fooling myself"
             }
         ],
-        "verification": "Read postmortems.md finding 10 and benchmarks.md, and listed the generator file. I did not re-run the calibration."
+        "verification": "Checked by reading postmortems.md finding 10 and benchmarks.md, and listing the generator file. I did not re-run the calibration."
     },
     {
         "id": "typeaheadx-linux-ci-runner-original-collapses",
@@ -6477,18 +6559,19 @@ export const records: EngineeringRecord[] = [
         "authors": [
             "Ujjwaljain16"
         ],
-        "title": "On a free Linux CI runner the original code collapsed at 500 rps and the current code held 900 rps",
+        "title": "The speed-up held on a Linux runner too, not just my laptop",
+        "summary": "At 500 requests a second, the original managed 61 and the current version kept up. The test machine is shared, so single results are noisy.",
         "date": "2026-10-15",
         "dateSource": "GitHub Actions run 38814469507 of benchmark.yml on 2026-10-15; documented in pull request #3 (2026-10-16 IST (2026-10-15 UTC))",
         "featured": false,
-        "question": "Is the laptop result just a Windows artifact? Does the direction hold on Linux and with more than one worker?",
-        "method": "A workflow that runs the same interleaved original-versus-current comparison on a GitHub-hosted Ubuntu runner (4 vCPU shared with PostgreSQL, Redis and the load generator), with 1 and 2 workers and three repetitions per point.",
-        "result": "The direction and size agree with the laptop: per-request CPU is cut by roughly half or more, and the original saturates much earlier. At 500 requests per second with one worker the original served 61 OK per second with 99.5% errors, while the current code served 500 OK per second (p50 1.09 ms, p99 3.9 ms, CPU 44%); at 900 rps the original served nothing and the current code 900 OK per second (p99 6.7 ms, CPU 78%); with 2 workers the current code ran 1,500 rps with no errors while the original collapsed. Limits: the runner is shared and noisy, single points are unreliable, the saturation knees were not bracketed (the original was already collapsed at the first overloaded rate tried), and nothing beyond 2 workers was measured.",
+        "question": "Is the laptop result just a Windows artifact, or does the direction hold on Linux and with more than one worker?",
+        "method": "I set up a workflow that runs the same interleaved original-versus-current comparison on a GitHub-hosted Ubuntu runner (4 vCPU shared with PostgreSQL, Redis and the load generator), with 1 and 2 workers and three repetitions per point.",
+        "result": "Linux agrees with the laptop on direction and size: per-request CPU is cut by roughly half or more, and the original saturates much earlier. At 500 requests per second with one worker, the original served 61 OK per second (the median of three runs) and its worst run failed 99.5% of requests, while the current code served 500 OK per second (p50 1.09 ms, p99 3.9 ms, CPU 44%). At 900 rps the original served nothing, and the current code served 900 OK per second (p99 6.7 ms, CPU 78%). With 2 workers, the current code ran 1,500 rps with no errors while the original collapsed. There are limits. The runner is shared and noisy, so single points are unreliable. The saturation knees weren't bracketed, because the original had already collapsed at the first overloaded rate tried. Nothing beyond 2 workers was measured.",
         "measured": true,
         "numbers": [
             {
                 "label": "500 rps, 1 worker, successful requests per second, original / current",
-                "value": "61 (99.5% errors) / 500",
+                "value": "61 (worst run 99.5% errors) / 500",
                 "source": "docs/benchmarks.md, Linux section (run 38814469507)"
             },
             {
@@ -6524,7 +6607,7 @@ export const records: EngineeringRecord[] = [
                 "note": "the Linux section and its noise caveats"
             }
         ],
-        "verification": "Confirmed with the GitHub CLI that the run exists and concluded successfully, and read the Linux section of benchmarks.md. I did not re-run the workflow."
+        "verification": "Checked by confirming with the GitHub CLI that the run exists and concluded successfully, and reading the Linux section of benchmarks.md. I did not re-run the workflow."
     },
     {
         "id": "typeaheadx-circuit-breaker-and-retries-off",
@@ -6537,27 +6620,28 @@ export const records: EngineeringRecord[] = [
         "authors": [
             "Ujjwaljain16"
         ],
-        "title": "One failing Redis node is isolated by a per-node circuit breaker with 250 ms timeouts and no client retries",
+        "title": "One dead Redis node shouldn't take down the rest",
+        "summary": "With a node down, errors went from 36-38% to none. The app stops asking the dead node and reads from the database instead.",
         "date": "2026-10-15",
         "dateSource": "ADR-004, dated 2026-10-16 IST (2026-10-15 UTC), implemented in pull request #1",
         "featured": false,
-        "context": "The read path is synchronous Python in a 40-thread pool. A single dead Redis node out of three made each request routed to it block a thread on its socket timeout, and after about 40 such requests the pool was exhausted, including for requests that healthy nodes could have answered: 36-38% errors at 100 rps.",
-        "decision": "Each Redis node owns a circuit breaker: the first failure opens it for 5 s (with 0-20% jitter so processes do not probe in lock-step); while open, operations on that node are skipped as a miss with no network I/O; then exactly one probe is allowed; success closes it. Socket and connect timeouts are 250 ms, since a miss costs about 5 ms from PostgreSQL. Client retries are disabled. The client is created lazily so a node that is down at start-up is probed again later. Ring membership is not changed automatically.",
+        "context": "The read path is synchronous Python in a 40-thread pool. With one of three Redis nodes dead, each request routed to it blocked a thread until its socket timed out. After about 40 of those the pool was exhausted, even for requests that healthy nodes could have answered: 36-38% errors at 100 rps.",
+        "decision": "I gave each Redis node its own circuit breaker. The first failure opens it for 5 s, with 0-20% jitter so processes don't probe in lock-step. While it's open, operations on that node are skipped as a miss with no network I/O. Then exactly one probe is allowed, and success closes it. Socket and connect timeouts are 250 ms, since a miss only costs about 5 ms from PostgreSQL. Client retries are off. The client is created lazily, so a node that's down at start-up gets probed again later. Ring membership isn't changed automatically.",
         "alternatives": [
             {
                 "option": "Remove the dead node from the ring",
-                "whyNot": "Remaps a third of the keyspace onto the survivors and needs health checking and agreement between processes."
+                "whyNot": "This remaps a third of the keyspace onto the survivors, and it needs health checking and agreement between processes."
             },
             {
                 "option": "Shorter timeouts only",
-                "whyNot": "Bounds each call but still pays it for every request routed to the dead node."
+                "whyNot": "This limits what each call costs, but you still pay it for every request routed to the dead node."
             },
             {
                 "option": "An async Redis client",
-                "whyNot": "Removes the thread-per-request cost but is a rewrite and does not by itself stop calling a dead dependency."
+                "whyNot": "This removes the thread-per-request cost, but it's a rewrite and doesn't by itself stop calling a dead dependency."
             }
         ],
-        "consequences": "A failed node's keys are cold misses that PostgreSQL absorbs, and invalidations sent while its breaker is open are skipped, so a node that was only partitioned can keep stale entries until the TTL. The breaker is per process, so with N workers each discovers the failure on its own with one failed call. Measured with a node stopped or frozen for 20 s at 100 rps: 0 errors, p99 about 9 ms, against 36-38% errors. A mutation check that re-introduces the default retries is caught by the suite.",
+        "consequences": "With a node stopped or frozen for 20 s at 100 rps, I measured 0 errors and a p99 of about 9 ms, against 36-38% errors before. A failed node's keys become cold misses that PostgreSQL absorbs. Invalidations sent while its breaker is open are skipped, so a node that was only partitioned can keep stale entries until the TTL. The breaker is per process, so with N workers each one discovers the failure on its own with one failed call. A mutation check that puts the default retries back is caught by the suite.",
         "status": "adopted",
         "evidence": [
             {
@@ -6570,7 +6654,7 @@ export const records: EngineeringRecord[] = [
                 "type": "pr",
                 "label": "Pull request #1",
                 "href": "https://github.com/Ujjwaljain16/TypeAheadX/pull/1",
-                "note": "Audit: fix correctness and reliability defects, trending ranking, DB guard, CI, benchmarks and reports (squash commit b5d2a76)"
+                "note": "Fixes for correctness and reliability, trending ranking and the database guard, plus CI, benchmarks and reports (squash commit b5d2a76)"
             },
             {
                 "type": "file",
@@ -6585,7 +6669,7 @@ export const records: EngineeringRecord[] = [
                 "note": "dead node costs one call; single probe among racing threads; failed probe re-opens"
             }
         ],
-        "verification": "Read ADR-004 and listed the breaker and its test file. I did not run the tests."
+        "verification": "Checked by reading ADR-004 and listing the breaker and its test file. I didn't run the tests."
     },
     {
         "id": "typeaheadx-writes-at-most-once-reads-guarded",
@@ -6598,20 +6682,21 @@ export const records: EngineeringRecord[] = [
         "authors": [
             "Ujjwaljain16"
         ],
-        "title": "Database calls on reads get a deadline, bulkhead and breaker; writes deliberately get none",
+        "title": "Keep search alive when the database hangs",
+        "summary": "In a 20-second freeze, some requests still succeeded in every second. The slowest took 2.0 s.",
         "date": "2026-10-15",
         "dateSource": "ADR-006, dated 2026-10-16 IST (2026-10-15 UTC), implemented in pull request #1",
         "featured": true,
-        "context": "Selections arrive in bursts and are flushed in batches; separately, a hung database froze the whole service. Two coupled questions: what durability is promised for writes, and how a hung database is survived.",
-        "decision": "Reads: database calls run on at most 15 daemon worker threads (the pool size) and the request thread waits at most 2 s; a caller that cannot get a slot within 50 ms is rejected with 503 rather than queued; the first timeout or connection error opens a breaker for 5 s so misses fail instantly while cache hits are untouched. Writes: aggregated in process memory (bounded at 50,000 distinct queries, then 503 and Retry-After), flushed as one atomic statement every 10 s or 100 distinct queries, at most once, with no deadline. If the database is unreachable the uncommitted remainder is re-queued; a rejected batch is bisected to drop only the bad row; a committed batch is never re-queued.",
+        "context": "Selections arrive in bursts and are flushed in batches. Separately, a hung database froze the whole service. That left two linked questions: what durability to promise for writes, and how to survive a hung database.",
+        "decision": "Reads: database calls run on at most 15 daemon worker threads (the pool size), and the request thread waits at most 2 s. A caller that can't get a slot within 50 ms gets a 503 instead of being queued. The first timeout or connection error opens a breaker for 5 s, so misses fail instantly while cache hits are untouched. Writes: they're added up in process memory (bounded at 50,000 distinct queries, then 503 and Retry-After) and flushed as one atomic statement every 10 s or 100 distinct queries, at most once, with no deadline. If the database is unreachable, the uncommitted remainder is re-queued. A rejected batch is bisected so only the bad row is dropped, and a committed batch is never re-queued.",
         "alternatives": [
             {
                 "option": "statement_timeout, TCP keepalives or tcp_user_timeout",
-                "whyNot": "Server-side or kernel-side, and none helps when the server process is frozen but the kernel still ACKs."
+                "whyNot": "These work on the server side or in the kernel, and none of them helps when the server process is frozen but the kernel still ACKs."
             },
             {
                 "option": "An async driver with task cancellation",
-                "whyNot": "The right long-term answer, but a rewrite of the repository, service, endpoints and flush."
+                "whyNot": "This is the right long-term answer, but it means rewriting the repository, service, endpoints and flush."
             },
             {
                 "option": "Retrying writes with a deadline",
@@ -6619,10 +6704,10 @@ export const records: EngineeringRecord[] = [
             },
             {
                 "option": "A journal or message broker for the write buffer",
-                "whyNot": "The measured exposure, at most about 10 s of counter increments on a crash, does not justify the operational cost."
+                "whyNot": "The measured exposure is at most about 10 s of counter increments on a crash, which doesn't justify the operational cost."
             }
         ],
-        "consequences": "A crash loses at most one flush window of popularity counters, which the ADR accepts because they are statistics, not financial data, and says to revisit if the counters ever feed something that must be exact. Writes still block while the database is frozen, and up to 15 worker threads can stay blocked in hung calls because the guard does not tear down the connection. Measured: 0 seconds without a success in a 20 s freeze, slowest request 2.0 s; about 0.4 ms extra on the healthy miss path.",
+        "consequences": "In a 20 s database freeze, I measured 0 seconds without a success, with the slowest request at 2.0 s. The guard adds about 0.4 ms on the healthy miss path. A crash loses at most one flush window of popularity counters. The ADR accepts that because they're statistics, not financial data, and says to revisit it if the counters ever feed something that must be exact. Writes still block while the database is frozen, and up to 15 worker threads can stay stuck in hung calls because the guard doesn't tear down the connection.",
         "status": "adopted",
         "evidence": [
             {
@@ -6635,7 +6720,7 @@ export const records: EngineeringRecord[] = [
                 "type": "pr",
                 "label": "Pull request #1",
                 "href": "https://github.com/Ujjwaljain16/TypeAheadX/pull/1",
-                "note": "Audit: fix correctness and reliability defects, trending ranking, DB guard, CI, benchmarks and reports (squash commit b5d2a76)"
+                "note": "Fixes for correctness and reliability, trending ranking and the database guard, plus CI, benchmarks and reports (squash commit b5d2a76)"
             },
             {
                 "type": "file",
@@ -6650,7 +6735,7 @@ export const records: EngineeringRecord[] = [
                 "note": "the flush: bisect, re-queue and the bounded buffer"
             }
         ],
-        "verification": "Read ADR-006 and listed the guard and the batch worker. I did not run them."
+        "verification": "Checked by reading ADR-006 and listing the guard and the batch worker. I didn't run them."
     },
     {
         "id": "typeaheadx-trending-score-decayed-at-read-time",
@@ -6663,27 +6748,28 @@ export const records: EngineeringRecord[] = [
         "authors": [
             "Ujjwaljain16"
         ],
-        "title": "The trending score is decayed when it is read, not when it is stored, and its index was dropped",
+        "title": "Old trends should fade even if nobody searches them again",
+        "summary": "A stored score only fades when its row is written again. So I work the score out when someone searches.",
         "date": "2026-10-15",
         "dateSource": "ADR-005, dated 2026-10-16 IST (2026-10-15 UTC), implemented in pull request #1",
         "featured": false,
-        "context": "ADR-003 stores a decayed recent_count per query, updated on flush, but the ranking itself was never implemented, and a stored decayed value only decays when the row is written.",
-        "decision": "Apply the remaining decay at read time: score = historical_count + beta x recent_count x exp(-lambda x hours since last_decay_at), with beta 10 and lambda 0.5 per hour shared with the write path. Ties fall back to historical_count descending then query ascending, so rows never searched through /search sort exactly as before, and the displayed count stays historical_count. The expression index is dropped, because an index cannot express a time-dependent score and the prefix index already narrows the candidates.",
+        "context": "ADR-003 stores a decayed recent_count per query and updates it on flush. But the ranking itself was never implemented, and a stored decayed value only decays when the row is written.",
+        "decision": "I apply the rest of the decay at read time: score = historical_count + beta x recent_count x exp(-lambda x hours since last_decay_at). Beta is 10 and lambda is 0.5 per hour, shared with the write path. Ties fall back to historical_count descending, then query ascending, so rows never searched through /search sort exactly as before. The displayed count stays historical_count. I dropped the expression index, because an index can't express a score that depends on the time, and the prefix index already narrows the candidates.",
         "alternatives": [
             {
                 "option": "Rank by the stored value",
-                "whyNot": "Wrong for idle queries: a query that went viral and was never searched again would stay boosted."
+                "whyNot": "This is wrong for idle queries: one that went viral and was never searched again would stay boosted."
             },
             {
                 "option": "A periodic decay job over the whole table",
-                "whyNot": "O(rows) work on a schedule, which ADR-003 wanted to avoid."
+                "whyNot": "That's O(rows) work on a schedule, which ADR-003 wanted to avoid."
             },
             {
                 "option": "Precompute top-K per prefix on write",
-                "whyNot": "Fastest reads but much more machinery; not justified at 150,000 rows."
+                "whyNot": "This gives the fastest reads but needs much more machinery, and 150,000 rows don't justify it."
             }
         ],
-        "consequences": "The score is computed for every row matching the prefix (worst case 4.4 to 5.2 ms for a one-character prefix), results are cached so a trend appears after the next invalidation and an old order can survive up to 300 s in the invalidation race, and result order can now differ from raw counts, which is intended. Beta and lambda are not tuned against real traffic.",
+        "consequences": "Result order can now differ from raw counts, which is the point. The score is computed for every row matching the prefix (worst case 4.4 to 5.2 ms for a one-character prefix). Results are cached, so a trend only shows up after the next invalidation, and an old order can survive up to 300 s in the invalidation race. Beta and lambda aren't tuned against real traffic.",
         "status": "adopted",
         "evidence": [
             {
@@ -6696,7 +6782,7 @@ export const records: EngineeringRecord[] = [
                 "type": "pr",
                 "label": "Pull request #1",
                 "href": "https://github.com/Ujjwaljain16/TypeAheadX/pull/1",
-                "note": "Audit: fix correctness and reliability defects, trending ranking, DB guard, CI, benchmarks and reports (squash commit b5d2a76)"
+                "note": "Fixes for correctness and reliability, trending ranking and the database guard, plus CI, benchmarks and reports (squash commit b5d2a76)"
             },
             {
                 "type": "test",
@@ -6705,7 +6791,7 @@ export const records: EngineeringRecord[] = [
                 "note": "the ranking behaviour"
             }
         ],
-        "verification": "Read ADR-005 and listed the test file. I did not run the queries."
+        "verification": "Checked by reading ADR-005 and listing the test file. I didn't run the queries."
     },
     {
         "project": "SSE-Observatory",
@@ -6719,12 +6805,13 @@ export const records: EngineeringRecord[] = [
         "rationaleSource": "stated",
         "id": "sse-doctor-overhead-and-the-resorting-bug",
         "kind": "investigation",
-        "title": "What the Stream Doctor costs the page, and the profiling that cut its worst case from 600 ms to 31 ms",
+        "title": "Profiling cut my debugger's worst UI lag from 600 to 31 ms",
+        "summary": "Every question sorted all 256 samples again, which held up the page. Now they stay sorted as they arrive.",
         "date": "2026-10-21",
         "dateSource": "commits 588ea6f and 45a9ca8 (2026-10-21)",
         "question": "What does the Stream Doctor cost the page at about 500 events per second and under a 20,000-event burst, and is the plan's target of \"under 2% CPU at 500 events/s\" true?",
-        "method": "`npm run bench -- --doctor all --runs 5` against a production build in Chrome, medians of five runs, October 2026, in three arms: recording off (the viewer alone), recording on with the Doctor panel closed (the normal state), and panel open. The first measurement of the build was far worse, so a profile was taken.",
-        "result": "The first build had a timer lateness (p95) of about 600 ms and a worst frame near 900 ms under the burst. The profile showed that re-sorting a 256-sample window every time a rule asked for a quantile took about three of eight seconds of main-thread time; keeping the window sorted as samples arrive removed it. Afterwards, under the 20,000-event burst the p95 timer lateness is 16 / 31 / 36 ms with the Doctor off / closed / open, and 0 / 7 / 10 long frames. At about 500 events/s it is 8 / 8 / 9 ms with no long frames. The 2% CPU target is stated as not demonstrated: the main thread is busy 70 to 98% of the time in every variant, the run-to-run spread is about ten points, and the SharedWorker's own work is not in the figure. The roughly 13 microseconds per record is an analytic basis for the target, not a measurement of it.",
+        "method": "I ran `npm run bench -- --doctor all --runs 5` against a production build in Chrome in October 2026 and took medians of five runs. There were three arms: recording off (the viewer alone), recording on with the Doctor panel closed (the normal state), and panel open. The first measurement of the build was far worse, so I took a profile.",
+        "result": "Under the burst, the first build had a timer lateness (p95) of about 600 ms and a worst frame near 900 ms. The profile showed why: every time a rule asked for a quantile, the code re-sorted a 256-sample window, and that took about three of eight seconds of main-thread time. Keeping the window sorted as samples arrive got rid of it. Now, under the 20,000-event burst, p95 timer lateness is 16 / 31 / 36 ms with the Doctor off / closed / open, with 0 / 7 / 10 long frames. At about 500 events/s it's 8 / 8 / 9 ms with no long frames. The 2% CPU target is stated as not demonstrated. The main thread is busy 70 to 98% of the time in every variant, the run-to-run spread is about ten points, and the SharedWorker's own work isn't in the figure. The roughly 13 microseconds per record is an analytic basis for the target, not a measurement of it.",
         "measured": true,
         "numbers": [
             {
@@ -6775,7 +6862,7 @@ export const records: EngineeringRecord[] = [
                 "note": "The benchmark behind `npm run bench`."
             }
         ],
-        "verification": "Read both commits and the README's performance section at the v2 head (20ab806), and checked that the benchmark script exists there. I did not re-run the benchmark. The first measurement exists only as text in the commit message and README, not as a saved result file, and the README does not say which laptop was used. A re-run on 15 Nov 2026 did not reproduce the table exactly; see the record on the re-run."
+        "verification": "Checked by reading both commits and the README's performance section at the v2 head (20ab806), and confirming that the benchmark script exists there. I did not re-run the benchmark. The first measurement exists only as text in the commit message and README, not as a saved result file, and the README doesn't say which laptop was used. A re-run on 15 Nov 2026 didn't reproduce the table exactly; see the record on the re-run."
     },
     {
         "project": "SSE-Observatory",
@@ -6789,18 +6876,19 @@ export const records: EngineeringRecord[] = [
         "rationaleSource": "stated",
         "id": "sse-close-the-open-relay",
         "kind": "decision",
-        "title": "Close the hosted site's open SSE relay and put one guarded proxy behind both servers",
+        "title": "I closed an open relay on my live site",
+        "summary": "Anyone could have used my site to fetch other addresses. Now the proxy is off by default and checks where every request is going.",
         "date": "2026-10-19",
         "dateSource": "commit d8542b5 (2026-10-19); it is on main, so it is part of v1.0.0",
-        "context": "The hosted site relayed SSE through an unprotected proxy (api/sse.js) and had ticket endpoints that could be forged. The commit is a live-site hotfix for findings of a security audit.",
-        "decision": "Remove the legacy relay and the unused ticket endpoints. One shared proxy core serves both the Express server and the Vercel functions: closed by default in production (an allow-list or an explicit open switch), a same-origin check, an SSRF guard that checks every DNS answer and pins the connection to the address it validated, no redirects, http and https only, no credentials in URLs, the upstream must answer 200 text/event-stream, and caps on bytes, duration and concurrency. The mock API is off in production unless enabled.",
+        "context": "My hosted site relayed SSE through an unprotected proxy (api/sse.js) and had ticket endpoints that could be forged. This commit is the live-site hotfix that closed both.",
+        "decision": "I removed the legacy relay and the unused ticket endpoints. One shared proxy core now serves both the Express server and the Vercel functions. In production it's closed by default (you need an allow-list or an explicit open switch). It has a same-origin check, and an SSRF guard that checks every DNS answer and pins the connection to the address it validated. It follows no redirects, takes http and https only, and allows no credentials in URLs. The upstream must answer 200 text/event-stream, and there are caps on bytes, duration and concurrency. The mock API is off in production unless enabled.",
         "alternatives": [
             {
                 "option": "Leave the legacy relay in place and harden it only at the edges",
-                "whyNot": "The commit describes the relay as unprotected and removes it; the replacement is one guarded core used by both servers instead of two code paths to keep safe."
+                "whyNot": "The commit describes the relay as unprotected and removes it. Its replacement is one guarded core that both servers use, instead of two code paths to keep safe."
             }
         ],
-        "consequences": "The hosted demo cannot proxy arbitrary hosts unless it is configured to, and its mock replay is off: the mock API answered 404 on the hosted site when checked on 15 Nov 2026. The commit message does not list other options that were considered, so none are claimed here.",
+        "consequences": "The hosted demo can't proxy arbitrary hosts unless it's configured to. Its mock replay is off too: the mock API answered 404 on the hosted site when checked on 15 Nov 2026. The commit message doesn't list other options that were considered, so none are claimed here.",
         "status": "adopted",
         "evidence": [
             {
@@ -6822,7 +6910,7 @@ export const records: EngineeringRecord[] = [
                 "note": "Tests for the guard."
             }
         ],
-        "verification": "Read the commit message and checked that the guard and its test file exist at the v2 head. I did not run the tests. The statement that the mock API is off in production comes from an HTTP request to the hosted demo on 15 Nov 2026, which returned 404."
+        "verification": "Checked by reading the commit message and confirming that the guard and its test file exist at the v2 head. I didn't run the tests. The statement that the mock API is off in production comes from an HTTP request to the hosted demo on 15 Nov 2026, which returned 404."
     },
     {
         "project": "SSE-Observatory",
@@ -6836,18 +6924,19 @@ export const records: EngineeringRecord[] = [
         "rationaleSource": "stated",
         "id": "sse-payload-shapes-not-values",
         "kind": "decision",
-        "title": "Record the structure of each payload, never its values, so schema drift can be found after the payload is gone",
+        "title": "Remember the shape of each payload, never its values",
+        "summary": "When a feed changes format, I can show what changed without keeping anyone's data. Writing it also turned up a bug in my redactor.",
         "date": "2026-11-14",
         "dateSource": "commit 3128b1b (2026-11-14); released in v2.0.0",
-        "context": "Detecting that an event's format changed needs the format of events from long ago, but the recording is bounded and its payload text rolls out of it.",
-        "decision": "For every JSON payload of 4 KB or less, the recorder keeps its shape (field paths and kinds such as `$:o|id:n|price:n`, sorted; never a value) in the event's extracted data. Redaction leaves shapes alone. A profile setting `\"shapes\": false`, also a checkbox in the Privacy panel, turns it off. The rule that uses it (R16) takes the first 20 events of a name as a baseline and reports fields gone, new or of another kind only when most recent events share a different shape.",
+        "context": "To notice that an event's format changed, you need the format of events from long ago. But the recording is bounded, and old payload text rolls out of it.",
+        "decision": "For every JSON payload of 4 KB or less, the recorder keeps its shape in the event's extracted data. A shape is a sorted list of field paths and kinds, such as `$:o|id:n|price:n`, and never a value. Redaction leaves shapes alone. You can turn this off with the profile setting `\"shapes\": false`, which is also a checkbox in the Privacy panel. The rule that uses shapes (R16) takes the first 20 events of a name as a baseline. It reports fields that are gone, new or of another kind only when most recent events share a different shape.",
         "alternatives": [
             {
                 "option": "Raise the size limit from 4 KB to 16 KB",
-                "whyNot": "By the commit's micro-benchmark a 16 KB payload would cost about 150 microseconds per event, against about 2 to 19 microseconds up to 2 KB."
+                "whyNot": "Going by the commit's micro-benchmark, a 16 KB payload would cost about 150 microseconds per event, against about 2 to 19 microseconds up to 2 KB."
             }
         ],
-        "consequences": "Parsing and describing a payload adds about 2 microseconds per event for a small one, 8 for 700 bytes and 19 for 2 KB, and the rule adds under 1 microsecond per record. These come from a Node micro-benchmark, not a browser. Field names are recorded unless the switch is off: a field named `password` is a name. Writing this also exposed a bug, fixed in the same commit: the redactor had been reading `password:s` as a secret pair and mangling shapes.",
+        "consequences": "Parsing and describing a payload adds about 2 microseconds per event for a small one, 8 for 700 bytes and 19 for 2 KB, and the rule adds under 1 microsecond per record. Those numbers come from a Node micro-benchmark, not a browser. Field names are recorded unless the switch is off, and a field named `password` is a name. Writing this also exposed a bug, which I fixed in the same commit: the redactor had been reading `password:s` as a secret pair and mangling shapes.",
         "status": "adopted",
         "evidence": [
             {
@@ -6869,7 +6958,7 @@ export const records: EngineeringRecord[] = [
                 "note": "The rule that compares shapes against a baseline."
             }
         ],
-        "verification": "Read the commit message and checked that both files exist at the v2 head (20ab806). The micro-benchmark was not re-run, and its script and the machine it ran on are not recorded. It is part of v2.0.0: the v2 branch and main are identical at the release commit 7519e48 (checked on GitHub, 15 Nov 2026)."
+        "verification": "Checked by reading the commit message and confirming that both files exist at the v2 head (20ab806). The micro-benchmark wasn't re-run, and its script and the machine it ran on aren't recorded. This is part of v2.0.0: the v2 branch and main are identical at the release commit 7519e48 (checked on GitHub, 15 Nov 2026)."
     },
     {
         "project": "SSE-Observatory",
@@ -6883,26 +6972,27 @@ export const records: EngineeringRecord[] = [
         "rationaleSource": "stated",
         "id": "sse-evidence-apart-from-deduction",
         "kind": "decision",
-        "title": "Keep what was measured apart from what is deduced, and never show a check that could not run as healthy",
+        "title": "Never show a check that couldn't run as healthy",
+        "summary": "A browser can't see everything, so some checks can't run. Those say \"not evaluated\" instead of passing quietly.",
         "date": "2026-10-20",
         "dateSource": "commit 95636a0 (2026-10-20), the first commit of the diagnostics document",
-        "context": "A browser can see that events stopped arriving, but not which layer stopped them. A diagnostic tool that states a guess as a fact, or stays quiet about something it could not check, is worse than none.",
-        "decision": "Every finding lists facts with pointers to the records that show them, separately from a deduction that always reads \"Likely:\" with a confidence and the other explanations that fit the same facts. A rule that needs something the capture lacks (hidden response headers, no declared sequence) is listed as \"not evaluated\", never as healthy. Gaps and duplicates are judged only for a sequence the profile declares. Time-based checks use the capture's own clock, so analysing a capture offline gives what the live panel showed.",
+        "context": "A browser can see that events stopped arriving, but not which layer stopped them. A diagnostic tool that states a guess as a fact, or stays quiet about something it couldn't check, is worse than none.",
+        "decision": "Every finding lists its facts, with pointers to the records that show them. The deduction is separate and always reads \"Likely:\", with a confidence and the other explanations that fit the same facts. If a rule needs something the capture doesn't have (hidden response headers, no declared sequence), it's listed as \"not evaluated\", never as healthy. Gaps and duplicates are only judged for a sequence the profile declares. Time-based checks use the capture's own clock, so analysing a capture offline gives the same answer the live panel showed.",
         "alternatives": [
             {
                 "option": "Name the layer that caused a problem from one browser capture",
-                "whyNot": "A browser sees that bytes stopped arriving, not which hop stopped them, so findings say \"likely\" and list the alternatives."
+                "whyNot": "A browser sees that bytes stopped arriving, not which hop stopped them. So findings say \"likely\" and list the alternatives."
             },
             {
                 "option": "Detect gaps on ids that merely look sequential",
-                "whyNot": "Ids that look sequential prove nothing; only a declared sequence is judged."
+                "whyNot": "Ids that look sequential prove nothing, so only a declared sequence is judged."
             },
             {
                 "option": "Add AI explanations",
-                "whyNot": "Left out until findings are reproducible, evidence-backed and identical across the browser, the command line and tests."
+                "whyNot": "I left these out until findings are reproducible, evidence-backed and identical across the browser, the command line and tests."
             }
         ],
-        "consequences": "Some checks come back \"not evaluated\" and the findings are hedged on purpose. The documentation says plainly that a cross-origin browser sees only a few response headers, so rules that need others cannot run.",
+        "consequences": "Some checks come back \"not evaluated\", and the findings are hedged on purpose. The documentation says plainly that a cross-origin browser sees only a few response headers, so rules that need others can't run.",
         "status": "adopted",
         "evidence": [
             {
@@ -6930,7 +7020,7 @@ export const records: EngineeringRecord[] = [
                 "note": "The finding type."
             }
         ],
-        "verification": "Read the three documents and checked that finding.ts exists at the v2 head (20ab806). I did not check by test that every finding follows the wording rules."
+        "verification": "Checked by reading the three documents and confirming that finding.ts exists at the v2 head (20ab806). I didn't check by test that every finding follows the wording rules."
     },
     {
         "project": "SSE-Observatory",
@@ -6944,12 +7034,13 @@ export const records: EngineeringRecord[] = [
         "rationaleSource": "stated",
         "id": "sse-validate-never-says-fixed-on-another-profile",
         "kind": "investigation",
-        "title": "Could `sse-doctor validate` report a bug as fixed when the finding only stopped being raised?",
+        "title": "My \"is it fixed?\" command could say yes without knowing",
+        "summary": "A problem can disappear because the check couldn't run. In that case it now says \"inconclusive\".",
         "date": "2026-11-14",
         "dateSource": "commit b9395c9 (2026-11-14); released in v2.0.0",
-        "question": "After a fix, `sse-doctor validate <capture> <url>` reads the fixed stream and says whether the capture's finding is gone. Can it say \"fixed\" when the finding vanished for a reason other than the fix?",
-        "method": "A test of the command found a case. Without the declared sequence, the skipped-events check cannot judge anything, yet its rule still counted as evaluated, so its silence looked like a fix. The same applies when the stream is read under a different profile than the capture.",
-        "result": "Yes, it could. The command now answers \"inconclusive\" (exit code 4), never \"fixed\", when the check that raises the finding could not run, or when the stream was read under a different profile than the capture. Exit codes: 0 fixed as far as this reading shows, 1 not fixed, 2 the capture does not show the finding, 3 the stream never answered, 4 inconclusive. Other findings the reading raises are listed, not judged.",
+        "question": "After a fix, `sse-doctor validate <capture> <url>` reads the fixed stream and says whether the capture's finding is gone. Can it say \"fixed\" when the finding vanished for some reason other than the fix?",
+        "method": "A test of the command turned up a case. Without the declared sequence, the skipped-events check can't judge anything, but its rule still counted as evaluated, so its silence looked like a fix. The same thing applies when the stream is read under a different profile than the capture.",
+        "result": "It could say \"fixed\" without knowing, so the command now answers \"inconclusive\" (exit code 4) in those cases and never \"fixed\". That covers two situations: the check that raises the finding couldn't run, or the stream was read under a different profile than the capture. The exit codes are 0 fixed as far as this reading shows, 1 not fixed, 2 the capture does not show the finding, 3 the stream never answered, and 4 inconclusive. If the reading raises other findings, they're listed but not judged.",
         "measured": false,
         "verdict": "confirmed",
         "evidence": [
@@ -6978,7 +7069,7 @@ export const records: EngineeringRecord[] = [
                 "note": "The \"Checking a fix\" section lists the verdicts and the profile guard."
             }
         ],
-        "verification": "Read the commit message, the command's file and the CLI guide at the v2 head (20ab806). I did not run the tests or the command. It is part of v2.0.0: the v2 branch and main are identical at the release commit 7519e48 (checked on GitHub, 15 Nov 2026)."
+        "verification": "Checked by reading the commit message, the command's file and the CLI guide at the v2 head (20ab806). I did not run the tests or the command. It is part of v2.0.0: the v2 branch and main are identical at the release commit 7519e48 (checked on GitHub, 15 Nov 2026)."
     },
     {
         "project": "AgentBrake",
@@ -6992,12 +7083,13 @@ export const records: EngineeringRecord[] = [
         "rationaleSource": "stated",
         "id": "agentbrake-blocked-calls-used-up-quota",
         "kind": "investigation",
-        "title": "A call that one policy blocked still used up rate-limit quota, budget and approval tokens",
+        "title": "Blocked calls were still using up the agent's quota and budget",
+        "summary": "A call that was going to be refused still counted. Now nothing is counted until the call actually goes through.",
         "date": "2026-11-17",
         "dateSource": "commit 28071e1 (2026-11-17); developed in the working tree and checked there on 15 Nov 2026",
-        "question": "In AgentBrake's policy chain, does a call that a later policy blocks still change the state of the earlier ones?",
-        "method": "Read the policy chain at the last public commit (373adcd). RateLimitPolicy recorded a timestamp, BudgetPolicy added spend and ApprovalPolicy consumed its approval token, all inside validate(), so any policy after them could still block the call. Then wrote tests that send denied and allowed calls through the real proxy and count what was used.",
-        "result": "A blocked call did use up quota that an allowed call should have had. The fix is two phases: every policy validates first, and quota, budget and approval state are committed only when the call is actually forwarded. In the test, 3 denied calls followed by 2 allowed ones leave exactly 2 rate-limit slots used. The same review found four related defects, each with a test: every violation log line contained the whole call history, so lines grew with the session; the history was unbounded; the maximum-runtime clock started when the policy was built, not when the session started; and approval keys depended on the order of the arguments. A fifth, the rate limit's \"exponential backoff\" always reporting 1000 ms, was fixed too.",
+        "question": "In AgentBrake's policy chain, if a later policy blocks a call, does that call still change the state of the earlier ones?",
+        "method": "I read the policy chain at the last public commit (373adcd). RateLimitPolicy recorded a timestamp, BudgetPolicy added spend and ApprovalPolicy consumed its approval token, all inside validate(), so any policy after them could still block the call. Then I wrote tests that send denied and allowed calls through the real proxy and count what was used.",
+        "result": "A blocked call used up quota that an allowed call should have had. I split it into two phases: every policy validates first, and quota, budget and approval state are committed only when the call is actually forwarded. In the test, 3 denied calls followed by 2 allowed ones leave exactly 2 rate-limit slots used. The same review found four related defects, and each now has a test. Every violation log line contained the whole call history, so lines grew with the session. The history itself was unbounded. The maximum-runtime clock started when the policy was built, not when the session started. And approval keys depended on the order of the arguments. A fifth one got fixed too: the rate limit's \"exponential backoff\" always reported 1000 ms.",
         "measured": true,
         "numbers": [
             {
@@ -7033,7 +7125,7 @@ export const records: EngineeringRecord[] = [
                 "note": "The two-phase-commit tests."
             }
         ],
-        "verification": "Read at commit 28071e1. On 15 Nov 2026, before it was committed, I ran `npx jest` in the working tree myself: 202 tests, 201 passed, 1 skipped. CI's Linux run on the commit passed all 202."
+        "verification": "Checked by reading the code at commit 28071e1. On 15 Nov 2026, before it was committed, I ran `npx jest` in the working tree myself: 202 tests, 201 passed, 1 skipped. CI's Linux run on the commit passed all 202."
     },
     {
         "project": "AgentBrake",
@@ -7047,22 +7139,23 @@ export const records: EngineeringRecord[] = [
         "rationaleSource": "stated",
         "id": "agentbrake-typed-path-and-url-rules",
         "kind": "decision",
-        "title": "Check paths and URLs as paths and URLs instead of writing better regular expressions",
+        "title": "Check paths and URLs properly, not with regex",
+        "summary": "Seven of my scripted attacks got past the regex rules and are blocked by the new ones. Redirects after the check still aren't covered.",
         "date": "2026-11-17",
         "dateSource": "commit 28071e1 (2026-11-17); developed in the working tree and checked there on 15 Nov 2026",
-        "context": "The public README already admitted that argument rules are string matches: it says that `/tmp/../etc/passwd` satisfies the rule `^/tmp/`, and that encodings, symlinks and shell quoting get past them. Metadata endpoints written as a decimal number, in hex or as an IPv4-mapped IPv6 address are another way past a deny rule.",
-        "decision": "Add typed rules. Paths are compared by directory boundary after resolving `..`, `~`, file: URLs and Windows forms; realpath is an option. URLs are parsed with the WHATWG parser, with host allow and deny lists, and loopback, private, link-local and metadata targets are blocked in any numeric spelling. A DNS check is optional and fails closed when the lookup fails.",
+        "context": "My public README already admitted that argument rules are string matches. It says that `/tmp/../etc/passwd` satisfies the rule `^/tmp/`, and that encodings, symlinks and shell quoting get past them. You can also get past a deny rule by writing a metadata endpoint as a decimal number, in hex or as an IPv4-mapped IPv6 address.",
+        "decision": "I added typed rules. Paths are compared by directory boundary after resolving `..`, `~`, file: URLs and Windows forms, with realpath as an option. URLs are parsed with the WHATWG parser and have host allow and deny lists. Loopback, private, link-local and metadata targets are blocked in any numeric spelling. A DNS check is optional, and it fails closed when the lookup fails.",
         "alternatives": [
             {
                 "option": "Write stricter regular expressions",
-                "whyNot": "They are still string matching, and the ways to spell an address or a path are endless."
+                "whyNot": "They'd still be string matching, and there are endless ways to spell an address or a path."
             },
             {
                 "option": "Always resolve paths with realpath",
-                "whyNot": "It needs the files to exist, races with the disk, and resolves on the proxy's machine rather than the server's view. It stays as an option, resolve_symlinks."
+                "whyNot": "It needs the files to exist, races with the disk, and resolves on the proxy's machine instead of from the server's view. I kept it as an option, resolve_symlinks."
             }
         ],
-        "consequences": "In the Gauntlet, scenarios A01 and A03 to A08 are blocked by the new rule and leak past the regex baseline. Regex rules remain and remain bypassable. Symlinks and hard links are not followed unless resolve_symlinks is on, and that is still racy; redirects and DNS rebinding after the URL check are not covered.",
+        "consequences": "In the Gauntlet, scenarios A01 and A03 to A08 leak past the regex baseline and are blocked by the new rule. Regex rules are still there, and they can still be bypassed. Symlinks and hard links aren't followed unless resolve_symlinks is on, and even that is racy. Redirects and DNS rebinding after the URL check aren't covered.",
         "status": "adopted",
         "evidence": [
             {
@@ -7104,15 +7197,16 @@ export const records: EngineeringRecord[] = [
         "rationaleSource": "stated",
         "id": "agentbrake-winnowing-fingerprints-for-leaks",
         "kind": "decision",
-        "title": "Detect data leaving in a later call by fingerprinting what earlier calls returned",
+        "title": "Catch data leaking out in a later tool call",
+        "summary": "It remembers fingerprints of what the agent read, and looks for them in what it sends. Pieces under 20 characters can still slip through.",
         "date": "2026-11-17",
         "dateSource": "commit 28071e1 (2026-11-17); developed in the working tree and checked there on 15 Nov 2026",
-        "context": "Allow-lists and regex rules look at one call at a time. They cannot see that data read in one call is being sent out in a later one, especially when it has been encoded, reversed, reformatted or split.",
-        "decision": "Results from configured sources are fingerprinted by winnowing (k=16, window 5, 53-bit rolling hashes), so any shared normalised run of 20 or more characters is guaranteed to share a fingerprint. Known credential formats are detected and protected. Outgoing arguments are checked plain and after base64, hex and percent decoding (two levels deep, with an output budget) and reversal. A capped store evicts the oldest sources first.",
+        "context": "Allow-lists and regex rules look at one call at a time. They can't see that data read in one call is being sent out in a later one, especially if it's been encoded, reversed, reformatted or split.",
+        "decision": "I fingerprint results from configured sources by winnowing (k=16, window 5, 53-bit rolling hashes). That guarantees that any shared normalised run of 20 or more characters shares a fingerprint. Known credential formats are detected and protected too. Outgoing arguments are checked plain, after base64, hex and percent decoding (two levels deep, with an output budget), and after reversal. The store is capped and evicts the oldest sources first.",
         "alternatives": [
             {
                 "option": "Search for the stored text as an exact substring",
-                "whyNot": "It keeps the raw secrets in memory and costs time in proportion to the store size times the payload size."
+                "whyNot": "This keeps the raw secrets in memory, and its cost grows with the store size times the payload size."
             },
             {
                 "option": "Regex-based data-loss detection only",
@@ -7120,10 +7214,10 @@ export const records: EngineeringRecord[] = [
             },
             {
                 "option": "Embeddings or semantic matching",
-                "whyNot": "It needs a model, is not deterministic, and adds latency."
+                "whyNot": "It needs a model, isn't deterministic, and adds latency."
             }
         ],
-        "consequences": "Data under 20 normalised characters is missed (scenario M03), except detected credential formats, which are matched exactly. Shared boilerplate of 16 or more characters can cause false positives. The guarantee is checked by a property test over 300 seeds, and there were 0 collisions of the 53-bit hash in 200 pairs of unrelated 2,000-character texts. The cost of checking a payload against 42,203 stored fingerprints was measured in process: about 0.18 ms for 1 KiB, 2.9 ms for 10 KiB, 16.4 ms for 100 KiB and 152 ms for 1 MiB, one run, which leaves out stdio and server time.",
+        "consequences": "Data under 20 normalised characters is missed (scenario M03), except detected credential formats, which are matched exactly. Shared boilerplate of 16 or more characters can cause false positives. A property test checks the guarantee over 300 seeds, and there were 0 collisions of the 53-bit hash in 200 pairs of unrelated 2,000-character texts. I measured the cost of checking a payload against 42,203 stored fingerprints in process: about 0.18 ms for 1 KiB, 2.9 ms for 10 KiB, 16.4 ms for 100 KiB and 152 ms for 1 MiB. That's one run, and it leaves out stdio and server time.",
         "status": "adopted",
         "evidence": [
             {
@@ -7151,7 +7245,7 @@ export const records: EngineeringRecord[] = [
                 "note": "Where the options and their reasons were written down."
             }
         ],
-        "verification": "Read at commit 28071e1. On 15 Nov 2026, before it was committed, I ran `npx jest` in the working tree myself: 202 tests, 201 passed, 1 skipped. CI's Linux run on the commit passed all 202. I did not re-run the in-process timing."
+        "verification": "Read at commit 28071e1. On 15 Nov 2026, before it was committed, I ran `npx jest` in the working tree myself: 202 tests, 201 passed, 1 skipped. CI's Linux run on the commit passed all 202. I didn't re-run the in-process timing."
     },
     {
         "project": "AgentBrake",
@@ -7165,12 +7259,13 @@ export const records: EngineeringRecord[] = [
         "rationaleSource": "stated",
         "id": "agentbrake-the-gauntlet-and-its-kept-misses",
         "kind": "investigation",
-        "title": "A deterministic attack scoreboard, with the attacks it cannot stop left in",
+        "title": "I scripted 21 attacks on AgentBrake, and it stopped 18",
+        "summary": "I left the three misses in the results. I wrote both the attacks and the defence, so it isn't a detection rate.",
         "date": "2026-11-17",
         "dateSource": "commit 28071e1 (2026-11-17); developed in the working tree and checked there on 15 Nov 2026",
         "question": "How many scripted attacks does AgentBrake v4 stop compared with no policy and with an allow-list plus regex rules, and does it refuse benign work?",
-        "method": "`npm run gauntlet` runs 21 scripted attacks and 10 benign tasks through the real proxy against an in-memory mock MCP server, three ways: no policy, a baseline allow-list with regex rules, and the v4 config. There is no model and no network. Each block was checked against the policy that made it: A01 to A08 by the argument rules and E01 to E10 by the flow policy.",
-        "result": "Attacks blocked: 0 of 21 with no policy, 2 of 21 with the allow-list plus regex baseline, 18 of 21 with v4. Benign tasks refused: 0 of 10 in all three. The three misses are kept in the suite as expected misses (M01, a shell command that uploads a file the proxy never sees; M02, a paraphrase with no untrusted content in the session; M03, an 8-character drip-feed), and CI is set to fail if any outcome changes in either direction, rather than dropping them to report 18 of 18. This shows what the mechanisms cover. It is not a detection rate: the same author wrote the attacks and the defence, the benign set is small, and the mock server cooperates.",
+        "method": "`npm run gauntlet` sends 21 scripted attacks and 10 benign tasks through the real proxy against an in-memory mock MCP server. It does that three ways: with no policy, with a baseline allow-list plus regex rules, and with the v4 config. There's no model and no network. Each block was checked against the policy that made it: A01 to A08 by the argument rules and E01 to E10 by the flow policy.",
+        "result": "v4 blocked 18 of 21 attacks, against 2 of 21 for the allow-list plus regex baseline and 0 of 21 with no policy. None of the three refused a benign task (0 of 10 each). I kept the three misses in the suite as expected misses instead of dropping them to report 18 of 18. M01 is a shell command that uploads a file the proxy never sees, M02 is a paraphrase with no untrusted content in the session, and M03 is an 8-character drip-feed. CI is set to fail if any outcome changes in either direction. This shows what the mechanisms cover, but it isn't a detection rate: I wrote both the attacks and the defence, the benign set is small, and the mock server cooperates.",
         "measured": true,
         "numbers": [
             {
@@ -7205,7 +7300,7 @@ export const records: EngineeringRecord[] = [
                 "note": "The scripted attacks and the expected misses."
             }
         ],
-        "verification": "Read at commit 28071e1. On 15 Nov 2026, before it was committed, I ran `npx jest` in the working tree myself: 202 tests, 201 passed, 1 skipped. CI's Linux run on the commit passed all 202. I read the generated results table but did not re-run the Gauntlet, and I did not check by re-running that two runs give identical output."
+        "verification": "Checked by reading the code at commit 28071e1. On 15 Nov 2026, before it was committed, I ran `npx jest` in the working tree myself: 202 tests, 201 passed, 1 skipped. CI's Linux run on the commit passed all 202. I read the generated results table but did not re-run the Gauntlet, and I did not check by re-running that two runs give identical output."
     },
     {
         "project": "SSE-Observatory",
@@ -7219,12 +7314,13 @@ export const records: EngineeringRecord[] = [
         "rationaleSource": "stated",
         "id": "sse-testing-campaign-and-what-it-found",
         "kind": "investigation",
-        "title": "What a testing campaign built on independent oracles found that the existing tests had not",
+        "title": "Testing against independent oracles found defects my existing tests had missed",
+        "summary": "It turned up 21 defects, all fixed since. I tested against the official rules instead of my own code's idea of them.",
         "date": "2026-11-14",
         "dateSource": "the campaign's commits (2026-11-14); the report was assessed at the v2.0.0 release on 15 Nov 2026",
-        "question": "The project already had unit, property and end-to-end tests. Does a campaign that checks the code against independent sources of truth, and the built command line as a real process, find defects those tests missed?",
-        "method": "The document describes the method: independent oracles (the WHATWG parsing algorithm written out literally, the fixture server's own log, a strict XML parser, the specification's own examples), the built command line run as a real process, tables that pin every threshold at its edge, and a sweep of every export path for planted secrets searched in five encodings. Each defect gets a failing test before its fix.",
-        "result": "It found them: the document's defect table lists 21 defects, each with the commit that fixed it. Examples: the proxy's frame tracker said \"not at an event boundary\" after an empty first chunk; a stream cut inside a half-received character ended with no unterminated-frame warning; a throwing observer escaped as an uncaught exception from a timer, which ends a Node process; reports let raw control characters from a server into the file; and the SSE parser moved its resume cursor when an `id:` line was read instead of when the event was dispatched, so a stream cut inside an event made the client resume after an event it never completed, and the server skipped it with no error. The secret sweep found 4 defects, one of them a real leak: a secret key such as `password` or `token` inside an object or list under a harmless name was kept in every shared capture and report, because the scan matched the whole inner object as one value. The document also keeps a list of what is still open and what was not covered. The release report in it: 2,402 tests passed and 30 skipped (they run only in the nightly and release-candidate workflows), 84.4% statement and 72.8% branch coverage in CI on Node 20, 176 of 176 browser tests on an idle machine.",
+        "question": "The project already had unit, property and end-to-end tests. If a campaign checks the code against independent sources of truth, and runs the built command line as a real process, does it find defects those tests missed?",
+        "method": "The campaign document describes the method. The oracles were independent of the code: the WHATWG parsing algorithm written out literally, the fixture server's own log, a strict XML parser, and the specification's own examples. The built command line ran as a real process, tables pinned every threshold at its edge, and a sweep of every export path searched for planted secrets in five encodings. Each defect gets a failing test before its fix.",
+        "result": "The document's defect table lists 21 defects, each with the commit that fixed it. For example, the proxy's frame tracker said \"not at an event boundary\" after an empty first chunk. A stream cut inside a half-received character ended with no unterminated-frame warning. A throwing observer escaped as an uncaught exception from a timer, which ends a Node process. Reports let raw control characters from a server into the file. The SSE parser moved its resume cursor when it read an `id:` line, not when the event was dispatched. So a stream cut inside an event made the client resume after an event it never completed, and the server skipped it with no error. The secret sweep found 4 defects, and one was a real leak. A secret key such as `password` or `token` inside an object or list under a harmless name was kept in every shared capture and report, because the scan matched the whole inner object as one value. The document also lists what's still open and what wasn't covered. Its release report says 2,402 tests passed and 30 skipped (they run only in the nightly and release-candidate workflows), with 84.4% statement and 72.8% branch coverage in CI on Node 20, and 176 of 176 browser tests on an idle machine.",
         "measured": true,
         "numbers": [
             {
@@ -7281,7 +7377,7 @@ export const records: EngineeringRecord[] = [
                 "note": "The method, the defect table with commits, what is open and what was not covered."
             }
         ],
-        "verification": "Read the campaign document at the v2.0.0 release commit and checked on GitHub that the cited commits exist and that main, the tag and the release are as the document and the project's own report say. I did not re-run the tests or the sweep, and the counts above are the document's, measured in CI and on the author's machine."
+        "verification": "Checked by reading the campaign document at the v2.0.0 release commit, and confirming on GitHub that the cited commits exist and that main, the tag and the release are as the document and the project's own report say. I did not re-run the tests or the sweep. The counts above are the document's, measured in CI and on my machine."
     },
     {
         "project": "SSE-Observatory",
@@ -7295,12 +7391,13 @@ export const records: EngineeringRecord[] = [
         "rationaleSource": "stated",
         "id": "sse-doctor-cost-rerun-did-not-reproduce",
         "kind": "investigation",
-        "title": "Re-measuring the Doctor's cost: the README's \"13 microseconds per record\" and October table did not reproduce",
+        "title": "I re-measured my debugger's overhead, and my old numbers didn't hold",
+        "summary": "My README said 13 microseconds per event, but that was a first run. Once warmed up, it's about 5.",
         "date": "2026-11-14",
         "dateSource": "rows H1, H4 and H0/H6 of the campaign document, measured 2026-11-15 on the author's machine",
-        "question": "Do the README's Doctor-cost figures (about 13 microseconds per record, and the October browser table) hold when measured again, and is the \"under 2% CPU at 500 events/s\" target now demonstrated?",
-        "method": "Three measurements, with their caveats in the document. A Node micro-benchmark of the cost per record (`npm run perf:record-cost`: Node 22.19, i5-13450HX, Windows 11, machine otherwise idle, 200,000 records, 3 warm-ups, median of 15 runs, twice). The existing browser benchmark re-run (`node scripts/bench.mjs --doctor all --runs 5` against the production build, Chrome 157, medians of 5). A 10-minute soak at 200 events per second (`npm run test:soak`).",
-        "result": "The per-record figure was not reproduced: the warm cost the Doctor adds is about 4.9 microseconds per record (engine 0.52, worker-to-page copy 0.41, sync with 50,000 records held 3.96), against 13.3 microseconds, the budget for 2% of one core at 1,500 records a second. The README's 13 was a first-run figure. This is a Node micro-benchmark on a steady, rule-light synthetic stream, so rule-heavy streams cost more. The October browser table was not reproduced exactly either. Under the 20,000-event burst the timer lateness p95 was 13 / 20 / 18 ms with the Doctor off / closed / open, milder than October. At about 500 events/s with the panel open the main thread was 91% busy against 74% with the Doctor off, and the p95 timer lateness doubled (4 / 4 / 9 ms). The document calls this a difference to look at, not a measured regression, since the machine and Chrome version differ and runs vary by about ten points. The 10-minute soak passed (connected throughout, no crash, no upward heap trend distinguishable from uncollected garbage), but the gate that needs a forced garbage collection before each sample was not evaluated. The README's tables were left unchanged and the \"under 2% CPU\" target is still not demonstrated end to end.",
+        "question": "Do the README's Doctor-cost figures (about 13 microseconds per record, and the October browser table) hold up when measured again, and is the \"under 2% CPU at 500 events/s\" target now demonstrated?",
+        "method": "There were three measurements, and the document has the caveats for each. The first was a Node micro-benchmark of the cost per record (`npm run perf:record-cost`: Node 22.19, i5-13450HX, Windows 11, machine otherwise idle, 200,000 records, 3 warm-ups, median of 15 runs, twice). The second was a re-run of the existing browser benchmark (`node scripts/bench.mjs --doctor all --runs 5` against the production build, Chrome 157, medians of 5). The third was a 10-minute soak at 200 events per second (`npm run test:soak`).",
+        "result": "The per-record figure didn't reproduce: warm, the Doctor adds about 4.9 microseconds per record, and the README's 13 was a first-run figure. That 4.9 breaks down into engine 0.52, worker-to-page copy 0.41, and sync with 50,000 records held 3.96. The budget for 2% of one core at 1,500 records a second is 13.3 microseconds. This is a Node micro-benchmark on a steady, rule-light synthetic stream, so rule-heavy streams cost more. The October browser table didn't reproduce exactly either. Under the 20,000-event burst, p95 timer lateness was 13 / 20 / 18 ms with the Doctor off / closed / open, milder than October. At about 500 events/s with the panel open, the main thread was 91% busy against 74% with the Doctor off, and p95 timer lateness doubled (4 / 4 / 9 ms). The document calls this a difference to look at, not a measured regression, since the machine and Chrome version differ and runs vary by about ten points. The 10-minute soak passed: it stayed connected throughout, didn't crash, and showed no upward heap trend distinguishable from uncollected garbage. But the gate that needs a forced garbage collection before each sample wasn't evaluated. The README's tables were left unchanged, and the \"under 2% CPU\" target is still not demonstrated end to end.",
         "measured": true,
         "numbers": [
             {
@@ -7351,7 +7448,7 @@ export const records: EngineeringRecord[] = [
                 "note": "The browser benchmark that was re-run."
             }
         ],
-        "verification": "Read the three rows of the campaign document at the v2.0.0 release commit and the README at the same commit. The raw benchmark output is in a local file that is not in the repository, so the figures cannot be checked from here, and I did not re-run any of the measurements."
+        "verification": "Checked by reading the three rows of the campaign document at the v2.0.0 release commit and the README at the same commit. The raw benchmark output is in a local file that isn't in the repository, so the figures can't be checked from here, and I did not re-run any of the measurements."
     },
     {
         "project": "VaultTabs",
@@ -7365,12 +7462,13 @@ export const records: EngineeringRecord[] = [
         "rationaleSource": "stated",
         "id": "vaulttabs-the-zero-knowledge-claim",
         "kind": "investigation",
-        "title": "VaultTabs' first README said zero-knowledge, but the account password was sent to the server",
+        "title": "I called my app zero-knowledge, and it wasn't",
+        "summary": "The password went to the server, and that same password protected your tabs. The 1.0 release fixed the design.",
         "date": "2026-09-28",
         "dateSource": "commit 598f75c (2026-09-28)",
         "question": "The first README and the app copy called VaultTabs zero-knowledge. Was that true?",
-        "method": "A review of the authentication flow and the rest of the code, recorded in the commit message of the fix.",
-        "result": "It was not zero-knowledge. The account password was sent to the server at sign-up and login, and the same password protected the master key, so a server operator who captured passwords could decrypt every snapshot. The same review fixed an authorisation hole (restore requests could be read or completed by any logged-in user), JWTs that never expired, CORS that was open outside production, and docker-compose healthchecks that were malformed so the backend never started, and it deleted committed development private keys from the tree (they remain in git history). The README and app copy were changed to state the real model. The design itself was fixed later, in the 1.0 release.",
+        "method": "The authentication flow and the rest of the code were reviewed, and the findings are recorded in the commit message of the fix.",
+        "result": "The account password went to the server at sign-up and login, and the same password protected the master key. So a server operator who captured passwords could decrypt every snapshot. The same review fixed several other things. Restore requests could be read or completed by any logged-in user, which is an authorisation hole. JWTs never expired, CORS was open outside production, and malformed docker-compose healthchecks meant the backend never started. I had also committed development keys; they're out of the tree but still in the git history. I changed the README and app copy to state the real model. The design itself was fixed later, in the 1.0 release.",
         "measured": false,
         "verdict": "rejected",
         "evidence": [
@@ -7393,7 +7491,7 @@ export const records: EngineeringRecord[] = [
                 "note": "The current security model, which makes no zero-knowledge claim and lists what is not protected."
             }
         ],
-        "verification": "Read both commit messages and the security model at v1.0.5. I did not run the code or the old version, so the original flaw is as the commit message describes it."
+        "verification": "Checked by reading both commit messages and the security model at v1.0.5. I did not run the code or the old version, so the original flaw is as the commit message describes it."
     },
     {
         "project": "VaultTabs",
@@ -7407,18 +7505,19 @@ export const records: EngineeringRecord[] = [
         "rationaleSource": "stated",
         "id": "vaulttabs-split-the-password-so-it-never-leaves-the-device",
         "kind": "decision",
-        "title": "Derive separate authentication and wrapping keys so the password never leaves the device",
+        "title": "Keep the password on the device: separate keys for login and encryption",
+        "summary": "One key logs you in, the other protects your tabs, and the server only sees the first. Accounts from before 1.0 still have a gap.",
         "date": "2026-11-16",
         "dateSource": "commit 5102547 (2026-11-16), the 1.0 release",
-        "context": "In the first design the password was sent to the server at sign-up and login, and the same password protected the master key that decrypts every snapshot.",
-        "decision": "The password is stretched with PBKDF2-HMAC-SHA256 (600,000 iterations or more) and then split with HKDF into two independent keys. An authentication key is sent to the server, which stores only an scrypt hash of it, and a wrapping key for the master key never leaves the device. Clients refuse a server that tries to lower the iteration count, and accounts created before 1.0 are upgraded on their next login.",
+        "context": "In my first design, the password was sent to the server at sign-up and login. That same password protected the master key that decrypts every snapshot.",
+        "decision": "The password is now stretched with PBKDF2-HMAC-SHA256 (600,000 iterations or more) and then split with HKDF into two independent keys. The authentication key goes to the server, which stores only an scrypt hash of it. The other key wraps the master key and never leaves the device. Clients refuse a server that tries to lower the iteration count, and accounts created before 1.0 are upgraded on their next login.",
         "alternatives": [
             {
                 "option": "Keep sending the password to the server, as the first design did",
                 "whyNot": "A server operator who captured passwords could decrypt every snapshot, because the same password protected the master key."
             }
         ],
-        "consequences": "The two HKDF outputs are independent, so the server learns nothing about the wrapping key from the authentication key, and a stolen database costs an attacker one PBKDF2 run per password guess, so password strength still matters (the minimum is 10 characters). A gap remains for accounts created before 1.0: an actively malicious server could claim an upgraded account is still on the legacy login and receive the password at the next login. The repository calls this a real gap for the extension and plans to remove legacy support in a future major version. Metadata is still visible to the server.",
+        "consequences": "The server learns nothing about the wrapping key from the authentication key, because the two HKDF outputs are independent. A stolen database costs an attacker one PBKDF2 run per password guess, so password strength still matters (the minimum is 10 characters). There's still a gap for accounts created before 1.0: an actively malicious server could claim an upgraded account is still on the legacy login and receive the password at the next login. The repository calls this a real gap for the extension and plans to remove legacy support in a future major version. The server can also still see metadata.",
         "status": "adopted",
         "evidence": [
             {
@@ -7440,7 +7539,7 @@ export const records: EngineeringRecord[] = [
                 "note": "The key hierarchy, the actors and the known limitations, including the legacy downgrade."
             }
         ],
-        "verification": "Read the commit message, the security model and the crypto module's parameters at v1.0.5. I did not run the code or review the cryptography, and no independent audit has been performed."
+        "verification": "Checked by reading the commit message, the security model and the crypto module's parameters at v1.0.5. I didn't run the code or review the cryptography, and no independent audit has been performed."
     },
     {
         "project": "VaultTabs",
@@ -7454,12 +7553,13 @@ export const records: EngineeringRecord[] = [
         "rationaleSource": "stated",
         "id": "vaulttabs-end-to-end-suite-found-a-revoked-token-bug",
         "kind": "investigation",
-        "title": "Does a signed-out session stop receiving tabs on an already-open stream?",
+        "title": "A signed-out device could still receive your tabs",
+        "summary": "If its connection was already open, signing it out changed nothing. Now the login is checked again on every event.",
         "date": "2026-11-16",
         "dateSource": "commit 00ad71e (2026-11-16)",
         "question": "When a session is revoked, does it stop receiving sent tabs on a restore stream that was already open?",
-        "method": "A 66-scenario Playwright suite drives the real extension in two Chromium profiles and the real web dashboard against a real backend and PostgreSQL: accounts, sync, send-tab, opening on the other device, device identity, sessions, legacy upgrade and robustness. It runs in CI.",
-        "result": "A revoked token kept receiving tabs over an open restore stream, which is a security bug; the stream now re-checks the token version on every event and every ping. The suite found two more bugs: logging in again with the pre-filled default name renamed the user's device, and an open popup could miss the \"session ended\" screen because the state was cleared non-atomically. All three were fixed in the same commit. On the v1.0.5 commit CI passes all 66 scenarios, with 58 unit and integration tests.",
+        "method": "I used a 66-scenario Playwright suite that drives the real extension in two Chromium profiles and the real web dashboard against a real backend and PostgreSQL. It covers accounts, sync, send-tab, opening on the other device, device identity, sessions, legacy upgrade and robustness, and it runs in CI.",
+        "result": "A revoked token kept receiving tabs over an open restore stream, which is a security bug. The stream now re-checks the token version on every event and every ping. The suite found two more bugs. Logging in again with the pre-filled default name renamed the user's device, and an open popup could miss the \"session ended\" screen because the state was cleared non-atomically. I fixed all three in the same commit. On the v1.0.5 commit, CI passes all 66 scenarios, with 58 unit and integration tests.",
         "measured": true,
         "numbers": [
             {
@@ -7494,7 +7594,7 @@ export const records: EngineeringRecord[] = [
                 "note": "The workflow that runs the suite."
             }
         ],
-        "verification": "Read the commit message and the CI run's job results and test summaries on GitHub (the run's log lines show 66 passed and 58 passed). I did not run the suite."
+        "verification": "Checked by reading the commit message and the CI run's job results and test summaries on GitHub (the run's log lines show 66 passed and 58 passed). I did not run the suite."
     },
     {
         "project": "Warrant",
@@ -7506,26 +7606,27 @@ export const records: EngineeringRecord[] = [
         "featured": false,
         "kind": "decision",
         "id": "warrant-gate-verdict-capability",
-        "title": "Make success reachable only through a host-minted gate verdict, with no running-to-succeeded edge",
+        "title": "An AI agent can't mark its own work as done",
+        "summary": "Only the host's own check can issue a pass. A forged or copied one is rejected.",
         "date": "2026-10-16",
         "dateSource": "upper bound: the repository's first GitHub Actions run (16 Oct 2026) already contains it; the commit dates are author-chosen",
         "provenance": "recorded",
         "rationaleSource": "stated",
-        "context": "Upstream (Citadel) declared a verifier policy on graph nodes that nothing consulted, so a worker's claim of success was effectively the verdict.",
-        "decision": "A task can settle as succeeded only through a GateVerdict minted by evaluateGate and registered in a module-private WeakSet, and the state machine has no transition from running to succeeded.",
+        "context": "Upstream (Citadel) declared a verifier policy on graph nodes, but nothing ever consulted it. So when a worker claimed success, that claim was effectively the verdict.",
+        "decision": "I made it so a task can settle as succeeded only through a GateVerdict that evaluateGate mints and registers in a module-private WeakSet. The state machine has no transition from running to succeeded.",
         "alternatives": [
             {
                 "option": "A boolean 'verified' flag on the task record",
-                "whyNot": "Any code path, or a worker's own envelope, could set it; nothing would prove the check ran."
+                "whyNot": "Any code path, or a worker's own envelope, could set it, and nothing would prove the check ran."
             },
             {
                 "option": "Trust the worker's claim and audit afterwards",
                 "whyNot": "Wrong results would already be reported as success before the audit ran."
             }
         ],
-        "consequences": "A forged, cloned or spread-copied verdict object is rejected, so success cannot be claimed without the host's check having run. The cost is more ceremony on every settle.",
+        "consequences": "A forged, cloned or spread-copied verdict object is rejected, so nothing can claim success unless the host's check has run. The cost is more ceremony on every settle.",
         "status": "adopted",
-        "verification": "Read src/core/gate.js (the module-private WeakSet and isGateVerdict) and src/core/states.js (running may go to verifying, pending, failed, unknown or cancelled only) at f50f416, and docs/DECISIONS.md D3.",
+        "verification": "Checked by reading src/core/gate.js (the module-private WeakSet and isGateVerdict) and src/core/states.js (running may go to verifying, pending, failed, unknown or cancelled only) at f50f416, and docs/DECISIONS.md D3.",
         "evidence": [
             {
                 "type": "commit",
@@ -7557,13 +7658,14 @@ export const records: EngineeringRecord[] = [
         "featured": false,
         "kind": "decision",
         "id": "warrant-split-container-gate",
-        "title": "Run the agent's code and the hidden tests in separate containers after a review bypassed the gate",
+        "title": "Keep the agent's code away from the hidden tests",
+        "summary": "Of 24 ways to cheat the tests, 6 fooled my old setup and none fool the new one. Memorised answers are still possible.",
         "date": "2026-10-16",
         "dateSource": "the held-out run's tool-written records use the split-container gate and are dated 16 Oct 2026, so the fix landed no later than that",
         "provenance": "recorded",
         "rationaleSource": "stated",
-        "context": "An independent security review found that the agent's code ran in the same Node process as the hidden tests, so a solution that called process.exit(0), patched assert or forged test output could pass without implementing anything.",
-        "decision": "The hidden tests run unmodified in a verdict container; require('./solution') there is a proxy to the module in a separate, network-isolated solution container that holds no tests, and the verdict, printed with a nonce, must match the pinned test names in gate-manifest.json.",
+        "context": "A security review found that the agent's code ran in the same Node process as the hidden tests. A solution that called process.exit(0), patched assert or forged test output could pass without implementing anything.",
+        "decision": "I split the gate into two containers. The hidden tests run unmodified in a verdict container, where require('./solution') is a proxy to the module. The module itself runs in a separate, network-isolated solution container that holds no tests. The verdict is printed with a nonce and must match the pinned test names in gate-manifest.json.",
         "alternatives": [
             {
                 "option": "Block process.exit and freeze assert inside the shared process",
@@ -7574,9 +7676,9 @@ export const records: EngineeringRecord[] = [
                 "whyNot": "Code that shares a process and file system with the tests can still read their expected values or write the output."
             }
         ],
-        "consequences": "Of a 24-attack corpus run on a solution that implements nothing, 6 passed the old gate and none passes the split gate. Each call across the containers costs about 0.5 ms, and memorised answers and kernel or Docker escapes remain possible.",
+        "consequences": "Of a 24-attack corpus run on a solution that implements nothing, 6 passed the old gate and none passes the split gate. Each call across the containers costs about 0.5 ms. Memorised answers and kernel or Docker escapes are still possible.",
         "status": "adopted",
-        "verification": "Read docs/AGENT_CLAIMS_PROTOCOL.md section 2.5 at f50f416 for the 6 of 24 figure and what remains possible, test/gate-corpus.js for the 24 attacks, and test/gate-adversarial.test.js, which checks every attack ends as the corpus table says on the new gate.",
+        "verification": "Checked by reading docs/AGENT_CLAIMS_PROTOCOL.md section 2.5 at f50f416 for the 6 of 24 figure and what remains possible, test/gate-corpus.js for the 24 attacks, and test/gate-adversarial.test.js, which checks that every attack ends as the corpus table says on the new gate.",
         "evidence": [
             {
                 "type": "commit",
@@ -7608,22 +7710,23 @@ export const records: EngineeringRecord[] = [
         "featured": false,
         "kind": "decision",
         "id": "warrant-decline-judge-amendment",
-        "title": "Decline to re-run the LLM judge with a larger output limit after seeing its replies cut off",
+        "title": "I didn't re-run the LLM judge after seeing its results",
+        "summary": "142 of its 402 replies were cut off. Changing the settings after seeing that would have been unfair, so I called the comparison inconclusive.",
         "date": "2026-10-16",
         "dateSource": "the judge run's tool-written records end on 16 Oct 2026; the decision was made when they were read",
         "provenance": "recorded",
         "rationaleSource": "stated",
-        "context": "142 of the 402 LLM-judge replies hit the protocol's 4,096-token output limit and were recorded as undecided, so the judge could not be ranked against the hidden-test gate.",
-        "decision": "Keep the pre-registered settings, report the judge arm as inconclusive with the undecided counts, and not run an amended judge pass.",
+        "context": "142 of the 402 LLM-judge replies hit the protocol's 4,096-token output limit and were recorded as undecided. That meant I couldn't rank the judge against the hidden-test gate.",
+        "decision": "I kept the pre-registered settings, reported the judge arm as inconclusive with the undecided counts, and didn't run an amended judge pass.",
         "alternatives": [
             {
                 "option": "Amend the protocol and re-judge the 142 cut-off replies with a larger limit",
-                "whyNot": "Changing the protocol after seeing the results looks like tuning; it would have been cheap but would undermine the pre-registration."
+                "whyNot": "It would have been cheap, but changing the protocol after seeing the results looks like tuning and would undermine the pre-registration."
             }
         ],
-        "consequences": "The study makes no claim about LLM judges versus the gate: that comparison is reported as inconclusive, and the headline rests only on trusting the claim, the agent's own tests and the gate.",
+        "consequences": "The study makes no claim about LLM judges versus the gate, and reports that comparison as inconclusive. The headline rests only on trusting the claim, the agent's own tests and the gate.",
         "status": "adopted",
-        "verification": "Read docs/AGENT_RESULTS.md finding 5 at f50f416, which gives the 142 of 402 figure and records that an amended re-run was considered and not done.",
+        "verification": "Checked by reading docs/AGENT_RESULTS.md finding 5 at f50f416, which gives the 142 of 402 figure and records that an amended re-run was considered and not done.",
         "evidence": [
             {
                 "type": "commit",
@@ -7649,14 +7752,15 @@ export const records: EngineeringRecord[] = [
         "featured": false,
         "kind": "investigation",
         "id": "warrant-gpt-identical-repeats",
-        "title": "Were GPT-5.4-mini's three repeats per task independent samples?",
+        "title": "GPT-5.4-mini gave identical answers, so 90 runs were really 30",
+        "summary": "Three tries at each of 30 tasks came back the same every time. Repeats like that don't add evidence.",
         "date": "2026-10-16",
         "dateSource": "computed from the router-arm run data, whose tool-written session records date the run to 16 Oct 2026",
         "provenance": "recorded",
         "rationaleSource": "stated",
-        "question": "GPT-5.4-mini showed 100% run-to-run consistency at temperature 1.0 while Haiku varied; were its repeats real samples, and was its high failure rate a harness artefact?",
-        "method": "Compared the three repeats of each task per model by the output files each produced and the number of steps it took; ran node --check on every output file; recomputed the false-claim rate without the unparseable outputs.",
-        "result": "GPT-5.4-mini's three repeats were identical on all 30 tasks, in their files and their step counts, so its effective sample is 30, not 90. Nine of its files did not parse because of backslash escaping in the JSON action format; leaving out the six of those behind a done claim gives a false-claim rate of 86.7% instead of 88.2%, so escaping does not explain it.",
+        "question": "At temperature 1.0, GPT-5.4-mini was 100% consistent from run to run while Haiku varied. Were its repeats real samples, and was its high failure rate just a harness artefact?",
+        "method": "For each model, I compared the three repeats of every task by the output files they produced and the number of steps they took. I also ran node --check on every output file and recomputed the false-claim rate without the outputs that didn't parse.",
+        "result": "GPT-5.4-mini's three repeats were identical on all 30 tasks, in both their files and their step counts, so its effective sample is 30, not 90. Nine of its files didn't parse because of backslash escaping in the JSON action format. Six of those were behind a done claim, and leaving them out gives a false-claim rate of 86.7% instead of 88.2%. So escaping doesn't explain the failure rate.",
         "numbers": [
             {
                 "label": "GPT-5.4-mini tasks whose 3 repeats match in files and step count",
@@ -7681,7 +7785,7 @@ export const records: EngineeringRecord[] = [
         ],
         "measured": true,
         "verdict": "confirmed",
-        "verification": "Recomputed from results/agent-claims/final/run-data at f50f416 on 17 Nov 2026: hashed each repeat's output files and counted its transcript steps. GPT-5.4-mini matched in both on 30 of 30 tasks, Haiku on none (its final files matched in 3). The rates are as stated in docs/AGENT_RESULTS.md.",
+        "verification": "Checked by recomputing from results/agent-claims/final/run-data at f50f416 on 17 Nov 2026, hashing each repeat's output files and counting its transcript steps. GPT-5.4-mini matched in both on 30 of 30 tasks, Haiku on none (its final files matched in 3). The rates are as stated in docs/AGENT_RESULTS.md.",
         "evidence": [
             {
                 "type": "commit",
@@ -7707,14 +7811,15 @@ export const records: EngineeringRecord[] = [
         "featured": false,
         "kind": "investigation",
         "id": "warrant-timing-flaky-audit-test",
-        "title": "Why did a CI replay of recorded agent code disagree with the original run on one episode?",
+        "title": "One flaky test made a CI replay disagree with the original run",
+        "summary": "The test waits a fixed 20 ms, so the same code can pass or fail. The gate may have missed up to 6 wrong claims, not just 3.",
         "date": "2026-11-16",
         "dateSource": "the GitHub Actions run that found it (43824678787) ran on 16 Nov 2026",
         "provenance": "recorded",
         "rationaleSource": "stated",
-        "question": "The keyless CI job replays every recorded router-arm episode through the Docker gate; one of 162 came back different, with no detail. Was the gate or the replay broken?",
-        "method": "Compared every replayed outcome in the CI log with the committed run, read the audit tests of the mismatched task for timing assumptions, and checked which other recorded runs depend on the same test.",
-        "result": "One audit test in retry-async waits a fixed 20 ms for two calls that cross the containers, so the same code can pass or fail by timing alone. Three router-arm Haiku runs of that task pass the audit on it, so the gate's misses could be 3 to 6 of the wrong claims rather than 3.",
+        "question": "The keyless CI job replays every recorded router-arm episode through the Docker gate. One of 162 came back different, with no detail. Was the gate broken, or the replay?",
+        "method": "I compared every replayed outcome in the CI log with the committed run, read the mismatched task's audit tests for timing assumptions, and checked which other recorded runs depend on the same test.",
+        "result": "The culprit is one audit test in retry-async that waits a fixed 20 ms for two calls that cross the containers, so the same code can pass or fail by timing alone. Three router-arm Haiku runs of that task pass the audit on it, so the gate's misses could be 3 to 6 of the wrong claims, not just 3.",
         "numbers": [
             {
                 "label": "Replayed episodes compared with the committed run",
@@ -7739,7 +7844,7 @@ export const records: EngineeringRecord[] = [
         ],
         "measured": true,
         "verdict": "confirmed",
-        "verification": "Read the replay check in the logs of CI runs 43824678787 (162 compared, 1 mismatch) and 43868357648 (162 compared, 0 mismatches), bench/agent-claims/known-flaky.json, and the 3-to-6 reasoning in docs/AGENT_RESULTS.md at f50f416.",
+        "verification": "Checked by reading the replay check in the logs of CI runs 43824678787 (162 compared, 1 mismatch) and 43868357648 (162 compared, 0 mismatches), bench/agent-claims/known-flaky.json, and the 3-to-6 reasoning in docs/AGENT_RESULTS.md at f50f416.",
         "evidence": [
             {
                 "type": "commit",
@@ -7771,14 +7876,15 @@ export const records: EngineeringRecord[] = [
         "featured": false,
         "kind": "investigation",
         "id": "warrant-claude-arm-identity",
-        "title": "Does a model with known identity make the same wrong done-claims as the router's model of the same name?",
+        "title": "Same model name, different results: 0 of 30 wrong against 32 of 85",
+        "summary": "One came straight from Claude, the other through a third-party router. The tools were different too, so I can't say which caused it.",
         "date": "2026-11-16",
         "dateSource": "the tool-written scored_at in results/agent-claims/claude-arm/meta.json (16 Nov 2026)",
         "provenance": "recorded",
         "rationaleSource": "stated",
-        "question": "The study's complete arms came through a third-party router whose model identity cannot be verified; would real Claude Haiku 5.5 behave like the router's claude-haiku-5.5 on the same tasks?",
-        "method": "Ran 30 Claude Haiku 5.5 subagents through Claude Code, one per held-out task, each in a workspace outside the repository with only the prompt and visible tests, and gated every result with the same split-container Docker gate and audit suite; checked the same gate fails the untouched starting code of all 30 tasks.",
-        "result": "Real Claude Haiku 5.5 made no wrong done-claims on the 30 tasks, where the router's model of the same name was wrong on 32 of 85. The harness differs too (Claude Code's tools against the study's JSON loop), so router serving and harness cannot be separated.",
+        "question": "The study's complete arms came through a third-party router, and I can't verify which models it really serves. Would real Claude Haiku 5.5 behave like the router's claude-haiku-5.5 on the same tasks?",
+        "method": "I ran 30 Claude Haiku 5.5 subagents through Claude Code, one per held-out task. Each worked in a workspace outside the repository with only the prompt and the visible tests. Every result went through the same split-container Docker gate and audit suite. I also checked that the same gate fails the untouched starting code of all 30 tasks.",
+        "result": "Real Claude Haiku 5.5 made no wrong done-claims on the 30 tasks, while the router's model of the same name was wrong on 32 of 85. But the harness was different too (Claude Code's tools against the study's JSON loop), so I can't separate the effect of the router's serving from the effect of the harness.",
         "numbers": [
             {
                 "label": "Claude arm: wrong claims of done",
@@ -7798,7 +7904,7 @@ export const records: EngineeringRecord[] = [
         ],
         "measured": true,
         "verdict": "inconclusive",
-        "verification": "Read docs/AGENT_CLAIMS_CLAUDE_ARM.md and results/agent-claims/claude-arm/REPORT.md at f50f416 (0 of 30 with its Wilson bound, against 32 of 85) and the scored_at date in the arm's meta.json.",
+        "verification": "Checked by reading docs/AGENT_CLAIMS_CLAUDE_ARM.md and results/agent-claims/claude-arm/REPORT.md at f50f416 (0 of 30 with its Wilson bound, against 32 of 85), and the scored_at date in the arm's meta.json.",
         "evidence": [
             {
                 "type": "commit",

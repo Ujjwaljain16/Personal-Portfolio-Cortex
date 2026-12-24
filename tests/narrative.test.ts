@@ -68,17 +68,20 @@ describe("Now section", () => {
             if (!item.href || /^https:\/\//.test(item.href)) continue;
             const [path, anchor] = item.href.split("#");
             if (path.startsWith("/projects/")) expect(projectIds.has(path.split("/")[2]), item.href).toBe(true);
-            if (anchor) expect(getRecord(anchor), item.href).toBeDefined();
+            if (path === "/") expect(anchor, item.href).toBe("open-source");
+            else if (anchor) expect(getRecord(anchor), item.href).toBeDefined();
         }
     });
 });
 
 describe("takeaway", () => {
-    it("returns one short sentence for every record", () => {
+    it("is short and does not repeat the start of the body", () => {
         for (const r of records) {
             const t = takeaway(r);
             expect(t.length, r.id).toBeGreaterThan(10);
             expect(t.length, r.id).toBeLessThanOrEqual(221);
+            const body = (r.kind === "decision" ? r.consequences : r.result) ?? "";
+            expect(body.startsWith(t.slice(0, 40)), `${r.id} repeats its body`).toBe(false);
         }
     });
 });

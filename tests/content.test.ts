@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { SITE_URL } from "@/lib/site";
 import { projects, featuredProjects, alsoBuilt, getProject } from "@/data/projects";
 import { records, decisions, investigations, getRecord } from "@/data/records";
 import { deployments } from "@/data/deployments";
 import { BLOG_POSTS } from "@/data/blogPosts";
+import { mergedPRs, openPRs } from "@/data/openSource";
+import { measurements } from "@/data/work";
 import { buildSearchIndex } from "@/lib/searchIndex";
 
 const publicDir = join(process.cwd(), "public");
@@ -23,11 +26,11 @@ describe("projects", () => {
         }
     });
 
-    it("reference screenshots that exist and have alt text", () => {
+    it("have demo files that exist", () => {
         for (const p of projects) {
-            for (const img of p.gallery?.items ?? []) {
-                expect(existsSync(join(publicDir, img.src)), `${p.id}: ${img.src}`).toBe(true);
-                expect(img.alt.length).toBeGreaterThan(20);
+            for (const d of [p.demo, ...(p.moreDemos ?? [])]) {
+                if (!d) continue;
+                for (const file of [d.mp4, d.webm, d.poster]) if (file) expect(existsSync(join(publicDir, file)), `${p.id}: ${file}`).toBe(true);
             }
         }
     });
@@ -59,7 +62,7 @@ describe("projects", () => {
         for (const stale of [/paused/i, /shadow mode (currently )?returns/i, /behind feature flags/i, /backend offline/i, /gaps\.md/i]) expect(text).not.toMatch(stale);
         // records that describe the deleted stack must say they were superseded
         expect(getRecord("ml-rewrite-rejected-then-two-stage-reintroduced")?.status).toBe("superseded");
-        expect(getRecord("golden-gate-measures-what")?.result).toContain("Later change (4446a9a");
+        expect(getRecord("golden-gate-measures-what")?.result).toMatch(/later deleted along with the stack they guarded \(4446a9a/);
     });
 
     it("every alsoBuilt entry names a project that is not also a full page", () => {
@@ -139,8 +142,8 @@ describe("search index", () => {
         expect(new Set(index.map((e) => e.id)).size).toBe(index.length);
     });
 
-    it("covers every project, post and record", () => {
-        expect(index.length).toBe(projects.length + BLOG_POSTS.length + records.length);
+    it("covers every project, result, post, record and pull request", () => {
+        expect(index.length).toBe(projects.length + measurements.length + BLOG_POSTS.length + records.length + mergedPRs.length + openPRs.length);
     });
 
     it("sends a migrated post straight to Medium instead of the page that just redirects", () => {
@@ -171,7 +174,7 @@ describe("sitemap", () => {
     it("does not list a post that redirects away to Medium", async () => {
         const { default: sitemap } = await import("@/app/sitemap");
         const urls = sitemap().map((e) => e.url);
-        for (const p of BLOG_POSTS.filter((p) => p.migratedTo)) expect(urls, p.slug).not.toContain(`https://ujjwaljain.vercel.app/blogs/${p.slug}`);
-        for (const p of BLOG_POSTS.filter((p) => !p.migratedTo)) expect(urls, p.slug).toContain(`https://ujjwaljain.vercel.app/blogs/${p.slug}`);
+        for (const p of BLOG_POSTS.filter((p) => p.migratedTo)) expect(urls, p.slug).not.toContain(`${SITE_URL}/blogs/${p.slug}`);
+        for (const p of BLOG_POSTS.filter((p) => !p.migratedTo)) expect(urls, p.slug).toContain(`${SITE_URL}/blogs/${p.slug}`);
     });
 });

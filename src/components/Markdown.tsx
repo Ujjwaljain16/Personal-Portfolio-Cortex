@@ -35,7 +35,7 @@ function makeComponents(variant: Variant, shiftHeadings: boolean): Components {
     return {
         h1: ({ children }) => <h2 className={cn("font-semibold text-foreground", article ? "text-xl mt-10 mb-3" : "text-[15px] mt-3")}>{children}</h2>,
         h2: ({ children }) => <h2 className={cn("font-semibold text-foreground", article ? "text-xl mt-10 mb-3" : "text-[15px] mt-3")}>{children}</h2>,
-        h3: ({ children }) => <H3 className={cn("font-medium text-foreground", article ? "text-lg mt-8 mb-2" : "text-[13px] uppercase tracking-wider mt-3")}>{children}</H3>,
+        h3: ({ children }) => <H3 className={cn("font-medium text-foreground", article ? "text-lg mt-8 mb-2" : "text-[14px] mt-3")}>{children}</H3>,
         h4: ({ children }) => <H4 className="font-medium text-foreground mt-4 mb-1">{children}</H4>,
         p: ({ children }) => <p className={cn("text-(--text-secondary)", text, article ? "my-4" : "my-1.5")}>{children}</p>,
         ul: ({ children }) => <ul className={cn("list-disc pl-6 text-(--text-secondary) space-y-1.5", text, article ? "my-4" : "my-1.5")}>{children}</ul>,
@@ -49,7 +49,7 @@ function makeComponents(variant: Variant, shiftHeadings: boolean): Components {
         ),
         a: ({ href, children }) => <Anchor href={href}>{children}</Anchor>,
         pre: ({ children }) => (
-            <pre className="my-5 overflow-x-auto rounded-lg border border-(--border-default) bg-(--bg-surface-2) p-4 text-[13px] leading-relaxed font-mono text-(--text-secondary)">
+            <pre className="my-5 overflow-x-auto border border-(--border-default) bg-(--bg-surface-2) p-4 text-[14px] leading-relaxed font-mono text-(--text-secondary)">
                 {children}
             </pre>
         ),

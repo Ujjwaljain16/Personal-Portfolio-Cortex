@@ -2,7 +2,7 @@ import { google } from "@ai-sdk/google";
 import { z } from "zod";
 import { checkRateLimit, getClientId } from "@/lib/rate-limit";
 import { askWiki } from "@/lib/wiki";
-import { friendlyStreamError, streamWithFallback } from "@/lib/answer";
+import { friendlyStreamError, NoAnswerError, streamWithFallback } from "@/lib/answer";
 import { selectCorpus } from "@/lib/corpus";
 import { buildWikiQuestion, pickRepos } from "@/lib/askRouting";
 import { buildSystemPrompt, type NotesStatus } from "@/lib/askPrompt";
@@ -53,6 +53,7 @@ type ErrorCode =
     | "question_too_long"
     | "conversation_too_long"
     | "upstream_unavailable"
+    | "busy"
     | "server_error";
 
 const ERROR_MESSAGES: Record<ErrorCode, string> = {
@@ -62,6 +63,7 @@ const ERROR_MESSAGES: Record<ErrorCode, string> = {
     question_too_long: `Please keep your question under ${MAX_QUESTION_CHARS} characters.`,
     conversation_too_long: "This conversation has gotten long. Start a new conversation to continue.",
     upstream_unavailable: "The engineering record is temporarily unavailable. Please try again shortly.",
+    busy: "The AI service is busy right now. Please try again in a moment.",
     server_error: "Something went wrong. Please try again.",
 };
 
@@ -211,7 +213,7 @@ export async function POST(req: Request) {
             {
                 system,
                 messages: [{ role: "user", content: userContent }],
-                temperature: 0.3,
+                temperature: 0.1,
                 maxOutputTokens: MAX_OUTPUT_TOKENS,
                 providerOptions: { google: { thinkingConfig: { thinkingBudget: THINKING_BUDGET } } },
                 abortSignal: deadlineSignal,
@@ -225,6 +227,6 @@ export async function POST(req: Request) {
         });
     } catch (err) {
         logError("handler", err);
-        return errorResponse(500, "server_error");
+        return err instanceof NoAnswerError ? errorResponse(503, "busy") : errorResponse(500, "server_error");
     }
 }
