@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { renderCard, OG_SIZE } from "@/lib/ogCard";
 import { getProject, projects } from "@/data/projects";
-import { measurementFor, remaining } from "@/data/work";
+import { archive, measurementFor, remaining } from "@/data/work";
 
 export const alt = "Project by Ujjwal Jain";
 export const size = OG_SIZE;
@@ -16,5 +16,5 @@ export default async function Image({ params }: { params: Promise<{ id: string }
     const project = getProject(id);
     if (!project) notFound();
     const m = measurementFor(id);
-    return renderCard({ title: project.name, subtitle: project.tagline, metric: project.headline, projectId: id, left: m && remaining(m) });
+    return renderCard({ title: project.name, subtitle: archive[project.id]?.line ?? project.tagline, metric: project.headline, projectId: id, left: m && remaining(m) });
 }

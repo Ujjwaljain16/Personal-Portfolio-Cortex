@@ -8,7 +8,7 @@ import { pageMetadata } from "@/lib/seo";
 
 export const metadata = pageMetadata({
     title: "Projects",
-    description: "Projects with the evidence behind each claim and what isn't done yet: databases, protocols, data pipelines and AI systems.",
+    description: "Projects by Ujjwal Jain: databases, protocols, data pipelines and AI systems, each with its results and limits.",
     path: "/projects",
 });
 
@@ -20,8 +20,7 @@ export default function ProjectsPage() {
             <header className="archive-head split">
                 <h1 className="page-title">Work</h1>
                 <p className="lead">
-                    Everything I&apos;ve built that&apos;s worth reading about, with the evidence behind each claim and what isn&apos;t done yet. Several were
-                    course, team or hackathon work, and each page says which.
+                    Everything I&apos;ve built that&apos;s worth a look. Some were course, team or hackathon projects, and each page says so.
                 </p>
             </header>
 

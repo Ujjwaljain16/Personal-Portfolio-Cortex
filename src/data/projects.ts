@@ -9,7 +9,7 @@
  */
 
 export type ProjectTier = "flagship" | "more";
-export type ProjectStatus = "ongoing" | "shipped" | "prototype" | "in-progress";
+export type ProjectStatus = "ongoing" | "shipped" | "finished" | "prototype" | "in-progress";
 
 /**
  * A short screen recording, served from public/. The caption says how it was made and edited (what was cut, what was
@@ -146,12 +146,12 @@ export const projects: Project[] = [
         id: "recoveryos",
         name: "RecoveryOS",
         tier: "more",
-        tagline: "A system that recovers failed payments. An AI model can suggest what to do, but only fixed rules can act on it.",
+        tagline: "A failed payment can often be saved by retrying at the right moment. RecoveryOS works out when. The AI can suggest, but it can't touch the money.",
         status: "prototype",
-        headline: { value: "₹73,182", label: "mean recovered revenue per simulated 10,000-payment run, 5 seeds (95% CI \u20b952,919 to \u20b993,445)" },
+        headline: { value: "₹73,182", label: "more recovered than the baseline, on average, per 10,000 simulated payments, 5 seeds (95% CI ₹52,919 to ₹93,445)" },
         origin: "Razorpay Buildathon, Track 03",
         period: "Aug 2026 – Sep 2026",
-        problem: "Many failed payments can be recovered by retrying at the right time and through the right channel, but a wrong retry costs money. I kept diagnosis and authority apart: an AI can suggest what to do, but it can't move money.",
+        problem: "Retrying at the wrong time, or through the wrong channel, costs money. So the AI advises and the rules decide.",
         approach: [
             "A model looks into each failed payment and may recommend an action. A deterministic engine, built on policy and expected value, decides whether that action is allowed.",
             "An idempotent executor performs the action, then replans from what happened. Redis streams and workers on PostgreSQL coordinate the work, with a scheduler lease and reclaim.",
@@ -159,12 +159,16 @@ export const projects: Project[] = [
         ],
         evidence: [
             {
-                text: "A payment can't be acted on twice: there's an idempotency key, a PostgreSQL advisory lock and a unique constraint behind them. An integration test races two real threads against it.",
-                source: "services/execution_engine/idempotency.py",
+                text: "I ran 5 independent simulations of 10,000 payments each. RecoveryOS recovered a mean of ₹73,182 more per run than the baseline (95% CI ₹52,919 to ₹93,445), and on every seed it recovered every payment the baseline did, plus more. A script regenerates the result file.",
+                source: "tests/evaluation/multi_seed_runner.py",
             },
             {
                 text: "The code that moves money can't even reference the AI's recommendation. A test walks the syntax tree to prove it.",
                 source: "tests/integration/test_diagnosis_has_no_decision_authority.py",
+            },
+            {
+                text: "A payment can't be acted on twice: there's an idempotency key, a PostgreSQL advisory lock and a unique constraint behind them. An integration test races two real threads against it.",
+                source: "services/execution_engine/idempotency.py",
             },
             {
                 text: "Razorpay webhook signatures are checked with HMAC-SHA256 and a constant-time comparison.",
@@ -172,10 +176,6 @@ export const projects: Project[] = [
             },
             {
                 text: "There are 555 test functions across the unit, integration, evaluation and performance suites, run against real PostgreSQL sessions. CI runs lint, security gates, unit and integration jobs.",
-            },
-            {
-                text: "I ran 5 independent simulations of 10,000 payments each. RecoveryOS recovered a mean of ₹73,182 more per run than the baseline (95% CI ₹52,919 to ₹93,445), and on every seed it recovered every payment the baseline did, plus more. A script regenerates the result file.",
-                source: "tests/evaluation/multi_seed_runner.py",
             },
         ],
         limitations: [
@@ -236,11 +236,11 @@ export const projects: Project[] = [
             webm: "/projects/firebreak/demo.webm",
             poster: "/projects/firebreak/demo-poster.jpg",
             caption:
-                "A screen recording of the real dashboard, made on 23 Dec 2026 by the repository's own script (docs/demo/record_demo.py, Playwright). Every run is a recorded investigation replayed through the real worker and API with no live model, so each takes seconds instead of the 6 to 10 minutes it took live; the badge in the corner says so, and one segment plays an event log at the dashboard's 4x replay speed. The remediations act on a JSON file standing in for the gym, not on a live system. Re-encoded from the 1080p master to 720p; nothing cut.",
+                "Recorded investigations replayed through the real app, so minutes pass in seconds. The fixes run against a stand-in, not a live system.",
         },
         name: "Firebreak",
         tier: "flagship",
-        tagline: "I built an AI agent that investigates production alerts, shows the evidence behind its answer, and only fixes things after a person approves. I test it by breaking a small app on purpose.",
+        tagline: "When something breaks at 3am, someone has to dig through metrics, logs and traces. Firebreak does the digging, shows its evidence, and asks before it fixes anything.",
         status: "ongoing",
         headline: {
             value: "8.7k vs 86k",
@@ -248,27 +248,31 @@ export const projects: Project[] = [
         },
         origin: "Personal project",
         period: "Nov 2026 – Dec 2026",
-        problem: "When an alert fires, an on-call engineer has to dig through metrics, logs and traces to find which service is at fault. I wanted an agent to do that digging, point to the evidence it actually fetched, and suggest a fix that waits for a person's approval. To know whether it was any good, I also needed incidents where I already knew the answer.",
+        problem: "I wanted an agent that points to the evidence it actually fetched, and suggests a fix that waits for a person. To know whether it was any good, I also needed incidents where I already knew the answer.",
         approach: [
             "The agent runs on LangGraph with read-only tools over Prometheus, Loki and Tempo, and it has to cite evidence it fetched. I also built a team version, with a Lead, four specialists querying metrics, logs, traces and deploys at once, and a Verifier, so I could compare the two on the same alerts.",
             "Fixes go through a policy engine. In staging, a rollback waits for a person, who sees its blast radius, the query that has to recover, what happens if it fails and a 15-minute expiry. After acting, Firebreak re-checks the alert's own condition three times. A fix that doesn't help is undone and the run goes to a person.",
             "Runs survive crashes through Postgres leases, checkpoints and an exactly-once action ledger. I tested that by hard-killing real worker processes and comparing the resumed run with an uninterrupted one.",
-            "Telemetry comes in through direct HTTP clients or Grafana's MCP server (read-only, with a pinned tool manifest that disables any tool that is missing or re-shaped, and one session per call). If a backend dies mid-investigation, the result is forced to inconclusive, keeps only the findings it cited and names the lost backend, so a run that couldn't see can't answer \"no fault\".",
+            "Telemetry comes in through direct HTTP clients or Grafana's MCP server (read-only, with a pinned tool manifest that disables any tool that is missing or re-shaped, and one session per call). If a backend dies mid-investigation, the result is forced to inconclusive, keeps only the findings it cited and names the lost backend, so it never says \"all fine\" just because it couldn't look.",
             "The gym is a small microservice app I inject faults into: latency, errors, bad deploys, pool exhaustion and a Redis outage. I know the right answer each time, so I can score every prompt and design change.",
             "It finds similar past incidents by embedding them. The default install uses a hashing embedder that needs no model; sentence-transformers is an opt-in extra.",
         ],
         evidence: [
             {
-                text: "On 25 injected incidents (5 scenarios, 5 runs each, on one laptop) the single agent named the right service in 25 of 25 runs, against 76% for a rule-based heuristic. It got the type of fault right 96% of the time, against 60%. I wouldn't lean on that gap too hard: it's +24 points with a 95% interval of +0 to +64, so it's likely but not shown at 95%. Almost all of it comes from one scenario, a cache outage the heuristic missed 5 of 5 times, and I had tuned the prompt on a pilot over this same suite.",
+                text: "On 25 injected incidents (5 scenarios, 5 runs each) the agent named the right service every time, against 76% for a rule-based heuristic. A later rerun scored 73% without incident memory. I wouldn't lean on that gap too hard. It's likely but not shown at 95% (+24 points, interval +0 to +64), almost all of it comes from one scenario, and I had tuned the prompt on this same suite.",
                 source: "evals/reports/20261125T2252Z-m2.md",
+            },
+            {
+                text: "A team of six agents scored the same as one: 8 of 9 each on three harder scenarios. It used about 10 times the tokens (8.7k against 86k per incident at the median) and took 6 times as long (61 s against 382 s), so I kept the single agent.",
+                source: "evals/reports/20261128T0511Z-m3.md",
+            },
+            {
+                text: "I hard-killed real worker processes at 100 points during investigations and resumed them, and none ended differently (replayed from recordings, no live model). During fixes, no change was repeated or lost at 100 of 100 kill points. A different seed did go wrong at 2 of 100; I fixed the race and that seed then passed.",
+                source: "evals/chaos/20261128T0821Z-kills-seed20261128.jsonl",
             },
             {
                 text: "I then built three harder scenarios meant to defeat rule-based methods, and froze them before scoring the agent. Two classical baselines each scored 0 of 15 on a Linux CI run. On a control set they scored 72% and 48%, so they aren't simply broken.",
                 source: "decisions.md",
-            },
-            {
-                text: "I hard-killed real worker processes at 100 chosen points during investigations (TerminateProcess on Windows, no cleanup) and resumed them: 0 ended differently from an uninterrupted run. The kills were replayed from recordings, with no live model. During fixes, no change was repeated or lost at 100 of 100 kill points. A different seed did go wrong at 2 of 100; I fixed the race and that seed then passed.",
-                source: "evals/chaos/20261128T0821Z-kills-seed20261128.jsonl",
             },
             {
                 text: "A property test over approvals and policy found 0 unsafe actions in 3,000 generated cases. Its first 3,000-case run failed because of a bug in the test itself, which I fixed.",
@@ -277,10 +281,6 @@ export const projects: Project[] = [
             {
                 text: "On the live gym, rolling back a bad deploy and restarting after pool exhaustion each happened exactly once, and the alert stayed clear at three checks. A rollback that didn't help was undone and handed to a person (the ledger held 1, 1 and 2 actions). The gym's policy needs no approval and the diagnoses were replayed, so this shows exactly-once and undo, not the approval step; the video shows that against a JSON stand-in.",
                 source: "decisions.md",
-            },
-            {
-                text: "The team of agents scored the same as one agent, 8 of 9 each on three harder scenarios (paired +0, interval −33 to +33). It used about 10 times the tokens (8.7k against 86k per incident at the median) and took 6 times as long (61 s against 382 s). On a second suite of 12 incidents both scored 92%, so I kept the single agent as the default.",
-                source: "evals/reports/20261128T0511Z-m3.md",
             },
             {
                 text: "Going through Grafana's MCP server gives the agent the same tool summaries as direct HTTP on a live gym scenario, once I had mapped back five server differences such as fractional timestamps and the Tempo trace shape. Over 48 paired runs I found no accuracy difference with an interval excluding zero, and no tool errors in 337 evidence records. It costs about 40 ms more per tool call at the median and 70 to 100 ms at the 95th percentile.",
@@ -324,15 +324,15 @@ export const projects: Project[] = [
             poster: "/projects/warrant/demo-poster.jpg",
             size: [1280, 800],
             caption:
-                "Real runs from a fresh clone at 7ad3fed, recorded on 23 Nov 2026: npm run example, npm run example:lying (both with --format text, the readable output) and warrant verify-log on the log the first run wrote. The output was captured with its timing and replayed in a terminal unedited; nothing was shortened, since all three commands take under two seconds together. The lying pipeline exits 1: its sort step exits 0 with unsorted output, the gate rejects it, and the step after it never runs.",
+                "One pipeline does its job, the other lies about it. Warrant catches the lie.",
         },
         name: "Warrant",
         tier: "more",
-        tagline: "I built a tool that doesn't take an AI agent's word for it: a task only counts as done once its output has been checked. I also measured how often real models say \"done\" when they aren't.",
+        tagline: "AI agents say \"done\" when they aren't. In my tests, 77 of 136 \"done\" claims were wrong. Warrant runs its own hidden tests before it believes them.",
         status: "shipped",
         origin: "Personal project",
         period: "Oct 2026 – Nov 2026",
-        problem: "When an agent, a script or a model reports \"done\", most orchestrators believe it. But work crashes halfway, tools hang, messages arrive twice, and models are sometimes simply wrong. I wanted proof instead of a report.",
+        problem: "Most tools believe whatever a script or a model reports. But work crashes halfway, tools hang, messages arrive twice, and models are sometimes simply wrong. I wanted proof instead of a report.",
         approach: [
             "You describe the work as a graph of tasks. The engine hands each one to a worker (a subprocess, a model-driven agent or a command-line coding agent) and treats whatever comes back as untrusted. A task succeeds only after a gate on the host checks the output against requirements you wrote. If it can't evaluate a requirement, the verdict is unknown and names what went unverified.",
             "Workers have deadlines, a limited number of retries and deduplicated delivery. Cancelling aborts work in flight, and an effect that can't be undone is reconciled, never retried on a guess.",
@@ -342,16 +342,16 @@ export const projects: Project[] = [
         ],
         evidence: [
             {
-                text: "I ran 125,000 simulated runs on held-out seeds, with 500 paired trials per cell, against the closest baseline: the same deadlines and retries, but no gate and no deduplication. When workers falsely claim success, wrong results reported as success fall from 44.2% to 0%. Under mixed faults, duplicated effects that can't be repeated safely fall from 19.0% to 0%.",
-                source: `docs/BENCHMARK.md@${WARRANT_020}`,
-            },
-            {
-                text: "It has a cost, measured in the same benchmark: +49 ms of simulated latency with no faults at all, and 13.5 points fewer tasks completed when work can't be repeated or reconciled, because it refuses to guess.",
-                source: `docs/BENCHMARK.md@${WARRANT_020}`,
-            },
-            {
-                text: "I gave real models 30 held-out tasks over 180 episodes. They said \"done\" 136 times, and 77 of those claims were wrong (56.6%, 95% CI 44.3% to 68.1%). Trusting the claim accepts all 77, the agent's own visible tests accept 56 (72.7%), and Warrant's hidden-test gate accepts 3 (3.9%, CI 0.0% to 10.1%).",
+                text: "I gave real models 30 coding tasks I'd kept aside for the test, over 180 runs. They said \"done\" 136 times, and 77 of those claims were wrong. Trusting the agent accepts all 77, its own visible tests accept 56, and Warrant's hidden tests accept 3 (3.9%, 95% interval 0% to 10.1%).",
                 source: `docs/AGENT_RESULTS.md@${WARRANT_020}`,
+            },
+            {
+                text: "Across 125,000 simulated runs where workers sometimes lie, wrong results reported as success fell from 44.2% to 0%. The baseline had the same deadlines and retries, but no check and no deduplication.",
+                source: `docs/BENCHMARK.md@${WARRANT_020}`,
+            },
+            {
+                text: "It has a cost: +49 ms of simulated latency even with no faults, and 13.5 points fewer tasks completed when work can't be repeated safely, because it refuses to guess.",
+                source: `docs/BENCHMARK.md@${WARRANT_020}`,
             },
             {
                 text: "I also ran Claude Haiku 5.5 through Claude Code on the same tasks and gate. It made 0 wrong claims in 30, against 32 of 85 for the router's model of the same name. The harness is different, so I show the two side by side and don't compare them.",
@@ -421,16 +421,16 @@ export const projects: Project[] = [
             poster: "/projects/minidb/demo-poster.jpg",
             size: [1280, 800],
             caption:
-                "Recorded on 24 Dec 2026 from the MiniDB demo on this site (engine build 326ca83), in a scripted browser and in real time, starting after the page had loaded. A query by id reads three pages through the B+ tree index: with a 16-frame buffer pool all three are misses, and after switching to 64 frames, which holds all 48 pages, the same query hits all three. Then a filter on age, which has no index, scans the table, and an ORDER BY is rejected with an error. The dark dot is a pointer drawn for the recording.",
+                "The same query with a small cache, then a bigger one: three misses become three hits. Then a filter with no index scans the whole table.",
         },
         name: "MiniDB",
         tier: "flagship",
-        tagline: "A teammate and I built a relational database from scratch to see how one really works: storage, indexes, SQL, query planning, locking and crash recovery.",
+        tagline: "I'd rather understand a database by building one than by reading about it. So a teammate and I built one from scratch.",
         status: "prototype",
         headline: { value: "1.0–2.3×", label: "vectorized over Volcano execution, against the 5–10\u00d7 I aimed for" },
         origin: "Course capstone (two people)",
         period: "Jun 2026",
-        problem: "I'd rather understand a database by building one than by reading about it. That meant the whole stack: storage, indexing, SQL, query optimization, concurrency control and recovering from a crash.",
+        problem: "I wanted to see every layer work: storage, indexes, SQL, query planning, locking and recovering from a crash.",
         approach: [
             "Data lives in slotted-page heap files and a disk-backed B+ tree (split, merge, borrow, bulk load), behind an LRU-K buffer pool.",
             "SQL is parsed with sql-parser-cst. From there it goes through our own binder, a cost-based planner (ANALYZE statistics, EXPLAIN) and two executors, one Volcano-style and one vectorized.",
@@ -438,6 +438,14 @@ export const projects: Project[] = [
             "To run it in the browser, I gave the engine an in-memory disk and log and made the buffer pool report each page it touches. The live demo on this site is that 99 KB (gzipped) build, running in a web worker.",
         ],
         evidence: [
+            {
+                text: "The benchmarks are scripts you can run. The vectorized executor reached about 1.0 to 2.3× over the Volcano one, not the 5 to 10× I aimed for, and the benchmark doc explains why.",
+                source: "MiniDB_Projects/Team_ARIES_Recovery/docs/BENCHMARKS.md",
+            },
+            {
+                text: "Building the live demo showed me queries that returned wrong rows without any error: index range scans (id > 1995 returned 0 of 5 rows), joins reading the wrong columns, every table sharing one heap, CREATE INDEX skipping existing rows, and ORDER BY being ignored (it's now rejected). Each one is fixed and has a regression test.",
+                source: "MiniDB_Projects/Team_ARIES_Recovery/tests/integration/sql_correctness.test.ts@326ca8312834f49a1890cdda5837c68e3aa8a15f",
+            },
             {
                 text: "Aborting a transaction now undoes its rows and index entries, and logs each undo, so a second crash during recovery no longer brings changes back. BEGIN, COMMIT and ROLLBACK work from SQL.",
                 source: "MiniDB_Projects/Team_ARIES_Recovery/src/recovery/Undo.ts",
@@ -449,10 +457,6 @@ export const projects: Project[] = [
             {
                 text: "265 tests in 39 suites pass. They include a crash matrix that fails between a WAL flush and a page flush, a 1,000-operation SQL fuzz test against a reference model, and deadlock tests.",
                 source: "MiniDB_Projects/Team_ARIES_Recovery/tests/integration/crash_matrix.test.ts",
-            },
-            {
-                text: "Building the live demo showed me queries that returned wrong rows without any error: index range scans (id > 1995 returned 0 of 5 rows), joins reading the wrong columns, every table sharing one heap, CREATE INDEX skipping existing rows, and ORDER BY being ignored (it's now rejected). Each one is fixed and has a regression test.",
-                source: "MiniDB_Projects/Team_ARIES_Recovery/tests/integration/sql_correctness.test.ts@326ca8312834f49a1890cdda5837c68e3aa8a15f",
             },
             {
                 text: "I gave the engine an in-memory disk manager and write-ahead log, so the same code runs without Node's file system. The live demo runs the build of commit 326ca83.",
@@ -469,10 +473,6 @@ export const projects: Project[] = [
             {
                 text: "The lock manager has shared and exclusive modes, FIFO queues and upgrades. When transactions deadlock, the youngest one in the cycle is aborted.",
                 source: "MiniDB_Projects/Team_ARIES_Recovery/src/concurrency/LockManager.ts",
-            },
-            {
-                text: "The benchmarks are scripts you can run. The vectorized executor reached about 1.0 to 2.3× over the Volcano one, not the 5 to 10× I aimed for, and the benchmark doc explains why.",
-                source: "MiniDB_Projects/Team_ARIES_Recovery/docs/BENCHMARKS.md",
             },
         ],
         limitations: [
@@ -506,12 +506,12 @@ export const projects: Project[] = [
         },
         name: "Fuze",
         tier: "flagship",
-        tagline: "I built a bookmark manager that finds the saved pages most relevant to whatever project I'm working on. I've also benchmarked its retrieval quality and search performance.",
+        tagline: "I save far too many links and never find them again. Fuze looks at what I'm working on and brings back the saved pages that matter.",
         status: "ongoing",
-        headline: { value: "3,026 → 1,661 ms", label: "median semantic search on the live app, by cutting about ten database round trips per search to one" },
+        headline: { value: "3,026 → 1,661 ms", label: "median semantic search on the live app in the best run, by cutting about ten database round trips per search to one" },
         origin: "Personal project, ongoing",
         period: "Jul 2025 – present",
-        problem: "I kept saving useful pages, articles and posts, but finding them again was the difficult part. Keyword search wasn't enough. I wanted to find the few things actually relevant to what I was working on, rather than scroll through loosely related results.",
+        problem: "Finding a saved page again was the hard part, and keyword search wasn't enough. I wanted the few that help with what I'm doing now, not a list of loosely related results.",
         approach: [
             "You create a project and its tasks, and Fuze works out what you're after from your own words. It then ranks your saved pages by their best matching passage. I split each page into overlapping passages, embed them with bge-small (384 dimensions) and store them in PostgreSQL with pgvector. Search uses HNSW indexes, and MMR keeps the results from all saying the same thing.",
             "Fetching and embedding happen in the background, in RQ workers on Redis. Gemini adds a content profile to each page and refines the intent, but no request ever waits for it. I use a small cross-encoder to identify weaker matches. These are hidden by default but can still be viewed when needed.",
@@ -519,12 +519,12 @@ export const projects: Project[] = [
         ],
         evidence: [
             {
-                text: "I ran the BEIR SciFact benchmark (300 queries) through the same search code the live app uses. Searching by passage scored nDCG@10 0.718. On a version with long documents it scored 0.504, against 0.016 when each document gets a single embedding.",
-                source: "docs/adr/ADR-007-intent-engine.md",
-            },
-            {
                 text: "On the live app, the median semantic search went from 3,026 ms to 1,661 ms at the best run (-45%), then 1,686 and 1,663 ms in the two after it, at 30 samples per endpoint. SQL statements per search went from about 10 to 1. I kept every run, and wrote down the part I still can't explain.",
                 source: "docs/perf/README.md",
+            },
+            {
+                text: "I ran the BEIR SciFact benchmark (300 queries) through the same search code the live app uses. Searching by passage scored nDCG@10 0.718. On a version with long documents it scored 0.504, against 0.016 when each document gets a single embedding.",
+                source: "docs/adr/ADR-007-intent-engine.md",
             },
             {
                 text: "I tried reranking search results with a cross-encoder and left it off. It moved nDCG@10 by -0.008 and +0.004 and cost about 700 ms a query, so I only use it to flag weak matches.",
@@ -544,14 +544,14 @@ export const projects: Project[] = [
         ],
         limitations: [
             "I haven't measured throughput under load on the live deployment yet: my benchmark is 30 samples per endpoint from one machine in India. Recommendation quality is currently measured offline; I haven't validated it against real user feedback.",
-            "About 900 ms of each semantic search is still unexplained, and I haven't attributed it to a specific cause. Postgres runs the statement in about 2 ms, yet even a trivial query from the Space to the database takes 213-228 ms.",
+            "I still don't know where about 900 ms of each search goes. Postgres runs the statement in about 2 ms, yet even a trivial query from the Space to the database takes 213-228 ms.",
             "SciFact is made of scientific abstracts, not bookmarks, so I don't have a benchmark on real saved pages yet. I set the weak-match floor on one 238-bookmark library, and it also flagged 23% of the useful results.",
         ],
         tech: ["Python", "Flask", "PostgreSQL", "pgvector", "Redis", "RQ", "SentenceTransformers", "Gemini", "React", "Vite", "Alembic", "GitHub Actions"],
         areas: ["ai", "full-stack"],
         next: [
             "Move the database closer to the Space, then re-run the live benchmark to see how much of the unexplained 900 ms was distance.",
-            "Record who assigned the weak-match labels, and have independent raters re-check them before I quote those figures as a benchmark.",
+            "Get other people to label the results before I quote the weak-match numbers.",
             "Build a retrieval benchmark on real saved pages, since SciFact only stands in for them.",
         ],
         repo: "Ujjwaljain16/Fuze",
@@ -569,7 +569,7 @@ export const projects: Project[] = [
             poster: "/projects/sse-observatory/demo-poster.jpg",
             size: [1280, 800],
             caption:
-                "Recorded on 23 Nov 2026 from the hosted demo (v2.0.1) in a scripted browser, in real time; only the first second of page load is cut. It uses the Doctor's built-in Failure lab: a captured stream where a proxy keeps the connection alive while the origin is silent, then its healthy twin, both read in the browser with no server. The app notes that some lab captures were recorded at a quarter of real speed. The white dot is a pointer drawn for the recording.",
+                "The Doctor finds a stream that looks alive but has gone silent. Some of the captured samples were recorded at a quarter speed.",
         },
         moreDemos: [
             {
@@ -579,16 +579,16 @@ export const projects: Project[] = [
                 poster: "/projects/sse-observatory/sse-doctor-poster.jpg",
                 size: [1280, 800],
                 caption:
-                    "sse-doctor 2.0.1 from npm, run on 23 Nov 2026. The text is exactly what it printed, replayed in a terminal; only the waits while each probe listened (10 s and 5 s) are shortened to 2.5 s. First a 10-second probe of Wikipedia's public stream of live edits, then one of the tool's own faulty test streams (served by sse-doctor fixtures serve in another terminal), where the server restarts the stream instead of resuming from Last-Event-ID.",
+                    "First it checks Wikipedia's live stream of edits, then a faulty test stream that restarts instead of resuming. The waits while it listens are shortened.",
             },
         ],
         name: "SSE-Observatory",
         tier: "flagship",
-        tagline: "I built a browser and command-line tool that tells you why an event stream is stuck, late or losing events. It shows the evidence, then turns the diagnosis into a regression test.",
+        tagline: "Live feeds, like chat replies or scores, often arrive over a Server-Sent Events (SSE) stream. When one stalls, the browser shows you that it stopped, not why. This tells you why.",
         status: "shipped",
         origin: "Personal project",
         period: "Feb 2026 – present · v1.0.0 tagged 20 Oct 2026, v2.0.0 released 15 Nov 2026",
-        problem: "Browser devtools show you the events in a stream, but not why it stalled, arrived in bursts, skipped ids or reconnected badly. Even once you've seen the bug, it's hard to share, because the capture holds secrets, and hard to keep fixed.",
+        problem: "A stream can stall, arrive in bursts, skip events or reconnect badly, and devtools won't say which. Even once you've seen the bug, it's hard to share, because the capture holds secrets, and hard to keep fixed.",
         approach: [
             "I started with a viewer (v1). It has an SSE client that resumes with Last-Event-ID and backs off with jitter, a query language compiled to closures, and interceptors that run in a worker with a 100 ms timeout. A SharedWorker keeps one upstream connection per stream, however many tabs are open.",
             "Then came the Stream Doctor (v2): fifteen diagnostic rules over what the client observed. Each finding keeps the facts, with pointers to the records that show them, apart from a \"Likely:\" deduction and its alternatives. A check that couldn't run is reported as \"not evaluated\", never as healthy.",
@@ -597,6 +597,18 @@ export const projects: Project[] = [
             "In production the proxy is closed by default. It has a same-origin check, an SSRF guard that checks every DNS answer and pins the connection to the address it validated, no redirects, and caps on bytes, time and concurrency.",
         ],
         evidence: [
+            {
+                text: "Every question sorted all 256 samples again, which held up the page. After the fix, timers fired 31 ms late (p95) in a 20,000-event burst instead of about 600 ms. A later re-run on another setup didn't match that table exactly, and I haven't shown the target of under 2% CPU at 500 events/s.",
+                source: `README.md@${SSE_RELEASE}`,
+            },
+            {
+                text: "I didn't want the tests to just agree with my own code, so they check it against the official parsing rules, the test server's own log and the specification's examples.",
+                source: `docs/technical/testing-campaign.md@${SSE_RELEASE}`,
+            },
+            {
+                text: "About 2,400 tests pass in CI, plus 176 in real browsers.",
+                source: `docs/technical/testing-campaign.md@${SSE_RELEASE}`,
+            },
             {
                 text: "I built v2 on its own branch from 21 Oct 2026 and released it on 15 Nov 2026. Pull request #68 merged it to main, the tag v2.0.0 and a GitHub release are published, and the hosted demo runs it.",
             },
@@ -612,10 +624,6 @@ export const projects: Project[] = [
                 source: `docs/guide/cli.md@${SSE_RELEASE}`,
             },
             {
-                text: "I profiled the Doctor and found a performance bug of my own. After the fix, the page's timers fired 31 ms late (p95) under a 20,000-event burst instead of about 600 ms. The README says I haven't shown the target of under 2% CPU at 500 events/s, and a re-run on 15 Nov didn't reproduce the October table exactly (see the records).",
-                source: `README.md@${SSE_RELEASE}`,
-            },
-            {
                 text: "The proxy used to be an open relay, so I rewrote it: closed by default, an SSRF guard that checks DNS answers and pins the connection, and caps on bytes, time and concurrency.",
                 source: `lib/proxy/guard.js@${SSE_RELEASE}`,
             },
@@ -627,14 +635,6 @@ export const projects: Project[] = [
                 text: "CI runs lint, typecheck, tests and the build on Ubuntu and Windows, plus a dependency audit, a Docker build and start, and Playwright on Chromium with a separate Firefox and WebKit job.",
                 source: `.github/workflows/ci.yml@${SSE_RELEASE}`,
             },
-            {
-                text: "I didn't want the tests to just agree with my own code, so they check it against outside references: the WHATWG parsing algorithm written out literally, the fixture server's own log, a strict XML parser and the specification's own examples. They also run the built command line as a real process and pin every threshold at its edge. The write-up lists 21 defects, each with the commit that fixed it, and what is still open or not covered.",
-                source: `docs/technical/testing-campaign.md@${SSE_RELEASE}`,
-            },
-            {
-                text: "For the release, 2,402 tests passed and 30 were skipped (they run only in the nightly and release-candidate workflows), with 84.4% statement and 72.8% branch coverage in CI on Node 20. All 176 of 176 browser tests passed on an idle machine, the built command line passed 35 build checks and 36 contract checks, and there were 0 runtime dependency vulnerabilities at high severity or above.",
-                source: `docs/technical/testing-campaign.md@${SSE_RELEASE}`,
-            },
         ],
         limitations: [
             "I haven't shown that the Doctor meets its CPU target (under 2% at 500 events/s): the main thread is busy 70 to 98% of the time in every measured variant.",
@@ -645,7 +645,7 @@ export const projects: Project[] = [
         areas: ["tools"],
         next: [
             "Finish what my testing campaign left open: I haven't run the full paired benchmark harness or the heap-slope soak gate, and real v1 recordings are still missing.",
-            "Demonstrate the under-2%-CPU target end to end, or retire it.",
+            "Get CPU use under 2%, or drop that target.",
         ],
         repo: "Ujjwaljain16/SSE-Observatory",
         links: [
@@ -669,11 +669,11 @@ export const projects: Project[] = [
             poster: "/projects/flashflow/demo-poster.jpg",
             size: [1280, 800],
             caption:
-                "FlashFlow's command-line tool, built from main at 14da821 and run on 23 Nov 2026. The text is exactly what it printed, replayed in a terminal in real time; each command finished in under 0.2 s. report classifies how the EWMA policy failed in a simulated flash crowd, explain walks through why and runs the same scenario under the other policies, and stress-map runs a small grid that the tool itself labels exploratory. All of it is simulation on one machine, not live traffic.",
+                "One command explains why a routing policy fell over in a simulated traffic spike.",
         },
         name: "FlashFlow",
         tier: "more",
-        tagline: "I built a Go lab that sends identical traffic through different load-balancing policies to find out why one of them collapses.",
+        tagline: "Six ways to spread traffic across servers, given exactly the same traffic. Some collapse. I wanted to know why.",
         status: "prototype",
         headline: { value: "10 / 10 seeds", label: "round-robin beat load-aware EWMA at 8 targets, which retired an earlier claim" },
         origin: "Personal project",
@@ -681,22 +681,10 @@ export const projects: Project[] = [
         problem: "One latency benchmark can't tell you why a load balancer collapsed, because traffic, capacity, failures and cache state all change at once. I wanted to hold everything else still: same traffic, topology, failures and seed, with only the routing policy changing.",
         approach: [
             "A deterministic virtual-time engine runs six routing policies on the same seeded arrivals. A second engine runs real net/http servers in one process over a simulated link.",
-            "I rebuild how each target's queue grew from the dispatch and completion events. A classifier then labels the run STABLE, ACUTE_COLLAPSE, CHRONIC_COLLAPSE or RECOVERY_LIMITED, based on traffic concentration and committed work.",
+            "I rebuild how each target's queue grew from the dispatch and completion events. A classifier then labels the run as stable, collapsed fast, collapsed slowly or slow to recover, based on traffic concentration and committed work.",
             "I wrote up each research stage against a ledger of claims. Later stages retired or narrowed earlier ones, and later checks corrected places where the docs claimed too much.",
         ],
         evidence: [
-            {
-                text: "On a fresh clone, go test ./... passes in 24 packages: 503 top-level tests, 0 failures. go build, go vet and gofmt are clean. It's about 46,900 lines of Go, and 20,284 of those are 89 single-file experiment programs.",
-                source: "internal/proxy/proxy_test.go",
-            },
-            {
-                text: "It compares six policies: round-robin, weighted round-robin, least-connections, EWMA, power-of-two-choices by in-flight count, and an adaptive weighted policy.",
-                source: "internal/replay/policies.go",
-            },
-            {
-                text: "Re-running the main experiment (seeds 16000–16002) gave the same result file apart from its timestamp, and re-running the diagnostic report gave the documented labels for all six policies.",
-                source: "experiments/016-final-synthesis/results/016-flagship-results.json",
-            },
             {
                 text: "I tested load-aware routing against load-blind routing at 8 targets, and load-aware lost: round-robin beat EWMA in 10 of 10 seeds. I retired the earlier claim it contradicted.",
                 source: "experiments/014-scale-topology/results/014I-statistical-confirmation.json",
@@ -704,6 +692,18 @@ export const projects: Project[] = [
             {
                 text: "I had claimed one policy had the worst P99 in every seed. Checked against its own result file, that was false for one seed, so I took it back in a follow-up commit.",
                 source: "docs/StageArtifacts/Stage16-ClaimLedger.md",
+            },
+            {
+                text: "It compares six policies: round-robin, weighted round-robin, least-connections, EWMA, power-of-two-choices by in-flight count, and an adaptive weighted policy.",
+                source: "internal/replay/policies.go",
+            },
+            {
+                text: "On a fresh clone, go test ./... passes in 24 packages: 503 top-level tests, 0 failures. go build, go vet and gofmt are clean. It's about 46,900 lines of Go, and 20,284 of those are 89 single-file experiment programs.",
+                source: "internal/proxy/proxy_test.go",
+            },
+            {
+                text: "Re-running the main experiment (seeds 16000–16002) gave the same result file apart from its timestamp, and re-running the diagnostic report gave the documented labels for all six policies.",
+                source: "experiments/016-final-synthesis/results/016-flagship-results.json",
             },
         ],
         limitations: [
@@ -713,9 +713,8 @@ export const projects: Project[] = [
         tech: ["Go", "net/http", "GitHub Actions", "JavaScript dashboard", "Prometheus text format"],
         areas: ["infra-devops"],
         next: [
-            "Validate the classifier's thresholds on a scenario it was not tuned on.",
-            "Fix the README and dashboard \"8x\" figure, which is EWMA against its own baseline and not against the adaptive policy.",
-            "Re-run the numbers that have gone stale, such as keep-alive throughput and the Stage 8 tuner, and update the docs.",
+            "Test the classifier's thresholds on a scenario it was not tuned on.",
+            "Re-run the keep-alive benchmark and the Stage 8 tuner, and update the docs.",
         ],
         repo: "Ujjwaljain16/FlashFlow",
         links: [{ label: "Source on GitHub", href: gh("Ujjwaljain16/FlashFlow") }],
@@ -751,11 +750,11 @@ export const projects: Project[] = [
             poster: "/projects/typeaheadx/demo-poster.jpg",
             size: [960, 836],
             caption:
-                "The repository's own recording (docs/assets/demo-redis-node-killed.gif, added in e34b977), converted to video and otherwise unchanged: the real UI against the running service while one of the three Redis nodes is stopped with docker stop and later started again. The bar at the bottom is part of the original recording; it reports the server-side time per request and the HTTP errors, which stay at 0.",
+                "I stop one of the three Redis nodes while the app is in use, then start it again. The errors counter at the bottom stays at 0.",
         },
         name: "TypeAheadX",
         tier: "more",
-        tagline: "I took a course project, autocomplete over three Redis nodes, and tried to break it: I lost a node, froze the database and ran writes at the same time, then measured each fix.",
+        tagline: "I took my course project, an autocomplete service, and tried to break it. I killed a cache node, froze the database and flooded it with writes, then fixed what fell over.",
         status: "prototype",
         origin: "Course project (the original app), hardened afterwards",
         period: "Jun 2026 – Oct 2026",
@@ -766,10 +765,10 @@ export const projects: Project[] = [
             "I wrote the failure handling after trying to break each claim at runtime. Redis gets a circuit breaker per node and no client retries. Database reads get a deadline, a bulkhead and a breaker. The write buffer is bounded, and identical misses that arrive together share one query.",
         ],
         evidence: [
-            { text: "The hash ring spreads keys evenly: about 33.9/34.6/31.6% at 500 virtual nodes (1,000 is tighter, and 150 gives 39.7/28.6/31.7%). Adding a fourth node moves about 26.4% of keys, against about 74.8% with modulo hashing.", source: "benchmarks/results/experiments/claims.json" },
             { text: "Stopping or freezing one of three Redis nodes at 100 requests per second caused 36-38% errors and about 17 s without a successful request. Part of the cause was redis-py's default retries, which turned a 250 ms timeout into 7.65 s. With a circuit breaker per node and retries off, I got 0 errors and a p99 of about 9 ms in repeated runs.", source: "docs/adrs/004-cache-failure-handling.md" },
-            { text: "With six flushers running at once, 67.5% and 70.0% of the counter updates went missing (234 and 216 of 720 stored). I moved the merge into one SQL statement: 720 of 720 stored, and a flush of 100 queries went from about 500 ms to about 14 ms.", source: "benchmarks/results/experiments/lost_update.jsonl" },
             { text: "Freezing the database for 20 s left 14 s with no successful request. With a read deadline, a bulkhead and a breaker that dropped to 0 s, and the slowest request took 2.0 s. I left writes unguarded on purpose, because a write that times out may still go through.", source: "docs/adrs/006-write-path-durability-and-db-deadlines.md" },
+            { text: "With six flushers running at once, 67.5% and 70.0% of the counter updates went missing (234 and 216 of 720 stored). I moved the merge into one SQL statement: 720 of 720 stored, and a flush of 100 queries went from about 500 ms to about 14 ms.", source: "benchmarks/results/experiments/lost_update.jsonl" },
+            { text: "The hash ring spreads keys evenly. Adding a fourth node moves about 26% of keys, against about 75% with modulo hashing.", source: "benchmarks/results/experiments/claims.json" },
             { text: "I also found bugs I wasn't looking for: cache invalidation never invalidated anything (two different key strings), the SQL ignored the trending rank, LIKE wildcards in the search box changed what a query meant, and one oversized query dropped a whole batch. Each has a regression test.", source: "docs/postmortems.md" },
             { text: "There are 136 backend tests (71 need no services, 65 run against real PostgreSQL and Redis) and 11 frontend tests. I also planted 17 defects to check that the suite catches them, and CI runs on every pull request.", source: "benchmarks/mutation_smoke.py" },
             { text: "I replaced a closed-loop benchmark with an open-loop, interleaved one. On a free GitHub-hosted Linux runner the original code collapsed at 500 requests per second with one worker. The current code served 900 and, with two workers, 1,500 with no errors.", source: "docs/benchmarks.md" },
@@ -802,15 +801,15 @@ export const projects: Project[] = [
             poster: "/projects/agentbrake/demo-poster.jpg",
             size: [1280, 800],
             caption:
-                "A real run of npm run gauntlet from a fresh clone at 91658ed (after npm ci), recorded on 23 Nov 2026: it builds the project and sends 21 scripted attacks and 10 ordinary tasks through the real proxy, with no model involved. The output was captured with its timing and replayed in a terminal unedited, except that the 25 s of silence while it builds and runs is shortened to 2.5 s. No policy blocks 0 of 21 attacks, an allow-list with regex blocks 2, AgentBrake blocks 18; none of the three refuses an ordinary task. The three it misses (M01 to M03) are its documented limits.",
+                "21 scripted attacks and 10 normal tasks. AgentBrake stops 18 attacks and blocks none of the normal tasks. The wait while it builds and runs is cut short.",
         },
         name: "AgentBrake",
         tier: "more",
-        tagline: "I built a proxy that checks every tool call an AI agent makes and tracks where the data it reads goes next, to stop leaks, SSRF and path traversal.",
+        tagline: "AI agents can read your files and call the internet. AgentBrake sits in the middle and checks every tool call before it goes through.",
         status: "shipped",
         origin: "Personal project",
         period: "Feb 2026 – present · 2.0 on npm 17 Nov 2026",
-        problem: "AI agents get access to files and a shell. I wanted to limit what they can do with them without changing the agent itself. Allow-lists and regex rules miss encoded data, unusual IP spellings and ../ paths, and they can't see that something read in one call is being sent out in a later one.",
+        problem: "I wanted to limit what an agent can do without changing the agent itself. Allow-lists and regex rules miss encoded data, unusual IP spellings and ../ paths. They also can't see that something read in one call is being sent out in a later one.",
         approach: [
             "The proxy starts the MCP server as a child process, parses JSON-RPC on stdin, runs each tool call through a chain of policies, then forwards or blocks it.",
             "You write the policies in YAML, validated with zod: per-tool allow and deny rules on arguments, plus rate and budget limits.",
@@ -821,12 +820,20 @@ export const projects: Project[] = [
         ],
         evidence: [
             {
-                text: "You can allow a tool and still block sensitive paths, using regex allow and deny rules on each argument.",
-                source: "src/policy/policies/GranularAccessPolicy.ts",
+                text: "I sent 21 scripted attacks and 10 ordinary tasks through the real proxy. With everything allowed it blocked 0 attacks, with regex rules 2, and with AgentBrake 18. No setup blocked an ordinary task. I wrote both the attacks and the defence, so it isn't a detection rate.",
+                source: `bench/results/gauntlet.md@${AGENTBRAKE_V4}`,
+            },
+            {
+                text: "The three attacks it misses stay in the suite as expected misses: a shell upload the proxy can't see, a paraphrase with no untrusted content, and an 8-character drip-feed. CI fails if any outcome changes in either direction.",
+                source: `bench/scenarios.ts@${AGENTBRAKE_V4}`,
             },
             {
                 text: "It fails closed. Input it can't parse, batches, malformed tool calls and policy errors get a JSON-RPC error instead of being forwarded, and it refuses to start with an invalid or missing policy file. Tests split a tool call at every byte boundary and check that the policy still applies.",
                 source: "tests/proxy.test.ts",
+            },
+            {
+                text: "You can allow a tool and still block sensitive paths, using regex allow and deny rules on each argument.",
+                source: "src/policy/policies/GranularAccessPolicy.ts",
             },
             {
                 text: "The circuit breaker sees real tool errors from the server's responses, so it can actually trip.",
@@ -837,14 +844,6 @@ export const projects: Project[] = [
                 text: "It's on npm as agentbrake. 1.0.0 went out on 10 Feb 2026, built from commit 0fc99c8, so it doesn't have the September fixes. 2.0.0 followed on 17 Nov 2026, built and published by CI with npm trusted publishing and a provenance attestation (commit a6fc101). 2.0.1, a cleanup release the same day, is the current version.",
             },
             {
-                text: "For v4 (commit 28071e1, 17 Nov 2026) I built the Gauntlet, a repeatable attack test. It sends 21 scripted attacks and 10 ordinary tasks through the real proxy to an in-memory mock server, three ways. It blocked 0 of 21 with everything allowed, 2 of 21 with regex rules only, and 18 of 21 with the v4 config. None of the three blocked an ordinary task (0 of 10).",
-                source: `bench/results/gauntlet.md@${AGENTBRAKE_V4}`,
-            },
-            {
-                text: "The three attacks it misses stay in the suite as expected misses: a shell upload the proxy can't see, a paraphrase with no untrusted content, and an 8-character drip-feed. CI fails if any outcome changes in either direction.",
-                source: `bench/scenarios.ts@${AGENTBRAKE_V4}`,
-            },
-            {
                 text: "A property test over 300 seeds checks the guarantee that any shared run of k + w - 1 characters shares a fingerprint.",
                 source: `tests/flow.test.ts@${AGENTBRAKE_V4}`,
             },
@@ -853,7 +852,7 @@ export const projects: Project[] = [
                 source: `tests/semantic.test.ts@${AGENTBRAKE_V4}`,
             },
             {
-                text: "There are 202 tests: 85 from the previous public commit and 117 new ones. On Windows 201 pass and the symlink test is skipped; on Linux, CI on the v4 commit passed all 202 on Node 20 and 22.",
+                text: "202 tests, run on Node 20, 22 and 24. One symlink test is skipped on Windows.",
             },
             {
                 text: "I timed the checks alone, in one run of 3,000 calls on one laptop: p50 13.7 microseconds with no policy and 114 with the full Gauntlet config. That leaves out stdio pipes, process boundaries and server time, so it isn't the end-to-end overhead.",
@@ -888,12 +887,12 @@ export const projects: Project[] = [
         id: "campussync",
         name: "CampusSync",
         tier: "flagship",
-        tagline: "I built a platform where universities issue certificates that recruiters can verify for themselves.",
+        tagline: "Anyone can fake a certificate PDF. CampusSync lets a university sign one, and lets a recruiter check it.",
         status: "prototype",
         headline: { value: "1,172 → 0.2 ms", label: "credential lookup among 280,000 credentials, in a test database that also holds about one million certificates (PostgreSQL 17, median of 3 rounds)" },
         origin: "Personal project",
         period: "Sep 2025 – Oct 2026",
-        problem: "Certificates are usually checked by hand and are easy to forge, so a recruiter has no quick way to know whether the one in front of them is real.",
+        problem: "Certificates are usually checked by hand, so a recruiter has no quick way to know whether the one in front of them is real.",
         approach: [
             "A student uploads a certificate, Gemini vision reads the fields, regular expressions clean them up, and a faculty member approves the result.",
             "I issue each approved certificate as a signed credential (RS256 JWS in a W3C-VC-shaped JSON, with a did:web identifier) that can be revoked and checked publicly. Every public endpoint goes through the same verifyCredential() service, and it fails closed.",
@@ -905,19 +904,19 @@ export const projects: Project[] = [
                 source: "my-app/docs/BENCHMARKS.md",
             },
             {
-                text: "Certificate files are private. Once you're allowed to see one, you get a signed link that stops working after 5 minutes.",
-                source: "my-app/supabase/migrations/20261016_01_private_certificates_bucket.sql",
-            },
-            {
-                text: "The most important public endpoints stop anyone who hammers them. On the live site, one let 30 requests through and then told the caller to wait. The count lives in PostgreSQL, so it holds across every server instance.",
-                source: "my-app/docs/RATE-LIMITING.md",
-            },
-            {
                 text: "I can't leave an API route open by accident. There are 100 route files, and the build fails if one is neither guarded nor on the public list.",
                 source: "my-app/tests/security/route-inventory.test.ts",
             },
             {
                 text: "1,432 tests in 80 files check the parts that matter most: a tampered credential fails, a reviewer can't approve their own certificate, and an admin can't act on another organization. They run against an in-memory stand-in for the database.",
+            },
+            {
+                text: "Certificate files are private. Once you're allowed to see one, you get a signed link that stops working after 5 minutes.",
+                source: "my-app/supabase/migrations/20261016_01_private_certificates_bucket.sql",
+            },
+            {
+                text: "Public endpoints are rate limited: on the live site, one allowed 30 requests, then said wait. The count lives in PostgreSQL, so it holds across every server instance.",
+                source: "my-app/docs/RATE-LIMITING.md",
             },
         ],
         limitations: [
@@ -930,7 +929,7 @@ export const projects: Project[] = [
         next: [
             "Move the remaining endpoints onto the global rate limiter.",
             "Finish the invitation flow so invited users can be activated.",
-            "Take the stricter profiles row-level-security migration off hold once fewer routes depend on the service role.",
+            "Turn on the stricter database rules once fewer routes bypass them.",
         ],
         repo: "Ujjwaljain16/CampusSync",
         links: [
@@ -945,16 +944,16 @@ export const projects: Project[] = [
             webm: "/projects/campusslot/demo.webm",
             poster: "/projects/campusslot/demo-poster.jpg",
             caption:
-                "The repository's own recording of a live rollback drill, run on 6 Oct 2026 (committed in d5ec276). A release that listens on the wrong port is deployed with helm upgrade --atomic --timeout 60s while a script keeps calling the API: Kubernetes flags the new pod at T+5.7 s, Helm rolls back at T+63.3 s, and all 1,600 of the script's requests succeed. Real time; only the title slide is cut.",
+                "I deploy a broken release while a script keeps calling the API. Kubernetes catches it, Helm rolls back, and all 1,600 requests succeed. Real time.",
         },
         name: "CampusSlot",
         tier: "flagship",
-        tagline: "I use a small campus room-booking service to practise running software properly: canary releases that stop themselves, a database that recovers on its own, and failures I cause on purpose.",
-        status: "shipped",
+        tagline: "The app books rooms. The real project is everything around it: releases that stop themselves, a database that recovers, and failures I cause on purpose.",
+        status: "finished",
         headline: { value: "95% fewer", label: "failed requests when the same bad release ships as a canary (535 → 27 of 1,800), aborted in 79 s at 10% of the traffic" },
         origin: "Personal project",
         period: "Oct 2026 – Nov 2026",
-        problem: "A small booking service is easy to make work once. I wanted to know what happens when it's deployed, changed, broken and grown, so I measured each of those and kept every transcript in the repository.",
+        problem: "A small booking service is easy to make work once. I wanted to know what happens when it's deployed, changed, broken and grown.",
         approach: [
             "The app is FastAPI, React and PostgreSQL. Overlapping bookings are refused at three layers: request validation, an application check, and a PostgreSQL exclusion constraint on a time range.",
             "Every push goes through linting, tests, dependency audits, a secret scan, static analysis of Terraform and Helm, and a Trivy gate. The images are then built with signed provenance and an SBOM, deployed to a throw-away kind cluster and smoke-tested.",
@@ -972,12 +971,12 @@ export const projects: Project[] = [
                 source: "docs/engineering/database-reliability.md",
             },
             {
-                text: "Kyverno refused an image built before I added attestations and accepted an attested one, and a CEL policy refused off-registry, latest and untagged images. With default-deny network policies, my connection checks went from 2 of 6 to 6 of 6 (4 blocked, 2 allowed), and bookings and metrics kept working.",
-                source: "docs/engineering/admission-and-network-policy.md",
+                text: "On game day I ran six failure scenarios under steady load, from a killed backend pod to a drained node. All of them passed with no acknowledged write lost. It also caught a mistake of mine: one drill had passed without ever running.",
+                source: "docs/engineering/game-day.md",
             },
             {
-                text: "On game day I ran six failure scenarios under steady load, from a killed backend pod to a drained node. All of them passed with no acknowledged write lost. It also caught mistakes in my own test setup, including a green job that hid a drill that never ran.",
-                source: "docs/engineering/game-day.md",
+                text: "Kyverno refused an image built before I added attestations and accepted an attested one, and a CEL policy refused off-registry, latest and untagged images. With default-deny network policies, my connection checks went from 2 of 6 to 6 of 6 (4 blocked, 2 allowed), and bookings and metrics kept working.",
+                source: "docs/engineering/admission-and-network-policy.md",
             },
             {
                 text: "I expected tracing to cost a few percent. It added +53 to +61% to p95 latency at full sampling under saturation, so it stays off by default. I also followed one slow request from its metric to its trace to its log line: 412 of 415 ms were outside the database.",
@@ -1021,11 +1020,11 @@ export const projects: Project[] = [
             poster: "/projects/vaulttabs/demo-poster.jpg",
             size: [1280, 800],
             caption:
-                "Recorded on 23 Nov 2026 on a laptop, not on the live site: the code at 3c90ce2 running under its own end-to-end test setup (a local backend, a throwaway PostgreSQL, the built web app, and the real extension in a separate Chromium profile), driven by a script with a test account. The web app creates the account, the extension signs in as \"Laptop\" while three pages on a local test site open, and the web app then shows those tabs, decrypted in the browser. Last, two real queries on the test database: the stored snapshot is ciphertext, and no row contains a page title or URL in plain text. Cut between the four steps, with step labels added and the extension popup shown at 200% zoom; nothing is sped up.",
+                "Tabs open on one device and show up on the other. The last shot is what the server stores: unreadable text. Recorded on a local test setup.",
         },
         name: "VaultTabs",
         tier: "more",
-        tagline: "I built a way to sync open browser tabs across devices without the server being able to read them. The password never leaves the device; the server does see metadata.",
+        tagline: "Your open tabs say a lot about you. VaultTabs syncs them across devices, and the server can't read them. It only sees things like your email, device names, times and sizes.",
         status: "shipped",
         origin: "Personal project",
         period: "Feb 2026 – present · v1.0 released 16 Nov 2026",
@@ -1038,23 +1037,23 @@ export const projects: Project[] = [
         ],
         evidence: [
             {
-                text: "All the cryptography is in one module, with its parameters written next to the code: PBKDF2-HMAC-SHA256 with 600,000 iterations or more, an HKDF split into an authentication key and a wrapping key, and AES-256-GCM.",
-                source: `shared/src/crypto.ts@${VAULTTABS_V105}`,
+                text: "66 end-to-end scenarios drive the real extension in two Chromium profiles and the real PWA against a real backend and PostgreSQL. They found three bugs, one of them a security bug: a revoked token kept receiving tabs over an open stream (commit 00ad71e).",
+                source: "e2e/playwright.config.ts@" + VAULTTABS_V105,
             },
             {
                 text: "I wrote down what each kind of attacker can see and what I don't protect against: a curious or malicious server, a database thief, a network attacker, a cross-site-scripting bug and a stolen device. It ends with ten known limitations.",
                 source: `docs/security-model.md@${VAULTTABS_V105}`,
             },
             {
-                text: "66 end-to-end scenarios drive the real extension in two Chromium profiles and the real PWA against a real backend and PostgreSQL. They found three bugs, one of them a security bug: a revoked token kept receiving tabs over an open stream (commit 00ad71e).",
-                source: "e2e/playwright.config.ts@" + VAULTTABS_V105,
+                text: "In the 1.0 release (commit 5102547) I fixed a bug where a user could rename or take over another user's device through /devices/register. Sessions can now be revoked too: signing out everywhere, changing the password, recovering or deleting the account ends every session.",
+            },
+            {
+                text: "All the cryptography is in one module, with its parameters written next to the code: PBKDF2-HMAC-SHA256 with 600,000 iterations or more, an HKDF split into an authentication key and a wrapping key, and AES-256-GCM.",
+                source: `shared/src/crypto.ts@${VAULTTABS_V105}`,
             },
             {
                 text: "On the v1.0.5 commit, CI passes 58 unit and integration tests and the 66 end-to-end scenarios, along with typecheck, lint, the build, both Docker images and CodeQL.",
                 source: `.github/workflows/ci.yml@${VAULTTABS_V105}`,
-            },
-            {
-                text: "In the 1.0 release (commit 5102547) I fixed a bug where a user could rename or take over another user's device through /devices/register. Sessions can now be revoked too: signing out everywhere, changing the password, recovering or deleting the account ends every session.",
             },
             {
                 text: "Going back over the code in Sep 2026, I fixed real problems: any logged-in user could read or complete restore requests, JWTs never expired, CORS was open outside production, and malformed docker-compose healthchecks meant the backend never started.",
@@ -1084,11 +1083,11 @@ export const projects: Project[] = [
         id: "ecommerce-backend",
         name: "E-commerce Backend",
         tier: "more",
-        tagline: "I built an online-store backend in Go, with six services over gRPC and Kafka and a checkout that keeps orders, stock and payments consistent.",
+        tagline: "Six Go services behind one checkout. If one crashes or a message arrives twice, the order still has to come out right.",
         status: "ongoing",
         origin: "Personal project",
         period: "Dec 2025 – Nov 2026",
-        problem: "I wanted to build the parts of an online store as separate services, and still have checkout come out right when a service crashes, a call is retried or the same event arrives twice.",
+        problem: "I wanted to build a store as separate services and see what it takes to keep orders, stock and payments in step when a service crashes, a call is retried or an event arrives twice.",
         approach: [
             "There are six Go services: account, catalog, order, payment, notification and a GraphQL gateway. They talk over gRPC and send events through Kafka. PostgreSQL has a schema per service, and Redis is a read-through cache.",
             "Checkout is a choreographed saga. Catalog reserves stock and returns the authoritative prices, payment charges when the order is created, and the order is then confirmed or cancelled. Cancelling releases the stock and refunds the payment.",
@@ -1097,20 +1096,20 @@ export const projects: Project[] = [
             "It ships as distroless non-root images with Docker Compose, Prometheus alerts and a Grafana dashboard, plus kustomize manifests for Kubernetes with autoscaling, disruption budgets and network policies.",
         ],
         evidence: [
-            { text: "I finished the platform in pull request #12 (merged 23 Nov 2026). CI on that merge ran 11 jobs, all green, including race-detector tests, Testcontainers integration tests, govulncheck (no vulnerabilities found) and Trivy image scans." },
+            {
+                text: "My first version trusted the price the browser sent. You could buy anything for 0.01. The catalog now sets the price, and a test sends 0.01 to make sure.",
+                source: "order/saga_test.go",
+            },
             {
                 text: "I load-tested it on one laptop (i5-13450HX, 16 GB), with every service, database, Kafka and the load generator in Docker on the same machine: 20 virtual users for 30 s, one run. It handled about 1,800 requests/s with 0 errors. Product reads took 3.1 ms at p50; checkout took 47 ms at p50 and 100 ms at p95. All 5,320 orders were confirmed within 12 s of the run ending.",
                 source: "tests/load/main.go",
-            },
-            { text: "Before I fixed the event pipeline, an earlier run left 6,203 events unpublished and confirmed orders at about 85/s. In a separate run I restarted the order service mid-test, and it finished with 0 errors." },
-            {
-                text: "My first order service trusted the price the client sent. Catalog now prices the order, and a test sends 0.01 and checks that the stored price is the catalog's.",
-                source: "order/saga_test.go",
             },
             {
                 text: "13 end-to-end checks pass against the running stack on Docker Compose. On minikube, the 11 that existed at the time passed.",
                 source: "tests/e2e/saga_test.go",
             },
+            { text: "I finished the platform in pull request #12 (merged 23 Nov 2026). CI on that merge ran 11 jobs, all green, including race-detector tests, Testcontainers integration tests, govulncheck (no vulnerabilities found) and Trivy image scans." },
+            { text: "Before I fixed the event pipeline, an earlier run left 6,203 events unpublished and confirmed orders at about 85/s. In a separate run I restarted the order service mid-test, and it finished with 0 errors." },
         ],
         limitations: [
             "My benchmark is one run per configuration on one laptop, with the load generator on the same machine.",
@@ -1140,15 +1139,15 @@ export const projects: Project[] = [
             portrait: true,
             full: { mp4: "/projects/spentsmart/demo-full.mp4", label: "Watch at normal speed (2 min 21 s, 8 MB)" },
             caption:
-                "Recorded on 23 Nov 2026 in an Android emulator (Pixel 8 image) on the published v2.2.1 APK, installed fresh. The taps were scripted, the video is trimmed and played at 2× speed, and nothing else is edited. The 113 transactions are made up: a generated bank-statement CSV imported through the app's own import feature. It shows no real UPI payment (the emulator has no Google Pay or camera), no sync and no assistant, and only the light theme.",
+                "Made-up transactions, on an emulator, at 2x speed. No real payment is shown.",
         },
         name: "SpentSmart",
         tier: "more",
-        tagline: "An Android expense tracker for UPI that keeps your data encrypted on the phone. Sync is optional, and the server can't read it.",
+        tagline: "Many expense apps want to read your SMS. This one doesn't. You type \"swiggy 340 dinner\" and it works out the rest.",
         status: "shipped",
         origin: "Personal project",
         period: "Jan 2026 – Nov 2026",
-        problem: "Expense trackers usually read your SMS or link to your bank account. I wanted to track UPI payments without either, keep the data on the phone, and make sync optional and unreadable by the server.",
+        problem: "I wanted to track UPI payments without handing over my SMS or my bank login, keep the data on the phone, and make sync optional and unreadable by the server.",
         approach: [
             "A Kotlin Expo module finds the UPI apps on the phone and opens the one you pick. Paying a shop's QR is logged once. A friend's personal UPI ID goes through Google Pay's one-tap QR share, because UPI apps refuse direct intents to personal IDs.",
             "The ledger is SQLite encrypted with SQLCipher. Its 256-bit key is random and kept in the Android Keystore through expo-secure-store.",
@@ -1157,10 +1156,10 @@ export const projects: Project[] = [
             "The sync server is Fastify with Postgres row-level security, on Render's free tier with Neon Postgres. An optional assistant uses your own Gemini key, and payee names and notes are hidden from it by default.",
         ],
         evidence: [
-            { text: "There are six APK releases on GitHub: v1.0.0 (3 Jan 2026), v2.0.0, v2.01, v2.2.0, v2.2.1 and the latest, v2.2.2, published on 22 Nov 2026 (UTC). The 2.2.x releases come with a SHA-256 file." },
+            { text: "I tested quick add on phrases an AI assistant wrote. It read 38 of 40 fully right on a set written before the parser ran on it, 34 of 40 on a second unseen set, and 254 of 255 on the set I tuned it on.", source: "packages/finance/src/quick-add.blind.ts" },
             { text: "I made 2.2.2 after testing the release APK on an emulator. When Android recreated a screen, the app opened its database a second time, the older handle closed the shared connection, and every later query failed. It now opens once per runtime, and a regression test that failed before the fix covers it.", source: "apps/mobile/db/client.test.ts" },
             { text: "654 tests pass across five packages at commit 4f6fd16, the one v2.2.2 is tagged on (finance 331, mobile 145, assistant 98, api 54, sync-core 26), and CI passed on it. Nine Maestro flows run locally on an emulator, not in CI, and I haven't re-run them since adding the intro tour." },
-            { text: "I measured quick add on phrases an AI assistant wrote. It got 95% (38 of 40) on a blind set written before the parser was run on it, 85% (34 of 40) on a second held-out set, and 99.6% (254 of 255) on the set I tuned it on. A phrase only counts if the amount, type and category are all right.", source: "packages/finance/src/quick-add.blind.ts" },
+            { text: "There are six APK releases on GitHub: v1.0.0 (3 Jan 2026), v2.0.0, v2.01, v2.2.0, v2.2.1 and the latest, v2.2.2, published on 22 Nov 2026 (UTC). The 2.2.x releases come with a SHA-256 file." },
             { text: "The sync design is written up in a decision record, and the key wrapping, record encryption and three-way merge each have unit tests.", source: "packages/sync-core/src/crypto.ts" },
             { text: "The sync server answered its health check on 23 Nov 2026 (spentsmart.onrender.com). It sleeps when idle, so the first request after a while is slow." },
         ],
@@ -1173,8 +1172,8 @@ export const projects: Project[] = [
         areas: ["mobile", "security"],
         repo: "Ujjwaljain16/SpentSmart",
         headline: {
-            value: "95% on 40 unseen phrases",
-            label: "of quick-add phrases parsed fully right (amount, type and category), self-measured; 99.6% on the 255 it was tuned on",
+            value: "85–95% on unseen phrases",
+            label: "of quick-add phrases read fully right (amount, type and category), self-measured on two sets of 40; 99.6% on the 255 it was tuned on",
         },
         links: [
             { label: "Release v2.2.2 (APK)", href: "https://github.com/Ujjwaljain16/SpentSmart/releases/tag/v2.2.2" },
@@ -1271,6 +1270,7 @@ export function sourceLabel(path: string): string {
 export const STATUS_LABEL: Record<ProjectStatus, string> = {
     ongoing: "Ongoing",
     shipped: "Shipped",
+    finished: "Finished",
     prototype: "Prototype",
     "in-progress": "In progress",
 };

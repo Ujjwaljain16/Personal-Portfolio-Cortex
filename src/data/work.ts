@@ -44,7 +44,7 @@ export const measurements: Measurement[] = [
     },
     {
         projectId: "campusslot",
-        what: "Failed requests from the same bad release",
+        what: "Failed requests when I shipped a broken release on purpose",
         cut: "fewer failed requests",
         before: 535,
         after: 27,
@@ -79,7 +79,7 @@ export const measurements: Measurement[] = [
     {
         projectId: "sse-observatory",
         approximate: true,
-        what: "Timer delay (p95) in a 20,000-event burst",
+        what: "How late the page ran while 20,000 events hit it (p95)",
         cut: "lower timer delay",
         before: 600,
         after: 31,
@@ -171,7 +171,7 @@ export function fuzeParts() {
 export const revisions = [
     {
         thought: "My first benchmark said inserts got 5.3 times faster.",
-        found: "About 6% in a controlled repeat. So I dropped it.",
+        found: "It was about 6% when I tested it properly. So I dropped it.",
         project: "CampusSync",
         href: "/investigations#campus-credential-lookup-json-scan-benchmark",
     },
@@ -204,9 +204,9 @@ export const archive: Record<string, { line: string; result?: [value: string, co
     typeaheadx: { line: "Autocomplete over three Redis nodes, hardened by breaking it." },
     agentbrake: { line: "Checks every tool call an AI agent makes before it goes through." },
     vaulttabs: { line: "Open tabs on all your devices, with end-to-end encryption." },
-    recoveryos: { line: "Recovers failed payments. AI advises, fixed rules decide.", result: ["₹73,182", "mean recovered per 10,000 simulated payments"] },
+    recoveryos: { line: "Recovers failed payments. AI advises, fixed rules decide.", result: ["₹73,182", "more than the baseline, per 10,000 simulated payments"] },
     flashflow: { line: "Replays routing policies on identical traffic to see which collapse.", result: ["10 / 10 seeds", "round-robin beat a load-aware policy at 8 targets"] },
-    spentsmart: { line: "A UPI expense tracker that keeps its data on your phone.", result: ["95% on 40 unseen phrases", "read fully right, self-measured"] },
+    spentsmart: { line: "A UPI expense tracker that keeps its data on your phone.", result: ["85–95%", "of unseen phrases read fully right, self-measured"] },
     "ecommerce-backend": { line: "Six Go services that keep orders, stock and payments consistent.", result: ["0 errors at ~1,800 req/s", "one 30-second run on one laptop"] },
 };
 

@@ -120,9 +120,9 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
         { id: "how-it-works", label: "How it works", show: project.approach.length > 0 },
         { id: "demo", label: "Demo", show: !!project.demo },
         { id: "screenshots", label: "Screenshots", show: !!project.gallery },
-        { id: "evidence", label: "How I know", show: project.evidence.length > 0 },
+        { id: "evidence", label: "Proof", show: project.evidence.length > 0 },
         { id: "records", label: "Decisions", show: related.length > 0 },
-        { id: "not-done", label: "What isn't done", show: project.limitations.length > 0 },
+        { id: "not-done", label: "Limits", show: project.limitations.length > 0 },
         { id: "stack", label: "Stack", show: project.tech.length > 0 },
     ].filter((x) => x.show);
 
@@ -297,7 +297,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
                     </section>
                 )}
 
-                <Split id="evidence" title="How I know">
+                <Split id="evidence" title="Proof">
                     {evidence(project.evidence.slice(0, EVIDENCE_SHOWN))}
                     {project.evidence.length > EVIDENCE_SHOWN && (
                         <details className="fold">
@@ -319,7 +319,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
                     </Split>
                 )}
 
-                <Split id="not-done" title="What isn't done" className="hue-surface">
+                <Split id="not-done" title="Limits" className="hue-surface">
                     <ul className="plain-list measure">
                         {project.limitations.map((l) => (
                             <li key={l}>{l}</li>

@@ -14,7 +14,7 @@ export const revalidate = 600;
 
 export const metadata = pageMetadata({
     title: "System overview",
-    description: "Signals from my public GitHub account: the latest commit, what I am working on now, and recent public activity.",
+    description: "What I'm working on right now, straight from GitHub.",
     path: "/system",
 });
 
@@ -26,7 +26,7 @@ export default async function SystemPage() {
     const since = summary.memberSince ? memberSinceFormatter.format(new Date(summary.memberSince)) : "—";
     const last = summary.lastPush;
 
-    const byStatus = (["shipped", "ongoing", "prototype", "in-progress"] as ProjectStatus[])
+    const byStatus = (["shipped", "finished", "ongoing", "prototype", "in-progress"] as ProjectStatus[])
         .map((s) => ({ s, n: projects.filter((p) => p.status === s).length }))
         .filter((x) => x.n > 0);
 
@@ -36,7 +36,7 @@ export default async function SystemPage() {
                 <header className="page-head">
                     <h1 className="page-title">What&apos;s running</h1>
                     <p className="on-axis lead">
-                        Signals from my public GitHub account: the latest commit, what I am working on now, and recent public activity.
+                        What I&apos;m working on right now, straight from GitHub.
                         For the work itself, see the{" "}
                         <Link href="/projects" className="text-foreground underline decoration-(--border-hover) underline-offset-4 hover:decoration-(--accent-primary)">
                             projects

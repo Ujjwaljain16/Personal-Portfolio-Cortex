@@ -46,7 +46,7 @@ function unique(list, key, where, report = err) {
 unique(projects, "id", "projects");
 unique(projects, "name", "projects");
 const TIERS = new Set(["flagship", "more"]);
-const STATUSES = new Set(["ongoing", "shipped", "prototype", "in-progress"]);
+const STATUSES = new Set(["ongoing", "shipped", "finished", "prototype", "in-progress"]);
 
 for (const p of projects) {
     const w = `projects[${p.id}]`;
