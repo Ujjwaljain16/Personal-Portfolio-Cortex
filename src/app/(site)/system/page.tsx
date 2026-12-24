@@ -36,8 +36,7 @@ export default async function SystemPage() {
                 <header className="page-head">
                     <h1 className="page-title">What&apos;s running</h1>
                     <p className="on-axis lead">
-                        What I&apos;m working on right now, straight from GitHub.
-                        For the work itself, see the{" "}
+                        What I&apos;m working on, learning and waiting on. Commits and pull requests come straight from GitHub. For the work itself, see the{" "}
                         <Link href="/projects" className="text-foreground underline decoration-(--border-hover) underline-offset-4 hover:decoration-(--accent-primary)">
                             projects
                         </Link>

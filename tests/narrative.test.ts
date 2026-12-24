@@ -68,7 +68,8 @@ describe("Now section", () => {
             if (!item.href || /^https:\/\//.test(item.href)) continue;
             const [path, anchor] = item.href.split("#");
             if (path.startsWith("/projects/")) expect(projectIds.has(path.split("/")[2]), item.href).toBe(true);
-            if (anchor) expect(getRecord(anchor), item.href).toBeDefined();
+            if (path === "/") expect(anchor, item.href).toBe("open-source");
+            else if (anchor) expect(getRecord(anchor), item.href).toBeDefined();
         }
     });
 });

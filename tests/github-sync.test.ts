@@ -136,9 +136,10 @@ describe("the generated data as the site uses it", () => {
         expect(orphanedCurated).toEqual([]);
     });
 
-    it("lists every open pull request in the Now section, each marked as in review", () => {
+    it("lists every open pull request in the Now section, marked approved or in review", () => {
         for (const pr of openPRs) {
-            expect(nowItems.some((i) => i.href === pr.url && i.status === "In review"), pr.url).toBe(true);
+            const status = pr.note.includes("Approved") ? "Approved" : "In review";
+            expect(nowItems.some((i) => i.href === pr.url && i.status === status), pr.url).toBe(true);
         }
     });
 
