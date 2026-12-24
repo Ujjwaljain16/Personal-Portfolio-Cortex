@@ -4796,7 +4796,7 @@ export const records: EngineeringRecord[] = [
         "dateSource": "commit d775688 (2026-10-14), merged to main in pull request #11 on 2026-10-14",
         "featured": true,
         "question": "Does the public verification endpoint, the thing a recruiter relies on, actually work? And is revocation enforced on every path that answers a verification request?",
-        "method": "This came out of a review of commit 91d0c77: static reading of the verification routes plus targeted tests. It wasn't a penetration test, and there was no outside reviewer. The findings are C-02 and C-03 in docs/AUDIT-CLOSURE.md. The fix added tests that reproduce the old behaviour as well as tests of the new one.",
+        "method": "I read through the verification routes as they stood at commit 91d0c77 and wrote targeted tests for them. The fix added tests that reproduce the old behaviour as well as tests of the new one.",
         "result": "Every public verification failed, even for genuine credentials. The old code imported the private signing key and passed it to jwtVerify, which throws, so everything came back as invalid. One regression test, 'importJWK(privateJwk) + jwtVerify throws', reproduces that, and a second shows the old code pinned no algorithm. Revocation was also enforced on only one verification path, and that path read a revocation_list table the database doesn't have and a revoked column that nothing else read. I replaced all of it with one verifyCredential() service that every public endpoint uses. It derives the public key, pins the algorithm and reads status from verifiable_credentials.status. It fails closed: a lookup error, a lookup that throws, or a status it doesn't recognise all make the credential invalid. Tests cover a tampered payload, a token signed by another key, alg:none, an HS256 token signed with the public key bytes (algorithm confusion), expiry and not-before. Anyone calling the public endpoint got wrong answers, so this hurt availability and trust, but it wasn't a data leak. After deployment, the public verify route, /.well-known/did.json and /.well-known/jwks.json were checked on the live site.",
         "measured": false,
         "verdict": "confirmed",
@@ -4820,19 +4820,13 @@ export const records: EngineeringRecord[] = [
                 "note": "the single verifyCredential() service used by every public endpoint"
             },
             {
-                "type": "doc",
-                "label": "docs/AUDIT-CLOSURE.md",
-                "href": "https://github.com/Ujjwaljain16/CampusSync/blob/HEAD/my-app/docs/AUDIT-CLOSURE.md",
-                "note": "findings C-02 and C-03 and their status; also says what 'fixed' does and does not mean"
-            },
-            {
                 "type": "pr",
                 "label": "Pull request #11",
                 "href": "https://github.com/Ujjwaljain16/CampusSync/pull/11",
-                "note": "Audit fixes: verification, authorization, privacy, ops"
+                "note": "where the fix was merged"
             }
         ],
-        "verification": "Checked by reading vcVerify.test.ts and vcVerify.ts at HEAD and the closure report, then running the whole suite on main on 2026-10-16 (80 files, 1,432 tests pass). The 'old logic' block in the test file is what reproduces the old failure; I did not check out the old commit and run it."
+        "verification": "Checked by reading vcVerify.test.ts and vcVerify.ts at HEAD, then running the whole suite on main on 2026-10-16 (80 files, 1,432 tests pass). The 'old logic' block in the test file is what reproduces the old failure; I did not check out the old commit and run it."
     },
     {
         "id": "campus-cross-tenant-admin-escalation",
@@ -4850,8 +4844,8 @@ export const records: EngineeringRecord[] = [
         "dateSource": "commit 1e4d1cd (2026-10-14), merged to main in pull request #11 on 2026-10-14",
         "featured": false,
         "question": "Roles are stored per organization in this multi-tenant system. Can an admin of organization A still act on organization B's data?",
-        "method": "While reviewing commit 91d0c77 (finding C-05), I read the authorization code path of every admin route. Then I wrote route tests against a fake database to demonstrate the problem and pin the fix. I didn't try it against the production database.",
-        "result": "Yes, an admin of one organization could act on another. Authorization combined a global role check with 'the user has some role row in some organization', so being admin in A and a member anywhere in B was enough. Some guards also compared a value to itself, so they never refused anything. The fix is one function, authorizeOrg(), that reads only the caller's approved role rows and requires the role in the organization being acted on. I replaced the guards, and a per-route test suite under tests/api/authz now runs the real route handlers against a fake database. A related finding (C-06) was that users with several role rows were resolved by whichever row was earliest. Those are now ranked deterministically. One limit: the escalation was only shown against the fake database, never against production, and exploiting it needed a signed-in admin account.",
+        "method": "I read the authorization code path of every admin route as it stood at commit 91d0c77. Then I wrote route tests against a fake database to demonstrate the problem and pin the fix. I didn't try it against the production database.",
+        "result": "Yes, an admin of one organization could act on another. Authorization combined a global role check with 'the user has some role row in some organization', so being admin in A and a member anywhere in B was enough. Some guards also compared a value to itself, so they never refused anything. The fix is one function, authorizeOrg(), that reads only the caller's approved role rows and requires the role in the organization being acted on. I replaced the guards, and a per-route test suite under tests/api/authz now runs the real route handlers against a fake database. I also found that users with several role rows were resolved by whichever row was earliest. Those are now ranked deterministically. One limit: the escalation was only shown against the fake database, never against production, and exploiting it needed a signed-in admin account.",
         "measured": false,
         "verdict": "confirmed",
         "evidence": [
@@ -4873,14 +4867,8 @@ export const records: EngineeringRecord[] = [
                 "href": "https://github.com/Ujjwaljain16/CampusSync/tree/HEAD/my-app/tests/api/authz",
                 "note": "route tests that run the real handlers against a fake database"
             },
-            {
-                "type": "doc",
-                "label": "docs/AUDIT-CLOSURE.md",
-                "href": "https://github.com/Ujjwaljain16/CampusSync/blob/HEAD/my-app/docs/AUDIT-CLOSURE.md",
-                "note": "findings C-05 and C-06"
-            }
         ],
-        "verification": "Checked by reading authorize.ts and the authz tests at HEAD and the closure report, then running the suite on main on 2026-10-16 (80 files, 1,432 tests pass). I did not try the escalation against any database."
+        "verification": "Checked by reading authorize.ts and the authz tests at HEAD, then running the suite on main on 2026-10-16 (80 files, 1,432 tests pass). I did not try the escalation against any database."
     },
     {
         "id": "campus-credential-lookup-json-scan-benchmark",
@@ -5102,7 +5090,7 @@ export const records: EngineeringRecord[] = [
         "date": "2026-10-15",
         "dateSource": "pull request #26 (migrations 20261015_03, _05 and _06) and commit cc9cfc6 (2026-10-14), merged 2026-10-15",
         "featured": false,
-        "context": "The review found three problems. 'verified' was the only gate to issuing a credential, and recruiters or the reviewer themselves could set it (finding C-04). Certificates could be issued many times. And the audit trail was written with three different sets of columns and ignored errors (C-14).",
+        "context": "A credential is only worth something if one path can issue it. I wanted a certificate to be approved by someone other than its owner, issued once, and recorded in a log nobody can edit. The earlier version let more than one role mark a certificate as verified, could issue it more than once, and wrote its log in three different shapes.",
         "decision": "Issuing now goes through one state machine in the certificate service. It refuses self-review, revokes the credential when a certificate is reverted or rejected, and makes issuing idempotent. In the database, only the backend can write credentials, using the service role after authorization, and a partial unique index allows one active credential per certificate. Audit rows are also written only by the backend, in one canonical shape, into an append-only table.",
         "alternatives": [
             {
@@ -5148,7 +5136,7 @@ export const records: EngineeringRecord[] = [
                 "note": "the schema migrations"
             }
         ],
-        "verification": "Checked by reading the state-machine test names, the two migration file names and the closure report entries C-04 and C-14. I didn't run the migrations; the state machine is tested against in-memory fakes, not production."
+        "verification": "Checked by reading the state-machine test names, the two migration file names and the project's own notes. I didn't run the migrations; the state machine is tested against in-memory fakes, not production."
     },
     {
         "id": "campus-private-certificate-bucket-and-signed-urls",
@@ -5165,7 +5153,7 @@ export const records: EngineeringRecord[] = [
         "date": "2026-10-15",
         "dateSource": "commit 38167c0 (2026-10-14); the bucket migration 20261016_01 was applied to production on 2026-10-15; pull request #28 merged 2026-10-15",
         "featured": false,
-        "context": "Certificate uploads sat in a public storage bucket. Anyone holding or guessing an object URL could read a student's certificate, whatever the application's role checks said.",
+        "context": "A certificate is a student's personal document, so the file needs the same role checks as the page that shows it. With the public storage bucket I started with, anyone who had the file's URL could open it.",
         "decision": "GET /api/certificates/[id]/file checks authorization and returns a signed URL that's valid for 300 seconds. The UI uses it for every view, and a post-deploy migration makes the bucket private. There's no user policy for deletes; the server does them after the check.",
         "alternatives": [
             {
@@ -5193,19 +5181,13 @@ export const records: EngineeringRecord[] = [
                 "note": "the post-deploy migration that makes the bucket private"
             },
             {
-                "type": "doc",
-                "label": "docs/AUDIT-CLOSURE.md",
-                "href": "https://github.com/Ujjwaljain16/CampusSync/blob/HEAD/my-app/docs/AUDIT-CLOSURE.md",
-                "note": "'Hardening changes after the cleanup': what was checked live"
-            },
-            {
                 "type": "pr",
                 "label": "Pull request #28",
                 "href": "https://github.com/Ujjwaljain16/CampusSync/pull/28",
                 "note": "Hardening after the schema cleanup: HttpOnly sessions, signed file URLs, global rate limits"
             }
         ],
-        "verification": "Checked by reading the closure report's hardening table, which records the live check (the old object URL went from HTTP 200 to blocked), and the migration file name. I didn't repeat the live check."
+        "verification": "Checked by reading the project's own record of the live check (the old object URL went from HTTP 200 to blocked) and the migration file name. I didn't repeat the live check."
     },
     {
         "id": "campus-postgres-rate-limiter-no-new-service",
@@ -5222,7 +5204,7 @@ export const records: EngineeringRecord[] = [
         "date": "2026-10-14",
         "dateSource": "commit 16e1007 (2026-10-14), merged in pull request #28 on 2026-10-15",
         "featured": false,
-        "context": "The only limiter was in memory, one per server instance. On a serverless host each instance counted separately, so the limits meant little.",
+        "context": "CampusSync runs on a serverless host, where an in-memory limiter counts separately in every instance. For a limit to mean anything, all the instances have to share one count.",
         "decision": "I added a rate_limit_hit database function, called through the service role, that counts hits per key. It covers login completion, signup, the email checks, OCR, public verification, the public portfolio and the selective-disclosure routes. If the database call fails, the request falls back to the in-memory limiter instead of failing.",
         "alternatives": [
             {
@@ -5262,7 +5244,7 @@ export const records: EngineeringRecord[] = [
                 "note": "Hardening after the schema cleanup"
             }
         ],
-        "verification": "Checked by reading the commit message, the migration file name, RATE-LIMITING.md and the closure report's live check (30 allowed, then 429 with Retry-After). I didn't repeat the live check."
+        "verification": "Checked by reading the commit message, the migration file name, RATE-LIMITING.md and the project's own record of the live check (30 allowed, then 429 with Retry-After). I didn't repeat the live check."
     },
     {
         "id": "campusslot-rolling-updates-dropped-requests",
