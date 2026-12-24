@@ -9,9 +9,9 @@ import { agents, canary, fuzeParts, fuzeSearch, measurementFor } from "@/data/wo
  * plays the recorded difference again. Nothing here talks to a server.
  */
 
-type Vars = CSSProperties & Record<`--${string}`, string | number>;
+export type Vars = CSSProperties & Record<`--${string}`, string | number>;
 
-function Exhibit({ run, ms, note, said, children }: { run: string; ms: number; note: ReactNode; said: string; children: ReactNode }) {
+export function Exhibit({ run, ms, note, said, children }: { run: string; ms: number; note: ReactNode; said: string; children: ReactNode }) {
     const [phase, setPhase] = useState<"idle" | "running" | "done">("idle");
     useEffect(() => {
         if (phase !== "running") return;
@@ -36,7 +36,7 @@ function Exhibit({ run, ms, note, said, children }: { run: string; ms: number; n
 }
 
 /** A labelled line of an exhibit: what it is on the left, the drawing, and its number. */
-function Lane({ title, detail, value, children, style }: { title: string; detail: string; value?: string; children: ReactNode; style?: Vars }) {
+export function Lane({ title, detail, value, children, style }: { title: string; detail: string; value?: string; children: ReactNode; style?: Vars }) {
     return (
         <div className="lane" style={style}>
             <p className="lane-label">

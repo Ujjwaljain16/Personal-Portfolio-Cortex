@@ -5,7 +5,6 @@ import { notFound, permanentRedirect } from "next/navigation";
 import { FileText } from "lucide-react";
 import { formatDate } from "@/lib/utils";
 import { Chapters } from "@/components/projects/Chapters";
-import { Gallery } from "@/components/projects/Gallery";
 import { Split } from "@/components/site/Split";
 import { RelatedRecords } from "@/components/projects/RelatedRecords";
 import { RecordChart } from "@/components/records/RecordChart";
@@ -13,6 +12,8 @@ import { Band } from "@/components/work/Band";
 import { Flow } from "@/components/work/Flow";
 import { ProjectExhibit } from "@/components/work/Exhibits";
 import { MissChart } from "@/components/work/Miss";
+import { ChangeExhibit } from "@/components/work/MoreExhibits";
+import { changes } from "@/data/changes";
 import { charts } from "@/data/charts";
 import { hue, measurementFor, miss, previews } from "@/data/work";
 import { diagrams } from "@/data/diagrams";
@@ -112,14 +113,14 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
             <RecordChart chart={chart} id={chartId} heading="h3" />
         </div>
     );
-    const hasResult = !!m || resultCharts.length > 0 || project.id === miss.projectId;
+    const missed = project.id === miss.projectId;
+    const change = m ? { decision: previews[project.id].decision, context: m.context, href: m.href } : changes[project.id];
 
     const sections = [
         { id: "problem", label: "Problem", show: true },
-        { id: "result", label: "Result", show: hasResult },
+        { id: "result", label: missed ? "Result" : "What changed", show: !!change || missed },
         { id: "how-it-works", label: "How it works", show: project.approach.length > 0 },
         { id: "demo", label: "Demo", show: !!project.demo },
-        { id: "screenshots", label: "Screenshots", show: !!project.gallery },
         { id: "evidence", label: "Proof", show: project.evidence.length > 0 },
         { id: "records", label: "Decisions", show: related.length > 0 },
         { id: "not-done", label: "Limits", show: project.limitations.length > 0 },
@@ -213,45 +214,41 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
                     <p className="case-problem">{project.problem}</p>
                 </Split>
 
-                {hasResult && (
-                    <section id="result" aria-labelledby="result-heading" className={project.id === miss.projectId ? "chapter-wide is-miss" : m ? "chapter-wide" : "chapter"}>
+                {(change || missed) && (
+                    <section id="result" aria-labelledby="result-heading" className={missed ? "chapter-wide is-miss" : "chapter-wide"}>
                         <div className="split is-large">
                             <div className="split-label">
                                 <h2 id="result-heading" className="split-title">
-                                    {m ? "What changed" : "Measured"}
+                                    {missed ? "Measured" : "What changed"}
                                 </h2>
                             </div>
                             <div className="split-body">
-                                {m && <p className="lead">{previews[project.id].decision}</p>}
-                                {project.id === miss.projectId && (
+                                {change && <p className="lead">{change.decision}</p>}
+                                {missed && (
                                     <p className="lead">
                                         I expected processing rows in batches to be {miss.goalFrom} to {miss.goalTo} times faster. Each bar is six runs of the same
                                         benchmark, from the slowest to the fastest.
                                     </p>
                                 )}
-                                {!m && project.id !== miss.projectId && resultCharts.map(chartFigure)}
                             </div>
                         </div>
-                        {m && <ProjectExhibit projectId={project.id} />}
-                        {project.id === miss.projectId && <MissChart />}
-                        {(m || project.id === miss.projectId) && (
-                            <div className="on-axis measure">
-                                {m && (
-                                    <p>
-                                        {m.context}{" "}
-                                        <Link href={m.href} className="underline underline-offset-4">
-                                            Where this number comes from
-                                        </Link>
-                                    </p>
-                                )}
-                                {resultCharts.length > 0 && (
-                                    <details className="fold">
-                                        <summary>Every recorded run</summary>
-                                        {resultCharts.map(chartFigure)}
-                                    </details>
-                                )}
-                            </div>
-                        )}
+                        {missed ? <MissChart /> : m ? <ProjectExhibit projectId={project.id} /> : <ChangeExhibit projectId={project.id} />}
+                        <div className="on-axis measure">
+                            {change && (
+                                <p>
+                                    {change.context}{" "}
+                                    <Link href={change.href} className="underline underline-offset-4">
+                                        {m ? "Where this number comes from" : "Where this comes from"}
+                                    </Link>
+                                </p>
+                            )}
+                            {resultCharts.length > 0 && (
+                                <details className="fold">
+                                    <summary>{m || missed ? "Every recorded run" : "Another measurement"}</summary>
+                                    {resultCharts.map(chartFigure)}
+                                </details>
+                            )}
+                        </div>
                     </section>
                 )}
 
@@ -284,16 +281,6 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
                                 <DemoVideo key={d.mp4} demo={d} />
                             ))}
                         </div>
-                    </section>
-                )}
-
-                {project.gallery && (
-                    <section id="screenshots" aria-labelledby="shots-heading" className="chapter">
-                        <h2 id="shots-heading" className="chapter-title">
-                            Screenshots
-                        </h2>
-                        <Gallery gallery={project.gallery} />
-                        <p className="note mt-4">Captured from the project&apos;s own repository. Select an image to open it full size.</p>
                     </section>
                 )}
 

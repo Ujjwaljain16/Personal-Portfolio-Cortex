@@ -17,6 +17,13 @@ const COLOUR: Record<string, { c: string; on: string }> = {
     warrant: { c: "#176451", on: "#FFFFFF" },
     "sse-observatory": { c: "#CF819C", on: INK },
     minidb: { c: "#561E33", on: "#FFFFFF" },
+    typeaheadx: { c: "#B23A48", on: "#FFFFFF" },
+    agentbrake: { c: "#5F6B1F", on: "#FFFFFF" },
+    vaulttabs: { c: "#6B3F8F", on: "#FFFFFF" },
+    recoveryos: { c: "#6FA06A", on: INK },
+    flashflow: { c: "#5590B8", on: INK },
+    spentsmart: { c: "#D0713C", on: INK },
+    "ecommerce-backend": { c: "#8A5A2B", on: "#FFFFFF" },
 };
 export const ogColour = (projectId: string) => COLOUR[projectId] ?? { c: INK, on: PAPER };
 

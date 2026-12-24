@@ -41,20 +41,6 @@ export interface ProjectLink {
     href: string;
 }
 
-export interface ProjectImage {
-    /** Path under /public. */
-    src: string;
-    alt: string;
-    width: number;
-    height: number;
-}
-
-export interface Gallery {
-    /** wide: landscape screenshots; tall: full-page captures (cropped, open for full size); phone: portrait phone captures. */
-    layout: "wide" | "tall" | "phone";
-    items: ProjectImage[];
-}
-
 /**
  * What kind of work a project is, for the filter on /projects. One or two per project, the main one first. They are
  * the author's own classification, not something measured.
@@ -94,8 +80,6 @@ export interface Project {
     /** `owner/name` on GitHub. */
     repo: string;
     links: ProjectLink[];
-    /** Screenshots copied from the project's own repository. */
-    gallery?: Gallery;
     /**
      * A short screen recording of the running app, served from public/. The caption says how it was edited
      * (what was cut, what was sped up), so the clip is never faster than the real thing without saying so.
@@ -193,41 +177,6 @@ export const projects: Project[] = [
         ],
         repo: "Ujjwaljain16/RecoveryOS",
         links: [{ label: "Source on GitHub", href: gh("Ujjwaljain16/RecoveryOS") }],
-        gallery: {
-            layout: "tall",
-            items: [
-                {
-                    src: "/projects/recoveryos/control-tower.webp",
-                    alt: "RecoveryOS control tower: recovered amount, incremental recovery and recovery rate, a per-bank health table, an action queue and active recovery missions.",
-                    width: 1280,
-                    height: 1212,
-                },
-                {
-                    src: "/projects/recoveryos/payment-detail-replan.webp",
-                    alt: "A payment's recovery mission timeline: an attempt fails, the system reinvestigates and replans, and a later attempt succeeds.",
-                    width: 1280,
-                    height: 3040,
-                },
-                {
-                    src: "/projects/recoveryos/audit-explorer.webp",
-                    alt: "Audit chain for one payment: failure, diagnosis marked as a deterministic fallback with no LLM involved, action options, expected value, policy verdict and execution.",
-                    width: 1280,
-                    height: 1916,
-                },
-                {
-                    src: "/projects/recoveryos/experiments.webp",
-                    alt: "Recovery experiment page: a five-seed simulator comparison of baseline against RecoveryOS with per-seed results and the AI's measured contribution.",
-                    width: 1280,
-                    height: 1953,
-                },
-                {
-                    src: "/projects/recoveryos/payment-detail-safety-escalation.webp",
-                    alt: "A payment escalated by policy after an AI risk signal flagged high fraud risk, instead of being retried.",
-                    width: 1280,
-                    height: 2091,
-                },
-            ],
-        },
     },
     {
         id: "firebreak",
@@ -391,23 +340,6 @@ export const projects: Project[] = [
         ],
         repo: "Ujjwaljain16/Warrant",
         links: [{ label: "Source on GitHub", href: gh("Ujjwaljain16/Warrant") }],
-        gallery: {
-            layout: "wide",
-            items: [
-                {
-                    src: "/projects/warrant/lying-worker-dark.webp",
-                    alt: "Warrant's run viewer on a lying-worker log: the hash chain verifies, the gate caught four false claims, and one task ran out of attempts so the tasks after it never started.",
-                    width: 1600,
-                    height: 1342,
-                },
-                {
-                    src: "/projects/warrant/tampered-dark.webp",
-                    alt: "The run viewer on the same log with one gate verdict edited from fail to pass: the hash chain breaks at entry 8, and everything after it is marked untrusted.",
-                    width: 1600,
-                    height: 1342,
-                },
-            ],
-        },
         headline: {
             value: "100% → 3.9%",
             label: "of 77 wrong \"done\" claims from real models accepted: trusting the agent vs Warrant's hidden-test gate",
@@ -718,29 +650,6 @@ export const projects: Project[] = [
         ],
         repo: "Ujjwaljain16/FlashFlow",
         links: [{ label: "Source on GitHub", href: gh("Ujjwaljain16/FlashFlow") }],
-        gallery: {
-            layout: "wide",
-            items: [
-                {
-                    src: "/projects/flashflow/compare.webp",
-                    alt: "FlashFlow Compare tab: P99 latency for six routing policies with their failure classification, and bar charts of traffic concentration and committed work.",
-                    width: 1600,
-                    height: 773,
-                },
-                {
-                    src: "/projects/flashflow/diagnose.webp",
-                    alt: "FlashFlow Diagnose tab: an eight-step explanation of why round-robin collapsed, and the classification of every policy with its committed work.",
-                    width: 1600,
-                    height: 773,
-                },
-                {
-                    src: "/projects/flashflow/stress-map.webp",
-                    alt: "FlashFlow Stress Map: a three by three grid of topology heterogeneity against workload shape, coloured by failure classification.",
-                    width: 1600,
-                    height: 773,
-                },
-            ],
-        },
     },
     {
         id: "typeaheadx",

@@ -210,7 +210,5 @@ export const archive: Record<string, { line: string; result?: [value: string, co
     "ecommerce-backend": { line: "Six Go services that keep orders, stock and payments consistent.", result: ["0 errors at ~1,800 req/s", "one 30-second run on one laptop"] },
 };
 
-/** Projects with a colour of their own (--c-<id> in globals.css). The rest use ink. */
-export const COLOURED = ["fuze", "campussync", "campusslot", "firebreak", "warrant", "sse-observatory", "minidb"];
-export const hue = (projectId: string) => (COLOURED.includes(projectId) ? `hue hue-${projectId}` : "hue");
-
+/** The class that gives a project its colour (--c-<id> in globals.css). Anything without a project uses ink. */
+export const hue = (projectId: string) => (projectId in archive ? `hue hue-${projectId}` : "hue");

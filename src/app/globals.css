@@ -42,6 +42,13 @@
   --c-warrant: #176451;
   --c-sse-observatory: #CF819C;
   --c-minidb: #561E33;
+  --c-typeaheadx: #B23A48;
+  --c-agentbrake: #5F6B1F;
+  --c-vaulttabs: #6B3F8F;
+  --c-recoveryos: #6FA06A;
+  --c-flashflow: #5590B8;
+  --c-spentsmart: #D0713C;
+  --c-ecommerce-backend: #8A5A2B;
   --on-dark: #FFFFFF;
   --on-light: #181918;
   --wash: 13%;
@@ -105,6 +112,13 @@ html.dark {
   --c-warrant: #237963;
   --c-sse-observatory: #CC87A0;
   --c-minidb: #6B2A42;
+  --c-typeaheadx: #C2505D;
+  --c-agentbrake: #6B772A;
+  --c-vaulttabs: #8155A8;
+  --c-recoveryos: #8CB087;
+  --c-flashflow: #72A1C2;
+  --c-spentsmart: #CF7644;
+  --c-ecommerce-backend: #96683A;
   --wash: 22%;
 }
 

@@ -10,11 +10,7 @@
 // Runs on plain Node (>= 22.18): the data modules are import-free TypeScript, so
 // Node strips the types itself and no extra tooling is needed.
 
-import { existsSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 
-const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const strict = process.argv.includes("--strict");
 
 const { projects, alsoBuilt } = await import("../src/data/projects.ts");
@@ -65,11 +61,6 @@ for (const p of projects) {
     }
     for (const l of p.links ?? []) if (!/^https:\/\//.test(l.href)) err(w, `link "${l.label}" must be https`);
     if (!p.links?.length) err(w, "needs at least one link");
-    for (const img of p.gallery?.items ?? []) {
-        if (!nonEmpty(img.alt)) err(w, `image ${img.src} has no alt text`);
-        if (!(img.width > 0 && img.height > 0)) err(w, `image ${img.src} has no dimensions`);
-        if (!existsSync(join(root, "public", img.src))) err(w, `image file missing: public${img.src}`);
-    }
 }
 for (const a of alsoBuilt) {
     if (!REPO_RE.test(a.repo)) err(`alsoBuilt[${a.name}]`, `repo "${a.repo}" is not owner/name`);

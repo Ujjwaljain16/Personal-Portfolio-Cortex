@@ -26,11 +26,11 @@ describe("projects", () => {
         }
     });
 
-    it("reference screenshots that exist and have alt text", () => {
+    it("have demo files that exist", () => {
         for (const p of projects) {
-            for (const img of p.gallery?.items ?? []) {
-                expect(existsSync(join(publicDir, img.src)), `${p.id}: ${img.src}`).toBe(true);
-                expect(img.alt.length).toBeGreaterThan(20);
+            for (const d of [p.demo, ...(p.moreDemos ?? [])]) {
+                if (!d) continue;
+                for (const file of [d.mp4, d.webm, d.poster]) if (file) expect(existsSync(join(publicDir, file)), `${p.id}: ${file}`).toBe(true);
             }
         }
     });
