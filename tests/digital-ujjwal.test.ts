@@ -80,6 +80,10 @@ describe("Digital Ujjwal: citations in answers", () => {
         const allowed = new Set(["/investigations#real-one", "/projects/minidb"]);
         expect(linkBarePaths("see [/investigations#real-one].", allowed)).toBe("see [source](/investigations#real-one).");
         expect(linkBarePaths("see [/projects/made-up].", allowed)).toBe("see [/projects/made-up].");
+        expect(linkBarePaths("see [the benchmark](/investigations#real-one].", allowed)).toBe("see [the benchmark](/investigations#real-one).");
+        expect(linkBarePaths("see `[investigations#real-one]`, then", allowed)).toBe("see [source](/investigations#real-one), then");
+        expect(linkBarePaths("see `[MiniDB](/projects/minidb)` first", allowed)).toBe("see [MiniDB](/projects/minidb) first");
+        expect(linkBarePaths("a list[index] stays", allowed)).toBe("a list[index] stays");
         expect(linkBarePaths("already [MiniDB](/projects/minidb)", allowed)).toBe("already [MiniDB](/projects/minidb)");
     });
 });

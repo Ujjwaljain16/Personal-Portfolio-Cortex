@@ -62,9 +62,16 @@ const transport = new DefaultChatTransport({ api: "/api/ask" });
  * The model sometimes cites a page the way the portfolio text it reads does, as a bare path in brackets
  * ("[/investigations#some-id]"), which would show as raw text. A bare path that is a real page becomes a small
  * "source" link; anything else is left alone (and the Markdown renderer still refuses unknown targets).
+ * It also closes a link with the wrong bracket now and then, "[words](/path]", or puts the link in backticks.
  */
 export function linkBarePaths(text: string, allowed: Set<string>): string {
-    return text.replace(/\[(\/[^\]\s()]*)\](?!\()/g, (match, path: string) => (allowed.has(path) ? `[source](${path})` : match));
+    return text
+        .replace(/`(\[[^\]`]+\]\(\/[^)\s`]+\))`/g, "$1")
+        .replace(/\]\((\/[^\]\s()]*)\]/g, (match, path: string) => (allowed.has(path) ? `](${path})` : match))
+        .replace(/`?\[(\/?[a-z][^\]\s()]*)\](?!\()`?/g, (match, target: string) => {
+            const path = target.startsWith("/") ? target : `/${target}`;
+            return allowed.has(path) ? `[source](${path})` : match;
+        });
 }
 
 /** The API returns `{ code, error }` JSON on failure; the transport surfaces it as the Error message. */
