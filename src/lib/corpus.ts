@@ -143,7 +143,7 @@ const projectName = (id: string) => projects.find((p) => p.id === id)!.name;
 /** Counted from the lists, so the model never has to count. Always sent. */
 const contributionCounts = () => {
     const repos = new Set(mergedPRs.map((p) => p.project));
-    return `Open-source pull requests: ${mergedPRs.length} merged across ${repos.size} projects (${[...repos].map((name) => `${name} ${mergedPRs.filter((p) => p.project === name).length}`).join(", ")}) and ${openPRs.length} still open. Open ones are not merged work.`;
+    return `Open-source pull requests: ${mergedPRs.length} merged across ${repos.size} projects (${[...repos].map((name) => `${name} ${mergedPRs.filter((p) => p.project === name).length}`).join(", ")}) and ${openPRs.length} still open. Open ones are not merged work. [/#open-source]`;
 };
 
 const smallerBlock = () => (alsoBuilt.length ? ["## SMALLER PROJECTS", list(alsoBuilt.map((a) => `${a.name} (${a.repo}): ${a.line}`))].join("\n") : "");
@@ -161,7 +161,7 @@ const aboutMeBlock = () =>
 
 const openSourceBlock = () =>
     [
-        "## OPEN SOURCE [/]",
+        "## OPEN SOURCE [/#open-source]",
         contributionCounts(),
         "Merged pull requests:",
         list(mergedPRs.map((p) => `${p.project} #${p.number} (${p.merged}): ${p.title}.${p.summary ? ` ${p.summary}` : ""}`)),
@@ -350,7 +350,7 @@ export function selectCorpus(question: string, previous: string | null = null): 
 /** Every page path the assistant may link to. Anything else in an answer is shown as plain text. */
 export function validLinkPaths(): string[] {
     return [
-        "/",
+        "/", "/#open-source",
         "/projects",
         "/decisions",
         "/investigations",
