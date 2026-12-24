@@ -30,7 +30,7 @@ const cases: { about: string; questions: string[]; facts: RegExp[] }[] = [
     {
         about: "Firebreak's team of agents",
         questions: ["Was the multi-agent team in Firebreak better than a single agent?", "firebreak how accurate is it really"],
-        facts: [/86k before, 8\.7k after\. 90% fewer tokens for the same score/, /8 of 9 each on three harder scenarios/, /did not reproduce 100%: 73%/, /not shown at 95%/],
+        facts: [/86k before, 8\.7k after\. 90% fewer tokens for the same score/, /8 of 9 each on three harder scenarios/, /couldn't reproduce the 100%[^.]*73%/, /not shown at 95%/],
     },
     {
         about: "Warrant's wrong claims",
@@ -70,7 +70,7 @@ describe("the evidence Ask is given", () => {
     it("says who built a project next to each of its records", () => {
         const { text } = selectCorpus("Did you build MiniDB alone?");
         expect(text).toMatch(/Project: MiniDB \(Course capstone \(two people\)\)/);
-        expect(text).toContain("built with a teammate");
+        expect(text).toContain("I built it with a teammate");
     });
 
     it("comes with rules on direction, conditions, percentages and unproven causes", () => {

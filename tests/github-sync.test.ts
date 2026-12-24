@@ -178,7 +178,7 @@ describe("SSE-Observatory v2 content", () => {
         // sse-doctor has been on npm since 15 Nov 2026: the page links it and no longer calls it unpublished.
         expect(p.links.some((l) => l.href.endsWith("/package/sse-doctor"))).toBe(true);
         expect(limits).not.toMatch(/not published to npm/i);
-        expect(limits).toMatch(/flakiness/i);
-        expect(p.evidence.map((e) => e.text).join(" ")).toMatch(/not demonstrated/i);
+        expect(limits).toMatch(/still flaky/i);
+        expect(p.evidence.map((e) => e.text).join(" ")).toMatch(/haven't shown the target of under 2% CPU/i);
     });
 });

@@ -120,7 +120,7 @@ function Fuze() {
                     <strong>{round(parts.trip)}</strong> for one trip to the database and back
                 </li>
                 <li className="is-unknown">
-                    <strong>About {round(parts.unexplained)} unexplained.</strong> It isn&apos;t the query: Postgres runs that in about {fuzeSearch.postgres} ms.
+                    <strong>About {round(parts.unexplained)} unexplained.</strong> I haven&apos;t found the cause. It isn&apos;t the query: Postgres runs that in about {fuzeSearch.postgres} ms.
                 </li>
             </ul>
         </Exhibit>

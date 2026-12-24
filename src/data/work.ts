@@ -111,39 +111,39 @@ export const miss = { projectId: "minidb", low: 1, best: 2.3, goalFrom: 5, goalT
 /** Short copy for an opened band. Each line restates the project page. */
 export const previews: Record<string, { pitch: string; decision: string; limit: string; follow: string }> = {
     fuze: {
-        pitch: "Saved pages pile up and you can't search them by meaning. Fuze finds the few that help with the project you're on.",
-        decision: "Each search made about ten trips to a database more than 200 ms away. The details now come back with the passages, so it makes one.",
-        limit: "What causes the unexplained 900 ms. Moving the database closer to the app is written up, but not done.",
+        pitch: "I kept saving useful pages, then struggled to find them again. Fuze finds the few that are relevant to what I'm working on.",
+        decision: "I found that every search was making roughly ten round trips to a database more than 200 ms away. I changed the query to fetch the required details alongside the passages, bringing that down to a single round trip.",
+        limit: "I haven't found what causes the unexplained 900 ms. I've written up moving the database closer to the app, but haven't done it.",
         follow: "Follow a saved page",
     },
     campussync: {
         pitch: "Certificates are checked by hand and easy to forge. CampusSync issues signed ones that anyone can check.",
-        decision: "The lookup scanned a JSON column that no index could serve. It now uses an indexed certificate id, filled in by a trigger.",
+        decision: "I found the lookup scanning a JSON column that no index could help with. I moved the certificate id into its own indexed column, filled in by a trigger.",
         limit: "The same cleanup made the production pending list about 9% slower.",
         follow: "Follow a certificate",
     },
     campusslot: {
         pitch: "A small booking service is easy to make work once. I use this one to see what happens when it is deployed, changed and broken.",
-        decision: "A new release gets 10% of the traffic first. When its error ratio breaches the limit, the rollout aborts by itself.",
-        limit: "Production is declared and tested in CI, but was never deployed.",
+        decision: "I send a new release 10% of the traffic first. If its error ratio goes over the limit, the rollout stops itself.",
+        limit: "I've declared production and tested it in CI, but never deployed it.",
         follow: "Follow a release",
     },
     firebreak: {
         pitch: "When an alert fires, someone has to dig through metrics, logs and traces. Firebreak does the digging, shows its evidence, and asks before it fixes anything.",
-        decision: "I also built a team of specialist agents. It scored the same as one agent for ten times the tokens, so one agent is the default.",
-        limit: "It has only met faults I injected into a small test app, never a real incident.",
+        decision: "I also built a team of specialist agents. It scored the same as one agent for ten times the tokens, so I kept one agent as the default.",
+        limit: "I've only tested it on faults I injected into a small app, never on a real incident.",
         follow: "Follow an alert",
     },
     warrant: {
         pitch: "When an AI agent says it's done, most tools believe it. Warrant checks first.",
-        decision: "Hidden tests the model never sees run in a separate sandbox. Only that check can mark a task as done.",
+        decision: "I run hidden tests the model never sees, in a separate sandbox. Only that check can mark a task as done.",
         limit: "It refuses to guess, so it completes fewer tasks when work can't be safely repeated.",
         follow: "Follow a task",
     },
     "sse-observatory": {
         pitch: "Devtools show you the events, but not why a stream got stuck. This tells you why, and turns the answer into a test.",
-        decision: "Profiling showed my own tool re-sorting a 256-sample window on every query. Keeping it sorted as samples arrive removed the stall.",
-        limit: "The goal of staying under 2% CPU is still not demonstrated.",
+        decision: "I profiled my own tool and found it re-sorting a 256-sample window on every query. I now keep the window sorted as samples arrive, and the stall is gone.",
+        limit: "I still haven't shown that it stays under 2% CPU, which was my goal.",
         follow: "Follow an event",
     },
 };
@@ -194,7 +194,7 @@ export const revisions = [
  * every condition, is on the project's page.
  */
 export const archive: Record<string, { line: string; result?: [value: string, counts: string] }> = {
-    fuze: { line: "Finds the few saved pages that help with the project you're on.", result: ["3,026 → 1,661 ms", "median search time on the live app"] },
+    fuze: { line: "Finds the saved pages that are relevant to what I'm working on.", result: ["3,026 → 1,661 ms", "median search time on the live app"] },
     campussync: { line: "Signed certificates that anyone can check.", result: ["1,172 → 0.2 ms", "credential lookup, offline benchmark"] },
     campusslot: { line: "A room-booking service, and the platform that keeps it running.", result: ["535 → 27", "failed requests from the same bad release"] },
     firebreak: { line: "Investigates an alert, cites its evidence, and asks before it fixes.", result: ["86k → 8.7k tokens", "team of agents against one, same score"] },

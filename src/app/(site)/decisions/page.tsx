@@ -40,7 +40,7 @@ export default function DecisionsPage() {
                     ]}
                 >
                     <p>
-                        The calls that shaped my projects and my open-source work, chosen for their trade-offs rather than their number.
+                        The calls that shaped my projects and open-source work: what I chose, what I turned down and what it cost.
                         Each points at the commits and files it came from and says how it was checked; the reversals and failures are
                         kept in. For measured results, see{" "}
                         <Link

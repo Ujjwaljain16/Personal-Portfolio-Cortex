@@ -39,9 +39,9 @@ export default function InvestigationsPage() {
                     ]}
                 >
                     <p>
-                        Questions answered with evidence: benchmarks, root-cause analyses and controlled comparisons. Each lists the
-                        method, the result and the source of every number, and says so when a result was inconclusive or a change was
-                        rejected. Decisions that came out of them are under{" "}
+                        When something was slow, broken or unclear, I went and checked. Each entry gives the method, the result and
+                        the source of every number, and says so when a result was inconclusive or a change was
+                        rejected. The decisions that came out of them are under{" "}
                         <Link
                             href="/decisions"
                             className="text-foreground underline decoration-(--border-hover) underline-offset-4 hover:decoration-(--accent-primary)"

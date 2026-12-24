@@ -26,8 +26,8 @@ export default function DeploymentsPage() {
                     ]}
                 >
                     <p>
-                        Web apps, a mobile app and published packages, with what is and isn&apos;t live. Only facts that could be checked
-                        are listed: no uptime or latency claims. Open a row for how it runs; the work itself is under{" "}
+                        Web apps, a mobile app and published packages, with what is and isn&apos;t live. I only list what I could check,
+                        so there are no uptime or latency claims. Open a row for how it runs; the work itself is under{" "}
                         <Link
                             href="/projects"
                             className="text-foreground underline decoration-(--border-hover) underline-offset-4 hover:decoration-(--accent-primary)"

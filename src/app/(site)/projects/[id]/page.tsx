@@ -119,7 +119,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
         { id: "how-it-works", label: "How it works", show: project.approach.length > 0 },
         { id: "demo", label: "Demo", show: !!project.demo },
         { id: "screenshots", label: "Screenshots", show: !!project.gallery },
-        { id: "evidence", label: "Evidence", show: project.evidence.length > 0 },
+        { id: "evidence", label: "How I know", show: project.evidence.length > 0 },
         { id: "records", label: "Decisions", show: related.length > 0 },
         { id: "not-done", label: "What isn't done", show: project.limitations.length > 0 },
         { id: "stack", label: "Stack", show: project.tech.length > 0 },
@@ -224,7 +224,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
                                 {m && <p className="lead">{previews[project.id].decision}</p>}
                                 {project.id === miss.projectId && (
                                     <p className="lead">
-                                        Processing rows in batches was meant to be {miss.goalFrom} to {miss.goalTo} times faster. Each bar is six runs of the same
+                                        I expected processing rows in batches to be {miss.goalFrom} to {miss.goalTo} times faster. Each bar is six runs of the same
                                         benchmark, from the slowest to the fastest.
                                     </p>
                                 )}
@@ -296,11 +296,11 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
                     </section>
                 )}
 
-                <Split id="evidence" title="Evidence" aside="Each claim links to its file where there is one.">
+                <Split id="evidence" title="How I know" aside="I've linked each claim to its source file where there is one.">
                     {evidence(project.evidence.slice(0, EVIDENCE_SHOWN))}
                     {project.evidence.length > EVIDENCE_SHOWN && (
                         <details className="fold">
-                            <summary>{project.evidence.length - EVIDENCE_SHOWN} more pieces of evidence</summary>
+                            <summary>{project.evidence.length - EVIDENCE_SHOWN} more</summary>
                             {evidence(project.evidence.slice(EVIDENCE_SHOWN))}
                         </details>
                     )}
@@ -327,7 +327,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
                     {project.next && project.next.length > 0 && (
                         <div id="next-steps" className="measure mt-14">
                             <h3 className="text-[24px] font-semibold tracking-[-0.02em]">What I&apos;d do next</h3>
-                            <p className="note mt-1 mb-4">Each one comes from a gap above. None of them is a promise.</p>
+                            <p className="note mt-1 mb-4">These are the next things I&apos;d investigate based on what I found.</p>
                             <ul className="plain-list">
                                 {project.next.map((n) => (
                                     <li key={n}>{n}</li>
