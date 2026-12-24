@@ -25,7 +25,7 @@ export function Gallery({ gallery }: { gallery: GalleryData }) {
                         rel="noopener noreferrer"
                         aria-label={`${img.alt} (opens full size in a new tab)`}
                         className={cn(
-                            "block overflow-hidden rounded-lg border border-(--border-default) bg-(--bg-surface-2) hover:border-(--accent-primary)",
+                            "block overflow-hidden border border-(--border-default) bg-(--bg-surface-2) hover:border-(--accent-primary)",
                             cfg.frame
                         )}
                     >
