@@ -76,12 +76,12 @@ export default function ProjectsPage() {
                         <li key={a.name}>
                             <article className="archive-row is-plain">
                                 <h3>
-                                    <a href={`https://github.com/${a.repo}`} target="_blank" rel="noopener noreferrer">
+                                    <a href={a.href ?? `https://github.com/${a.repo}`} target="_blank" rel="noopener noreferrer">
                                         {a.name}
                                     </a>
                                 </h3>
                                 <p className="archive-line">{a.line}</p>
-                                <p className="archive-side break-words">{a.repo}</p>
+                                <p className="archive-side break-words">{a.href ? "npm package" : a.repo}</p>
                             </article>
                         </li>
                     ))}

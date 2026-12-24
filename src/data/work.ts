@@ -55,7 +55,7 @@ export const measurements: Measurement[] = [
     },
     {
         projectId: "firebreak",
-        what: "Tokens per incident, a team of agents against one",
+        what: "One agent matched a team of six at a tenth of the tokens",
         cut: "fewer tokens for the same score",
         // Thousands of tokens.
         before: 86,
@@ -171,7 +171,7 @@ export function fuzeParts() {
 export const revisions = [
     {
         thought: "My first benchmark said inserts got 5.3 times faster.",
-        found: "About 6% in a controlled repeat. I withdrew the claim in writing.",
+        found: "About 6% in a controlled repeat. So I dropped it.",
         project: "CampusSync",
         href: "/investigations#campus-credential-lookup-json-scan-benchmark",
     },
@@ -197,7 +197,7 @@ export const archive: Record<string, { line: string; result?: [value: string, co
     fuze: { line: "Finds the saved pages that are relevant to what I'm working on.", result: ["3,026 → 1,661 ms", "median search time on the live app"] },
     campussync: { line: "Signed certificates that anyone can check.", result: ["1,172 → 0.2 ms", "credential lookup, offline benchmark"] },
     campusslot: { line: "A room-booking service, and the platform that keeps it running.", result: ["535 → 27", "failed requests from the same bad release"] },
-    firebreak: { line: "Investigates an alert, cites its evidence, and asks before it fixes.", result: ["86k → 8.7k tokens", "team of agents against one, same score"] },
+    firebreak: { line: "Investigates an alert, cites its evidence, and asks before it fixes.", result: ["8.7k, not 86k tokens", "one agent matched a team of six"] },
     warrant: { line: "An AI agent's work counts only after the host has checked it.", result: ["100% → 3.9%", "of 77 wrong “done” claims accepted"] },
     "sse-observatory": { line: "Says why an event stream is stuck, late or losing events.", result: ["600 → 31 ms", "timer delay (p95) in a 20,000-event burst"] },
     minidb: { line: "A relational database from scratch, built by two people.", result: ["1.0–2.3×", "speed-up, against the 5–10× I aimed for"] },
@@ -206,7 +206,6 @@ export const archive: Record<string, { line: string; result?: [value: string, co
     vaulttabs: { line: "Open tabs on all your devices, with end-to-end encryption." },
     recoveryos: { line: "Recovers failed payments. AI advises, fixed rules decide.", result: ["₹73,182", "mean recovered per 10,000 simulated payments"] },
     flashflow: { line: "Replays routing policies on identical traffic to see which collapse.", result: ["10 / 10 seeds", "round-robin beat a load-aware policy at 8 targets"] },
-    migratedb: { line: "Database migrations that run in dependency order." },
     spentsmart: { line: "A UPI expense tracker that keeps its data on your phone.", result: ["95% on 40 unseen phrases", "read fully right, self-measured"] },
     "ecommerce-backend": { line: "Six Go services that keep orders, stock and payments consistent.", result: ["0 errors at ~1,800 req/s", "one 30-second run on one laptop"] },
 };

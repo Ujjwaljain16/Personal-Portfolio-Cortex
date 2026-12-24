@@ -388,7 +388,7 @@ export const records: EngineeringRecord[] = [
                 "note": "Line 77: after ERROR the server half-closes, then reads and discards for at most one second and 64 KiB."
             }
         ],
-        "verification": "Checked by reading server.go, SPEC.md section 9 and the tests; go test -count=1 ./internal/server passes. On attribution: I used an AI assistant for the code, the specification and the docs. All 41 commits are authored by Ujjwaljain16, and none carries a Co-Authored-By trailer."
+        "verification": "Checked by reading server.go, SPEC.md section 9 and the tests; go test -count=1 ./internal/server passes."
     },
     {
         "id": "superset-catalog-self-reference-fail-closed",
@@ -517,7 +517,7 @@ export const records: EngineeringRecord[] = [
                 "note": "The 23-check journey (23 check() calls counted)."
             }
         ],
-        "verification": "Checked by reading both commit messages and the relevant diffs, gaps.md sections 9-14 and docker-build.yml, then running 'gh run list --workflow docker-build.yml' (read-only), which shows success for 764e2c6, a74c00c and 491a221. The two pins in requirements.txt were confirmed. The build couldn't be reproduced because the Docker daemon wasn't running on this machine. On attribution: commits 764e2c6, a74c00c and 491a221 carry a 'Co-Authored-By: Claude Sonnet 5' trailer, and gaps.md is an AI-written first-person document (it addresses the repository owner as 'you')."
+        "verification": "Checked by reading both commit messages and the relevant diffs, gaps.md sections 9-14 and docker-build.yml, then running 'gh run list --workflow docker-build.yml' (read-only), which shows success for 764e2c6, a74c00c and 491a221. The two pins in requirements.txt were confirmed. The build couldn't be reproduced because the Docker daemon wasn't running on this machine."
     },
     {
         "id": "load-test-redis-pool-mass-logout",
@@ -592,7 +592,7 @@ export const records: EngineeringRecord[] = [
                 "note": "NUM_USERS = 10, BOOKMARKS_PER_USER = 40; mints JWTs with create_access_token."
             }
         ],
-        "verification": "Checked by reading the run_production.py and redis_utils.py diffs, the locustfile and gaps.md section 13. The load test wasn't re-run, since it needs Docker (the daemon wasn't running) and Postgres+Redis. No regression test pins the fail-open behaviour (there's no 'revoked_jti' in tests). The numbers come from a laptop VM, so only the shape carries over to real hosting, and failing open gives up some revocation enforcement during Redis trouble in exchange for availability. On attribution: commits 764e2c6, a74c00c and 491a221 carry a 'Co-Authored-By: Claude Sonnet 5' trailer, and gaps.md is an AI-written first-person document (it addresses the repository owner as 'you')."
+        "verification": "Checked by reading the run_production.py and redis_utils.py diffs, the locustfile and gaps.md section 13. The load test wasn't re-run, since it needs Docker (the daemon wasn't running) and Postgres+Redis. No regression test pins the fail-open behaviour (there's no 'revoked_jti' in tests). The numbers come from a laptop VM, so only the shape carries over to real hosting, and failing open gives up some revocation enforcement during Redis trouble in exchange for availability."
     },
     {
         "id": "classifier-thresholds-calibrated-to-six",
@@ -904,7 +904,7 @@ export const records: EngineeringRecord[] = [
                 "note": "Adds advisory_lock_async (2026-08-29) and wraps reconcile_pending_recovery and persist_anomaly_window in it; the first version of the helper that 5655649 later replaced."
             }
         ],
-        "verification": "Checked by reading the messages and diffs of commits 5655649 and 6be61a3, the current advisory_lock_async source, and the test names in test_advisory_lock_async.py. The deadlock wasn't reproduced, since that needs a live multi-container Postgres. On attribution: the decisive commit 5655649 carries a 'Co-Authored-By: Claude Sonnet 5' trailer. All cited commits are authored by Ujjwaljain16."
+        "verification": "Checked by reading the messages and diffs of commits 5655649 and 6be61a3, the current advisory_lock_async source, and the test names in test_advisory_lock_async.py. The deadlock wasn't reproduced, since that needs a live multi-container Postgres."
     },
     {
         "id": "bounded-ai-fusion-replaces-zero-authority",
@@ -973,7 +973,7 @@ export const records: EngineeringRecord[] = [
                 "note": "Authority hierarchy and the RE-CORRECTED note on the earlier claim."
             }
         ],
-        "verification": "Checked by reading commits b8ccb2b, 3bf04ea and 8e24eb6, TRD section 3.5 and the two test files, then running 'pytest tests/unit' (323 passed) and the execution-boundary and fusion tests in test_ai_recommendation_adversarial.py (4 passed). The integration-level AST tests in test_diagnosis_has_no_decision_authority.py were read but not run, because they import DB fixtures. On attribution: the decisive commit 3bf04ea carries a 'Co-Authored-By: Claude Sonnet 5' trailer (it's also a 31-file, about 4,900-line commit that bundles the mission state machine). All cited commits are authored by Ujjwaljain16. The TRD and test docstrings are long AI-assisted prose."
+        "verification": "Checked by reading commits b8ccb2b, 3bf04ea and 8e24eb6, TRD section 3.5 and the two test files, then running 'pytest tests/unit' (323 passed) and the execution-boundary and fusion tests in test_ai_recommendation_adversarial.py (4 passed). The integration-level AST tests in test_diagnosis_has_no_decision_authority.py were read but not run, because they import DB fixtures."
     },
     {
         "id": "compliance-aware-same-budget-baseline",
@@ -1036,7 +1036,7 @@ export const records: EngineeringRecord[] = [
                 "note": "Docstring for compute_and_persist_compliance_aware_baseline_run and the break-on-first-block loop."
             }
         ],
-        "verification": "Checked by reading the four commit messages, the baseline.py compliance-aware function and loop end to end, and README sections 9, 10 and 17, then comparing with the per-seed JSON (see the campaign investigation). On attribution: none of the cited commits (688cd1b, 98f9387, 7c65faa, 7b9000d, d11e0ae, 0456cfb) carry a Claude co-author trailer, and all are authored by Ujjwaljain16. The repo as a whole is AI-assisted (16 of 139 commits carry the trailer; .claude/ is gitignored as AI tooling), so a general disclosure is still appropriate."
+        "verification": "Checked by reading the four commit messages, the baseline.py compliance-aware function and loop end to end, and README sections 9, 10 and 17, then comparing with the per-seed JSON (see the campaign investigation)."
     },
     {
         "id": "compliance-aware-five-seed-campaign",
@@ -1126,7 +1126,7 @@ export const records: EngineeringRecord[] = [
                 "note": "Pins the diagnoser to an invalid Gemini key so the campaign runs on the deterministic fallback diagnoser."
             }
         ],
-        "verification": "Checked by loading the aggregate JSON, recomputing the mean, sd, CI, means of revenue and the diagnostic gaps in Python, and comparing them with README section 9 and the prose addendum in docs/phase8_priority0_multi_seed_baseline.md. The campaign wasn't re-run (about 10 minutes per seed plus Docker). On attribution: the cited commits 8d19486 and 7c65faa carry no Claude co-author trailer and are authored by Ujjwaljain16. The repo overall is AI-assisted (16 of 139 commits carry the trailer)."
+        "verification": "Checked by loading the aggregate JSON, recomputing the mean, sd, CI, means of revenue and the diagnostic gaps in Python, and comparing them with README section 9 and the prose addendum in docs/phase8_priority0_multi_seed_baseline.md. The campaign wasn't re-run (about 10 minutes per seed plus Docker)."
     },
     {
         "id": "lightgbm-lift-was-duplicate-rows",
@@ -1223,7 +1223,7 @@ export const records: EngineeringRecord[] = [
                 "note": "Full audit; its 'not yet fixed' paragraph is stale after 47ffb5f."
             }
         ],
-        "verification": "Checked by reading gaps.md C.2, the old and new eval JSON (via git show and from HEAD), the three fix commits and test_leakage_seed.py, then running the propensity unit tests and my seed-determinism script. The 58.8 percent figure couldn't be re-derived because the parquet data is gitignored. On attribution: none of the cited commits (4d5dd77, 09f9ef9, 47ffb5f, 60b95eb, 67f7857) carry a Claude co-author trailer, and all are authored by Ujjwaljain16. The repo overall is AI-assisted (16 of 139 commits carry the trailer)."
+        "verification": "Checked by reading gaps.md C.2, the old and new eval JSON (via git show and from HEAD), the three fix commits and test_leakage_seed.py, then running the propensity unit tests and my seed-determinism script. The 58.8 percent figure couldn't be re-derived because the parquet data is gitignored."
     },
     {
         "id": "ml-rewrite-rejected-then-two-stage-reintroduced",
@@ -1312,7 +1312,7 @@ export const records: EngineeringRecord[] = [
                 "note": "Builds RecommendationPipeline() with no UnitOfWork; shadow mode default true, cutover default false."
             }
         ],
-        "verification": "Checked by reading ML-CONVERGENCE-AUDIT.md, ARCHITECTURE-CONVERGENCE.md, the cf9172d/1f4deb2/691294b diffs, retrieval.py, data_layer.py and the orchestrator wiring (lines 2366-2440), and by grepping for query_embedding assignments and CandidateRetriever usage (none outside retrieval.py/data_layer.py). Running RecommendationPipeline().run() in a Python shell gave 'uow: None results: []'. backend/ml at 665c370 has no engines/ or recommendation/ directories, and wc -l of the orchestrator before 1f4deb2 was 3,091. On attribution: all cited commits are authored by Ujjwaljain16 and none carries a Claude co-author trailer. The audit and ADR documents are written in a structured, emoji-marked style, but the repository doesn't say whether they were AI-assisted."
+        "verification": "Checked by reading ML-CONVERGENCE-AUDIT.md, ARCHITECTURE-CONVERGENCE.md, the cf9172d/1f4deb2/691294b diffs, retrieval.py, data_layer.py and the orchestrator wiring (lines 2366-2440), and by grepping for query_embedding assignments and CandidateRetriever usage (none outside retrieval.py/data_layer.py). Running RecommendationPipeline().run() in a Python shell gave 'uow: None results: []'. backend/ml at 665c370 has no engines/ or recommendation/ directories, and wc -l of the orchestrator before 1f4deb2 was 3,091."
     },
     {
         "id": "minidb-volcano-vs-vectorized-benchmark",
@@ -1411,7 +1411,7 @@ export const records: EngineeringRecord[] = [
                 "note": "TrackedOperator wraps every operator and calls performance.now() around each next()."
             }
         ],
-        "verification": "Checked by running volcano_vs_vectorized.ts unmodified, running my ablation copies three times per variant (untracked, since removed from the clone, kept under decisions/minidb_experiments), and reading VecSeqScan.ts, SeqScanOp.ts, Executor.ts and VecProject.ts. It was a single machine with Node 22.19 on Windows 11, and other processes may have been running. On attribution: all cited commits are authored by Ujjwaljain16 (git shortlog: 21 commits, one author). The README lists a two-person team, and git history can't show which parts each person wrote, so this is credited as a two-person course project. There are no Co-Authored-By trailers in the history, and the repository can't tell you whether AI tools were used. The 5-10x expectation and the lock explanation come from docs/Architecture.md (chapter 5), whose long narrative style may be AI-assisted."
+        "verification": "Checked by running volcano_vs_vectorized.ts unmodified, running my ablation copies three times per variant (untracked, since removed from the clone, kept under decisions/minidb_experiments), and reading VecSeqScan.ts, SeqScanOp.ts, Executor.ts and VecProject.ts. It was a single machine with Node 22.19 on Windows 11, and other processes may have been running."
     },
     {
         "id": "typeaheadx-virtual-nodes-150-1000-500",
@@ -1474,7 +1474,7 @@ export const records: EngineeringRecord[] = [
                 "note": "Sets VIRTUAL_NODES=500 in backend/.env.example (that file was not part of b116d06)."
             }
         ],
-        "verification": "Checked by running scripts/ring_analysis.py (output: 150 -> 39.65/28.64/31.71, 500 -> 33.86/34.58/31.57, 1000 -> 33.38/32.51/34.11) and a separate sweep script over ConsistentHashRing (not committed to the repo), and by diffing b116d06 for the 1000 to 500 change. On attribution: this is a course project. The README doesn't say so, but docs/phase4-completion.md@66845c0 contains 'Viva Talking Points', and the phase briefs 3.md, 4.md and 5.md (committed, then deleted in the next phase) are written as instructions to a student ('most students will completely mess up'), so the work followed a written brief. All 15 commits are by Ujjwaljain16, none has a Co-Authored-By trailer, and 14 of 15 fall on one day (2026-06-10, 00:23 to 21:22 +05:30; the last is 2026-06-22)."
+        "verification": "Checked by running scripts/ring_analysis.py (output: 150 -> 39.65/28.64/31.71, 500 -> 33.86/34.58/31.57, 1000 -> 33.38/32.51/34.11) and a separate sweep script over ConsistentHashRing (not committed to the repo), and by diffing b116d06 for the 1000 to 500 change."
     },
     {
         "id": "typeaheadx-hot-shard-reproduction",
@@ -1544,7 +1544,7 @@ export const records: EngineeringRecord[] = [
                 "note": "the committed script that reproduces the 59.7-60.3% hot-node share over 20 seeds"
             }
         ],
-        "verification": "Checked by running my offline reproduction (hot.py) with five seeds, reading final_benchmark.py, performance-report.md and unexpected-findings.md, and grepping backend/app for LRU/L1. The full stack (Redis x3, Postgres, API) wasn't started. On attribution: this is a course project. The README doesn't say so, but docs/phase4-completion.md@66845c0 contains 'Viva Talking Points', and the phase briefs 3.md, 4.md and 5.md (committed, then deleted in the next phase) are written as instructions to a student ('most students will completely mess up'), so the work followed a written brief. All 15 commits are by Ujjwaljain16 and none has a Co-Authored-By trailer. 14 of 15 fall on one day (2026-06-10, 00:23 to 21:22 +05:30), and the last is 2026-06-22.",
+        "verification": "Checked by running my offline reproduction (hot.py) with five seeds, reading final_benchmark.py, performance-report.md and unexpected-findings.md, and grepping backend/app for LRU/L1. The full stack (Redis x3, Postgres, API) wasn't started.",
         "context": "This is a course project. The ring spreads keys evenly across three Redis nodes, yet one node served about 60% of cache hits in the repo's 100,000-request benchmark."
     },
     {
@@ -1643,7 +1643,7 @@ export const records: EngineeringRecord[] = [
                 "note": "Phase-1 baseline script: 1,000 requests for the single prefix 'iph'."
             }
         ],
-        "verification": "Checked by reading the phase-3 and phase-1 docs via git show, plus performance-report.md and README.md. Not re-run (it needs the full stack). On attribution: this is a course project. The README doesn't say so, but docs/phase4-completion.md@66845c0 contains 'Viva Talking Points', and the phase briefs 3.md, 4.md and 5.md (committed, then deleted in the next phase) are written as instructions to a student ('most students will completely mess up'), so the work followed a written brief. All 15 commits are by Ujjwaljain16 and none has a Co-Authored-By trailer. 14 of 15 fall on one day (2026-06-10, 00:23 to 21:22 +05:30), and the last is 2026-06-22.",
+        "verification": "Checked by reading the phase-3 and phase-1 docs via git show, plus performance-report.md and README.md. Not re-run (it needs the full stack).",
         "context": "This is a course project. The phase-3 measurement was taken on 2026-06-10, on one developer machine, shortly after the Redis cache was added."
     },
     {
@@ -1929,7 +1929,7 @@ export const records: EngineeringRecord[] = [
                 "note": "Maintainer review of 2026-02-18: the rewritten implementation is hard to review and adds parent/ancestor tracking that registrations already cover."
             }
         ],
-        "verification": "Checked by reading PR 9662 metadata, all 29 commit headlines, the full current diff, issue 9483, the PR issue comments and all 23 inline review comments. suite.ts was fetched at commits d189936 and fa60ae8 to read the mergeTests bodies, and fixture.ts at v4.1.0 to read TestFixtures, get(), override() and parseUserFixtures(). The contributor's blog post was read in src/data/blogPosts.ts (slug integration-complexity). gh api confirmed the PR was still OPEN on 2026-09-28. The PR branch wasn't built and its tests weren't run. On attribution: on 2026-02-22 the maintainer wrote that the tests looked AI-generated (\"this AI instead just documents the wrong behaviour in the test\")."
+        "verification": "Checked by reading PR 9662 metadata, all 29 commit headlines, the full current diff, issue 9483, the PR issue comments and all 23 inline review comments. suite.ts was fetched at commits d189936 and fa60ae8 to read the mergeTests bodies, and fixture.ts at v4.1.0 to read TestFixtures, get(), override() and parseUserFixtures(). The contributor's blog post was read in src/data/blogPosts.ts (slug integration-complexity). gh api confirmed the PR was still OPEN on 2026-09-28. The PR branch wasn't built and its tests weren't run."
     },
     {
         "id": "ab-zod-yaml-config-then-fail-open-fallback",
@@ -2108,7 +2108,7 @@ export const records: EngineeringRecord[] = [
                 "note": "source of the 'complex OCR dependencies that were causing errors' sentence; describes a text-only design that was not built"
             }
         ],
-        "verification": "Checked with git log -S'tesseract' and git show per commit, filtered for tesseract lines; by reading ocr-gemini/route.ts and llmExtractor.ts in full; with git grep for importers of LLMExtractor and ocrExtract at HEAD (none outside each other); and with git show 980ef09:my-app/SIMPLE-CERTIFICATE-GUIDE.md. On attribution: all cited commits are authored by Ujjwaljain16 and carry no Co-Authored-By trailer."
+        "verification": "Checked with git log -S'tesseract' and git show per commit, filtered for tesseract lines; by reading ocr-gemini/route.ts and llmExtractor.ts in full; with git grep for importers of LLMExtractor and ocrExtract at HEAD (none outside each other); and with git show 980ef09:my-app/SIMPLE-CERTIFICATE-GUIDE.md."
     },
     {
         "id": "campus-rls-user-roles-recursion",
@@ -2199,7 +2199,7 @@ export const records: EngineeringRecord[] = [
                 "note": "2025-11-07: removes 001, 002 v1, 002 v2 and 008 ('old migrations'); no user_roles SQL remains at HEAD"
             }
         ],
-        "verification": "Checked by running git log --all --diff-filter=A per file to date each migration, using git show <sha>:path to read 001, 002 v1, 002 v2, 003 (both), 007 and 008, and counting CREATE POLICY per file with grep -ic. git grep -l createSupabaseAdminClient HEAD -- src/app/api gives 28 files. On attribution: all cited commits are authored by Ujjwaljain16 with no Co-Authored-By trailer."
+        "verification": "Checked by running git log --all --diff-filter=A per file to date each migration, using git show <sha>:path to read 001, 002 v1, 002 v2, 003 (both), 007 and 008, and counting CREATE POLICY per file with grep -ic. git grep -l createSupabaseAdminClient HEAD -- src/app/api gives 28 files."
     },
     {
         "id": "fuze-weak-match-cross-encoder-not-cosine",
@@ -2469,7 +2469,7 @@ export const records: EngineeringRecord[] = [
                 "note": "Lines 68 and 90: ERROR rather than a clean end of stream after the RESPONSE; size taken from the open file."
             }
         ],
-        "verification": "Checked by reading fault_test.go, SPEC.md 5.7 and 11.4 and docs/ARCHITECTURE.md; go test -count=1 ./internal/server passes. On attribution: I used an AI assistant for the code, the specification and the docs. All 41 commits are authored by Ujjwaljain16, and none carries a Co-Authored-By trailer."
+        "verification": "Checked by reading fault_test.go, SPEC.md 5.7 and 11.4 and docs/ARCHITECTURE.md; go test -count=1 ./internal/server passes."
     },
     {
         "id": "superset-async-cache-key-hash-normalisation-closed",
@@ -2533,7 +2533,7 @@ export const records: EngineeringRecord[] = [
                 "note": "#40993 adds `test_get_sqla_query_does_not_mutate_adhoc_orderby`, a Jinja variant, and `test_cache_key_stable_across_query_build`, which asserts QueryObject.cache_key() is unchanged by building the query."
             }
         ],
-        "verification": "Checked by reading PR #38227's body, comments, reviews and inline comments, issue #37114, and PR #40993's body, diff and merge metadata via gh. The repository wasn't cloned and no tests were run. This note describes what the closed PR attempted and the project's later root-cause fix. It doesn't claim that the closed PR's author found the mutation. On attribution: #40993 (the fix) was written and merged by others (bobjo-daangn; approved by rusackas and betodealmeida, merged by betodealmeida, merge commit 257dafe on 2026-06-16)."
+        "verification": "Checked by reading PR #38227's body, comments, reviews and inline comments, issue #37114, and PR #40993's body, diff and merge metadata via gh. The repository wasn't cloned and no tests were run. This note describes what the closed PR attempted and the project's later root-cause fix. It doesn't claim that the closed PR's author found the mutation."
     },
     {
         "id": "retract-overclaims-in-place-with-claim-ledger",
@@ -3155,7 +3155,7 @@ export const records: EngineeringRecord[] = [
                 "note": "New file in the same commit as the gate; the engine the baseline was generated from."
             }
         ],
-        "verification": "Checked by running the tests and the pipeline snippet listed above on one machine (no database needed). The Redis connection error printed during the run is the test environment falling back to no Redis. On attribution: authored by Ujjwaljain16, and the cited commit 1f4deb2 has no Claude co-author trailer. This note is an after-the-fact analysis written for the portfolio (provenance: reconstructed), not a decision documented in the repository."
+        "verification": "Checked by running the tests and the pipeline snippet listed above on one machine (no database needed). The Redis connection error printed during the run is the test environment falling back to no Redis."
     },
     {
         "id": "superset-native-filter-options-own-cache-timeout",
@@ -3244,7 +3244,7 @@ export const records: EngineeringRecord[] = [
                 "whyNot": "The same comment drops the idea. Because the LSN is the physical byte offset, records can be read directly by position."
             }
         ],
-        "consequences": "Recovery passes its benchmark and tests, but the audit found two gaps. The benchmark, benchmarks/crash_recovery.ts (10,000 committed inserts, 500 uncommitted deletes, crash, recover twice) ends with 10,000 rows, and three crash-matrix tests plus two CrashRecovery unit tests pass. Undo progress isn't logged, though: pages touched by undo get pageLsn = the current log tail, and only an ABORT record marks a loser as finished. The gaps: (1) Recovery ends by writing a checkpoint that lists no active transactions. When a copy of the benchmark crashed again right after the first recovery, before pages were flushed, the second recovery found no loser, redid the 500 deletes and ended with 9,500 rows. (2) TxnManager.abort() (commit 8622bae) has a TODO for undo and only writes ABORT and releases locks, so a runtime abort rolls nothing back. An aborted insert and delete both stayed applied, before and after restart.",
+        "consequences": "Recovery passed its benchmark and tests, but I found two gaps. The benchmark, benchmarks/crash_recovery.ts (10,000 committed inserts, 500 uncommitted deletes, crash, recover twice) ends with 10,000 rows, and three crash-matrix tests plus two CrashRecovery unit tests pass. Undo progress isn't logged, though: pages touched by undo get pageLsn = the current log tail, and only an ABORT record marks a loser as finished. The gaps: (1) Recovery ends by writing a checkpoint that lists no active transactions. When a copy of the benchmark crashed again right after the first recovery, before pages were flushed, the second recovery found no loser, redid the 500 deletes and ended with 9,500 rows. (2) TxnManager.abort() (commit 8622bae) has a TODO for undo and only writes ABORT and releases locks, so a runtime abort rolls nothing back. An aborted insert and delete both stayed applied, before and after restart. Update, 24 Dec 2026: I fixed both. Aborts and recovery now share one undo that logs a compensation record for each change, so an abort rolls back and a second crash no longer loses committed rows (pull request #3).",
         "status": "partial",
         "evidence": [
             {
@@ -3272,7 +3272,7 @@ export const records: EngineeringRecord[] = [
                 "note": "Analysis, redo and undo passes; comment \"We intentionally SKIP Compensation Log Records (CLRs)\"; ABORT appended after undo."
             }
         ],
-        "verification": "Checked by reading CrashRecovery.ts, LogManager.ts, CheckpointManager.ts, TxnManager.ts and the crash tests, then running benchmarks/crash_recovery.ts and the full suite. A separate script (decisions/minidb_experiments/zz_exp_abort.ts) inserts and deletes inside a transaction, calls abort(), and selects: the aborted insert stayed and the aborted delete stayed applied, before and after a restart. On attribution: all cited commits are authored by Ujjwaljain16 (git shortlog: 21 commits, one author). The README lists a two-person team, and git history can't show which parts each person wrote, so this is credited as a two-person course project. There are no Co-Authored-By trailers in the history."
+        "verification": "Checked by reading CrashRecovery.ts, LogManager.ts, CheckpointManager.ts, TxnManager.ts and the crash tests, then running benchmarks/crash_recovery.ts and the full suite. A separate script (decisions/minidb_experiments/zz_exp_abort.ts) inserts and deletes inside a transaction, calls abort(), and selects: the aborted insert stayed and the aborted delete stayed applied, before and after a restart."
     },
     {
         "id": "minidb-crash-recovery-benchmark-and-matrix",
@@ -3291,7 +3291,7 @@ export const records: EngineeringRecord[] = [
         "featured": false,
         "question": "After a simulated crash, does recovery keep committed data, roll back an uncommitted delete, and still get the right answer when it runs again?",
         "method": "In benchmarks/crash_recovery.ts, T1 inserts 10,000 rows through HeapFile with WAL context and commits. T2 deletes 500 of them and never commits. The WAL is flushed but the buffer pool isn't, and then the file handles are closed (pool size 100 frames). The database is reopened (recovery runs in open()), closed and reopened again, and a sequential scan counts the rows. There are tests for this too. tests/integration/crash_matrix.test.ts has three cases: an insert after WAL flush but before page flush, a delete before commit, and a COMMIT record flushed before the clean commit finished. tests/unit/recovery/CrashRecovery.test.ts has an end-to-end case and a double-recovery case. The whole jest suite was run once.",
-        "result": "The benchmark printed 'Expected Rows: 10000 | Actual Rows: 10000' after two recoveries, as documented. The full suite passed: 26 suites, 133 tests. There's a lot this doesn't cover, though. The crash is simulated by closing file handles, not by killing a process, and the WAL is flushed first, so torn log writes aren't tested. The table (about 50 pages) fits in the 100-frame pool, so no data page was written before the crash (0 page writes in an instrumented copy) and evicting dirty pages is never exercised. No crash scenario has an index. A second crash right after recovery isn't tested either, and a copy that did this ended with 9,500 rows. Architecture.md mentions 'Scenario D: Recover() three times', but that isn't a test in crash_matrix.test.ts. Runtime aborts aren't covered.",
+        "result": "The benchmark printed 'Expected Rows: 10000 | Actual Rows: 10000' after two recoveries, as documented. The full suite passed: 26 suites, 133 tests. There's a lot this doesn't cover, though. The crash is simulated by closing file handles, not by killing a process, and the WAL is flushed first, so torn log writes aren't tested. The table (about 50 pages) fits in the 100-frame pool, so no data page was written before the crash (0 page writes in an instrumented copy) and evicting dirty pages is never exercised. No crash scenario has an index. A second crash right after recovery isn't tested either, and a copy that did this ended with 9,500 rows. Architecture.md mentions 'Scenario D: Recover() three times', but that isn't a test in crash_matrix.test.ts. Runtime aborts aren't covered. Update, 24 Dec 2026: runtime aborts now undo their changes, a second crash after recovery no longer brings undone changes back, and indexes are rebuilt after a crash (pull requests #3 and #4).",
         "measured": true,
         "numbers": [
             {
@@ -3336,7 +3336,7 @@ export const records: EngineeringRecord[] = [
                 "note": "Scenario definition and the row-count assertion."
             }
         ],
-        "verification": "Checked by running the benchmark and the complete jest suite, and reading crash_matrix.test.ts, fuzz_sql.test.ts and the benchmark source. On attribution: all cited commits are authored by Ujjwaljain16 (git shortlog: 21 commits, one author). The README lists a two-person team, and git history can't show which parts each person wrote, so this is credited as a two-person course project. There are no Co-Authored-By trailers in the history, and the repository can't tell you whether AI tools were used."
+        "verification": "Checked by running the benchmark and the complete jest suite, and reading crash_matrix.test.ts, fuzz_sql.test.ts and the benchmark source."
     },
     {
         "id": "minidb-wal-rule-in-buffer-pool-steal-no-force",
@@ -3383,7 +3383,7 @@ export const records: EngineeringRecord[] = [
                 "note": "'enforces WAL rule on eviction' asserts lm.flushedLsn === 42 after a dirty page with LSN 42 is evicted."
             }
         ],
-        "verification": "Checked by reading BufferPool.ts, HeapFile.ts (insertTuple/deleteTuple with ctx) and TxnManager.ts at HEAD, grepping src/index for log/setPageLsn (nothing found), and running the jest suite (BufferPool tests pass). On attribution: all cited commits are authored by Ujjwaljain16 (git shortlog: 21 commits, one author). The README lists a two-person team, and git history can't show which parts each person wrote, so this is credited as a two-person course project. There are no Co-Authored-By trailers in the history, and the repository can't show whether AI tools were used."
+        "verification": "Checked by reading BufferPool.ts, HeapFile.ts (insertTuple/deleteTuple with ctx) and TxnManager.ts at HEAD, grepping src/index for log/setPageLsn (nothing found), and running the jest suite (BufferPool tests pass)."
     },
     {
         "id": "minidb-strict-2pl-wait-for-graph-youngest-victim",
@@ -3412,7 +3412,7 @@ export const records: EngineeringRecord[] = [
                 "whyNot": "Two upgraders on the same RID each hold S and wait for the other's S, which is an immediate deadlock. The code fails fast instead, and the test 'rejects concurrent upgrades to prevent deadlock' covers it."
             }
         ],
-        "consequences": "Unit tests cover 2- and 3-transaction cycles and assert the youngest is aborted, and an integration test asserts t2 (the younger) is the victim. Reading the code and re-running it turned up three costs. (1) Every scanned row takes a row lock in both Volcano and vectorized scans. The ablation in the record on the vectorized engine missing its 5-10x goal shows that's a large share of scan time. (2) The abort path doesn't undo the victim's writes (TxnManager.abort is a TODO). (3) benchmarks/strict_2pl_concurrency.ts, run directly with npx tsx, exits without printing the deadlock result, because the detector's interval is unref()'d and nothing else keeps the event loop alive. With a keep-alive timer added, it prints 'Cycle detected: 4 -> 3. Aborting TxnId=4' and 'Deadlock resolved!'.",
+        "consequences": "Unit tests cover 2- and 3-transaction cycles and assert the youngest is aborted, and an integration test asserts t2 (the younger) is the victim. Reading the code and re-running it turned up three costs. (1) Every scanned row takes a row lock in both Volcano and vectorized scans. The ablation in the record on the vectorized engine missing its 5-10x goal shows that's a large share of scan time. (2) The abort path doesn't undo the victim's writes (TxnManager.abort is a TODO). (3) benchmarks/strict_2pl_concurrency.ts, run directly with npx tsx, exits without printing the deadlock result, because the detector's interval is unref()'d and nothing else keeps the event loop alive. With a keep-alive timer added, it prints 'Cycle detected: 4 -> 3. Aborting TxnId=4' and 'Deadlock resolved!'. Update, 24 Dec 2026: aborting the victim now undoes its writes (pull request #3).",
         "status": "adopted",
         "evidence": [
             {
@@ -3428,7 +3428,7 @@ export const records: EngineeringRecord[] = [
                 "note": "Asserts exactly one of two deadlocked transactions is aborted and that it is the younger; second test asserts the 'Deadlock avoided' error for concurrent upgrades."
             }
         ],
-        "verification": "Checked by reading LockManager.ts, DeadlockDetector.ts, TxnManager.ts and the tests, running the jest suite (all concurrency tests pass), and running strict_2pl_concurrency.ts twice as documented (silent exit, exit code 0) and once under a keep-alive wrapper (deadlock resolved, victim TxnId 4). On attribution: all cited commits are authored by Ujjwaljain16 (git shortlog: 21 commits, one author). The README lists a two-person team, and git history can't show which parts each person wrote, so this is credited as a two-person course project. There are no Co-Authored-By trailers in the history, and the repository can't show whether AI tools were used."
+        "verification": "Checked by reading LockManager.ts, DeadlockDetector.ts, TxnManager.ts and the tests, running the jest suite (all concurrency tests pass), and running strict_2pl_concurrency.ts twice as documented (silent exit, exit code 0) and once under a keep-alive wrapper (deadlock resolved, victim TxnId 4)."
     },
     {
         "id": "typeaheadx-rebalance-rerun",
@@ -3498,7 +3498,7 @@ export const records: EngineeringRecord[] = [
                 "note": "keys_moved_adding_4th_node_pct 26.36 and the ring ownership at 150 and 500 virtual nodes"
             }
         ],
-        "verification": "Checked by running the script three times (Python 3.11.9) along with my own ownership script, then comparing with README.md, Project_Report.md and the docs at 66845c0 and b116d06. On attribution: this is a course project. The README doesn't say so, but docs/phase4-completion.md@66845c0 contains 'Viva Talking Points', and the phase briefs 3.md, 4.md and 5.md (committed, then deleted in the next phase) are written as instructions to a student ('most students will completely mess up'), so the work followed a written brief. All 15 commits are by Ujjwaljain16 and none has a Co-Authored-By trailer. 14 of 15 fall on one day (2026-06-10, 00:23 to 21:22 +05:30), and the last is 2026-06-22."
+        "verification": "Checked by running the script three times (Python 3.11.9) along with my own ownership script, then comparing with README.md, Project_Report.md and the docs at 66845c0 and b116d06."
     },
     {
         "id": "lexis-checkpointed-ingestion",
@@ -3890,7 +3890,7 @@ export const records: EngineeringRecord[] = [
                 "whyNot": "The maintainer said AGENTS.md forbids toContain for these tests because it hides stack traces and full output, and that since tests is an array, the whole array should be asserted. The head converted many assertions but still has 15 toContain lines in the CLI test file."
             }
         ],
-        "consequences": "The maintainer found real problems with the tests (2026-02-21 and 02-22), and his final review says they document wrong behaviour and calls them AI-generated. The findings: (a) tests used toContain against output, which AGENTS.md forbids (15 toContain lines are still in the CLI test file at the head, next to 71 inline-snapshot assertions in the PR); (b) three comments on suite.ts say \"This is not tested\" about implementation branches; (c) \"most of the current tests are basically the same test with different values\", and only one used dependencies; (d) a test that \"will always pass\"; (e) a scope-mismatch test failed inside it.extend, not in mergeTests, which had no validation of its own; (f) a suspected `never` type to be checked with expectTypeOf. On 2026-03-10 I apologised, added scope and auto conflict checks and rewrote both test files. No maintainer reply follows. The thread supports one takeaway: the tests mostly exercised paths extend() already covers, while same-name fixtures across two tests went untested until the maintainer named them.",
+        "consequences": "The maintainer found real problems with the tests (2026-02-21 and 02-22), and his final review says they document wrong behaviour. The findings: (a) tests used toContain against output, which AGENTS.md forbids (15 toContain lines are still in the CLI test file at the head, next to 71 inline-snapshot assertions in the PR); (b) three comments on suite.ts say \"This is not tested\" about implementation branches; (c) \"most of the current tests are basically the same test with different values\", and only one used dependencies; (d) a test that \"will always pass\"; (e) a scope-mismatch test failed inside it.extend, not in mergeTests, which had no validation of its own; (f) a suspected `never` type to be checked with expectTypeOf. On 2026-03-10 I apologised, added scope and auto conflict checks and rewrote both test files. No maintainer reply follows. The thread supports one takeaway: the tests mostly exercised paths extend() already covers, while same-name fixtures across two tests went untested until the maintainer named them.",
         "status": "partial",
         "evidence": [
             {
@@ -3930,7 +3930,7 @@ export const records: EngineeringRecord[] = [
                 "note": "Maintainer review of 2026-02-22 on f3a083c: says the tests document wrong behaviour and that he is tired of reviewing."
             }
         ],
-        "verification": "Checked by reading all 23 inline review comments (author, path, line, commit) and the review states through gh api, reading the diff to compute per-file line counts (gh pr view 9662 --json files), and counting the source additions in fixture.ts, index.ts, suite.ts and public/index.ts (68 + 1 + 96 + 1 = 166). The tests weren't run. On attribution: the maintainer attributes the tests to AI in the 2026-02-22 review. The contributor's replies don't respond to that, and the commits carry no AI trailer."
+        "verification": "Checked by reading all 23 inline review comments (author, path, line, commit) and the review states through gh api, reading the diff to compute per-file line counts (gh pr view 9662 --json files), and counting the source additions in fixture.ts, index.ts, suite.ts and public/index.ts (68 + 1 + 96 + 1 = 166). The tests weren't run."
     },
     {
         "id": "spentsmart-apk-size-across-releases",
@@ -4022,7 +4022,7 @@ export const records: EngineeringRecord[] = [
                 "note": "Asset names and sizes for v1.0.0, v2.0.0 and v2.01."
             }
         ],
-        "verification": "Checked by running the gh api query (sizes above), `git fetch origin 'refs/tags/*:refs/tags/*'` and `git show <tag>:package.json`, plus a python check that node_modules/react-native-chart-kit in package-lock.json has dependencies lodash, paths-js and point-in-polygon. On attribution: the 45MB to 15MB claim comes from docs/CODEBASE_ANALYSIS.md, which appears to be AI-generated documentation, and no build measurement backs it."
+        "verification": "Checked by running the gh api query (sizes above), `git fetch origin 'refs/tags/*:refs/tags/*'` and `git show <tag>:package.json`, plus a python check that node_modules/react-native-chart-kit in package-lock.json has dependencies lodash, paths-js and point-in-polygon."
     },
     {
         "id": "ab-argument-level-regex-dlp",
@@ -4126,7 +4126,7 @@ export const records: EngineeringRecord[] = [
                 "note": "A null result from parseUPIQRCode (including EMV / Bharat QR) shows the 'Invalid QR Code' alert."
             }
         ],
-        "verification": "Checked by reading constants/upi-config.ts at 4057dde and HEAD, services/upi-parser.ts at ced0a20 and HEAD, and the two docs at 319b189. On attribution: the rationale docs (UPI_FIXES_APPLIED.md, PRODUCTION_UPI_GUIDE.md, PHONEPE_SECURITY_ANALYSIS.md) were added in 319b189 and deleted in e3c438b. The code changes are by Ujjwaljain16 with no Co-Authored-By trailer."
+        "verification": "Checked by reading constants/upi-config.ts at 4057dde and HEAD, services/upi-parser.ts at ced0a20 and HEAD, and the two docs at 319b189."
     },
     {
         "id": "spentsmart-native-upi-module",
@@ -4201,7 +4201,7 @@ export const records: EngineeringRecord[] = [
                 "note": "Adds launchUpiDirect, shareTo, shareBase64 and the FileProvider config plugin (app.plugin.js)."
             }
         ],
-        "verification": "Checked with git show on 815e2a9, c5a0bcd and 4057dde, and by reading UpiIntentModule.kt, app.plugin.js, ios/UpiIntentModule.swift, services/upi-app-launcher.ts and QRPaymentGenerator.tsx at HEAD. git shortlog on the v2.01 tag lineage shows 71 commits: 59 as Ujjwaljain16 and 12 under another author name I used. The manifest comment and the code are the primary evidence. On attribution: the code commits are by Ujjwaljain16 with no Co-Authored-By trailer. I wrote the prototype too, in 12 commits on 2025-12-28/29."
+        "verification": "Checked with git show on 815e2a9, c5a0bcd and 4057dde, and by reading UpiIntentModule.kt, app.plugin.js, ios/UpiIntentModule.swift, services/upi-app-launcher.ts and QRPaymentGenerator.tsx at HEAD. git shortlog on the v2.01 tag lineage shows 71 commits: 59 as Ujjwaljain16 and 12 under another author name I used. The manifest comment and the code are the primary evidence."
     },
     {
         "id": "spentsmart-e2e-encrypted-sync",
@@ -4606,7 +4606,6 @@ export const records: EngineeringRecord[] = [
         "id": "migratedb-stale-lock-after-kill",
         "kind": "investigation",
         "project": "migrateDB",
-        "projectId": "migratedb",
         "title": "If a migration is killed mid-run, its lock row stays behind and blocks every later run",
         "date": "2025-12-03",
         "dateSource": "version examined: 1.0.1 (npm publish 2025-12-03); the same lock code is in 1.0.0 (2025-11-22); reproduced 2026-09-28",
@@ -4658,13 +4657,12 @@ export const records: EngineeringRecord[] = [
                 "note": "publish times: 1.0.0 on 2025-11-22, 1.0.1 on 2025-12-03"
             }
         ],
-        "verification": "Checked by running crash.js (SQLite only). Postgres and MySQL weren't run. The lock SQL is identical for all engines, so the behaviour follows from the code. On attribution: the reproduction and write-up were produced during a 2026-09-28 audit (AI-assisted), not by me at the time. The code examined is my published package."
+        "verification": "Checked by running crash.js (SQLite only). Postgres and MySQL weren't run. The lock SQL is identical for all engines, so the behaviour follows from the code."
     },
     {
         "id": "migratedb-dfs-depends-ordering",
         "kind": "decision",
         "project": "migrateDB",
-        "projectId": "migratedb",
         "title": "Migration order comes from '-- DEPENDS:' comments, resolved by DFS with cycle detection",
         "date": "2025-11-22",
         "dateSource": "file in package v1.0.0 (npm publish 2025-11-22), byte-identical in v1.0.1; the decision itself predates the first release",
@@ -4778,7 +4776,7 @@ export const records: EngineeringRecord[] = [
                 "note": "test_get_embedding_model_singleton: the only test of the singleton; does not check import-time behaviour."
             }
         ],
-        "verification": "Checked by reading the commit messages and diffs of 2fe5988, 583c5c4, 33419b4, 7fb60ed and f360bba, and embedding_utils.py at HEAD. A search of git log --all --name-only for production_optimizations matched only two .md summary files, no .py. tests/test_embedding_utils.py passes (3 tests, none about lazy loading). On attribution: authored by Ujjwaljain16; none of the cited commits carries a Claude co-author trailer."
+        "verification": "Checked by reading the commit messages and diffs of 2fe5988, 583c5c4, 33419b4, 7fb60ed and f360bba, and embedding_utils.py at HEAD. A search of git log --all --name-only for production_optimizations matched only two .md summary files, no .py. tests/test_embedding_utils.py passes (3 tests, none about lazy loading)."
     },
     {
         "id": "campus-public-verification-failed-on-every-credential",

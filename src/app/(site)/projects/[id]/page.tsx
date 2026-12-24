@@ -25,6 +25,7 @@ import { pageMetadata } from "@/lib/seo";
 const REMOVED_PROJECT_IDS: Record<string, string> = {
     "lexis-ai": "/projects", // now a one-line entry under "Also built"
     gitissue: "/projects", // removed from the portfolio (Nov 2026)
+    migratedb: "/projects", // now a one-line entry under "Also built"
     "bhttp-1": "/projects", // now a one-line entry under "Also built"
 };
 
@@ -296,7 +297,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
                     </section>
                 )}
 
-                <Split id="evidence" title="How I know" aside="I've linked each claim to its source file where there is one.">
+                <Split id="evidence" title="How I know">
                     {evidence(project.evidence.slice(0, EVIDENCE_SHOWN))}
                     {project.evidence.length > EVIDENCE_SHOWN && (
                         <details className="fold">
@@ -326,8 +327,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
                     </ul>
                     {project.next && project.next.length > 0 && (
                         <div id="next-steps" className="measure mt-14">
-                            <h3 className="text-[24px] font-semibold tracking-[-0.02em]">What I&apos;d do next</h3>
-                            <p className="note mt-1 mb-4">These are the next things I&apos;d investigate based on what I found.</p>
+                            <h3 className="mb-4 text-[24px] font-semibold tracking-[-0.02em]">What I&apos;d do next</h3>
                             <ul className="plain-list">
                                 {project.next.map((n) => (
                                     <li key={n}>{n}</li>

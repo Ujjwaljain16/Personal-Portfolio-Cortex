@@ -66,7 +66,7 @@ export function Miss() {
                     </dd>
                 </div>
                 <div>
-                    <dt>What I can&apos;t claim</dt>
+                    <dt>The catch</dt>
                     <dd>
                         It isn&apos;t a like-for-like race. The ordinary version builds a full result, while the batched one only counts the rows that
                         match.

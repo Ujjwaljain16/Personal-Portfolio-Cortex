@@ -118,6 +118,8 @@ export interface Project {
 export interface AlsoBuilt {
     name: string;
     repo: string;
+    /** Where the name links when the repository is private. */
+    href?: string;
     line: string;
 }
 
@@ -177,12 +179,9 @@ export const projects: Project[] = [
             },
         ],
         limitations: [
-            "I benchmark it against a simulator I wrote, not real payment traffic.",
-            "I have very little real-model evidence: 4 payments and 2 real Gemini recommendations.",
+            "I benchmark it against a simulator I wrote, not real payment traffic. I have very little real-model evidence: 4 payments and 2 real Gemini recommendations.",
             "Most of the lift I measured comes from the deterministic engine, not the model. AI fusion is off by default.",
             "A message that always fails is retried without a cap, opt-out isn't re-checked when a message is sent, and the /metrics endpoint is unauthenticated.",
-            "There's no live demo, because it needs PostgreSQL and Redis. Screenshots are in the repository.",
-            "I used Claude as a coding assistant: 16 of the 139 commits include its co-author trailer.",
         ],
         tech: ["Python", "FastAPI", "PostgreSQL", "Alembic", "Redis Streams", "Next.js", "Gemini", "Razorpay", "Prometheus", "Docker"],
         areas: ["ai"],
@@ -245,10 +244,10 @@ export const projects: Project[] = [
         status: "ongoing",
         headline: {
             value: "8.7k vs 86k",
-            label: "median tokens per incident, one agent against a team of agents that scored the same: 8 of 9 runs each on three hard injected incidents",
+            label: "median tokens per incident: one agent matched a team of six at a tenth of the tokens, each right in 8 of 9 runs on three hard injected incidents",
         },
         origin: "Personal project",
-        period: "Nov 2026 – Dec 2026 · 383 commits (at 807699a)",
+        period: "Nov 2026 – Dec 2026",
         problem: "When an alert fires, an on-call engineer has to dig through metrics, logs and traces to find which service is at fault. I wanted an agent to do that digging, point to the evidence it actually fetched, and suggest a fix that waits for a person's approval. To know whether it was any good, I also needed incidents where I already knew the answer.",
         approach: [
             "The agent runs on LangGraph with read-only tools over Prometheus, Loki and Tempo, and it has to cite evidence it fetched. I also built a team version, with a Lead, four specialists querying metrics, logs, traces and deploys at once, and a Verifier, so I could compare the two on the same alerts.",
@@ -297,13 +296,9 @@ export const projects: Project[] = [
             },
         ],
         limitations: [
-            "My samples are small: 3 to 5 scenarios per suite and 1 to 5 runs each. Most confidence intervals include zero, and the decision log says so each time. The headline numbers are single evaluation batches on one Windows laptop, not independent reproductions; CI runs only the rule-based baselines and replayed tests.",
-            "The gym is a small synthetic app with injected faults and one family of alerts. I haven't tried Firebreak on real production traffic or a real incident.",
+            "My samples are small: 3 to 5 scenarios per suite and 1 to 5 runs each, on one laptop. Most confidence intervals include zero.",
             "I couldn't reproduce the 100% on the first suite: a later rerun scored 73% without incident memory, and 100% with memory seeded from those same incidents.",
-            "The team uses about 10 times the tokens for no accuracy gain I could measure. Its Verifier also lowered the team's score by 11 points until a fix that is still an open pull request.",
-            "I've only shown fixes working on the gym, with replayed diagnoses. I haven't tested a live model driving a fix, production use or Kubernetes at scale, and the approval step is shown only against a JSON stand-in.",
-            "I have little live evidence for escalation: I ran the telemetry-loss case live once, and one fix that didn't help was undone and escalated on the gym. Expired approvals, spent budgets and the team's blind case are only covered by unit or property tests.",
-            "The scored runs went through a Claude subscription gateway, so the token counts are estimates and I have no dollar cost. The v1.0.0 to v1.3.0 releases are git tags, not GitHub releases.",
+            "The gym is a small synthetic app with injected faults. I haven't tried Firebreak on real production traffic or a real incident, and I've only shown fixes working there, with replayed diagnoses.",
         ],
         tech: ["Python", "LangGraph", "FastAPI", "PostgreSQL", "Claude", "MCP", "OpenTelemetry", "Prometheus", "Loki", "Tempo", "Docker"],
         areas: ["ai", "backend"],
@@ -336,7 +331,7 @@ export const projects: Project[] = [
         tagline: "I built a tool that doesn't take an AI agent's word for it: a task only counts as done once its output has been checked. I also measured how often real models say \"done\" when they aren't.",
         status: "shipped",
         origin: "Personal project",
-        period: "Oct 2026 – Nov 2026 · v0.2.0 on 16 Nov 2026",
+        period: "Oct 2026 – Nov 2026",
         problem: "When an agent, a script or a model reports \"done\", most orchestrators believe it. But work crashes halfway, tools hang, messages arrive twice, and models are sometimes simply wrong. I wanted proof instead of a report.",
         approach: [
             "You describe the work as a graph of tasks. The engine hands each one to a worker (a subprocess, a model-driven agent or a command-line coding agent) and treats whatever comes back as untrusted. A task succeeds only after a gate on the host checks the output against requirements you wrote. If it can't evaluate a requirement, the verdict is unknown and names what went unverified.",
@@ -383,16 +378,10 @@ export const projects: Project[] = [
             },
         ],
         limitations: [
-            "The benchmark's workers are simulated, and its fault rates are my assumptions.",
-            "My real-model study is small and synthetic: 30 short JavaScript tasks in one setting. I reached the models through a third-party router and couldn't verify their identity. The primary arm I had pre-registered (direct Gemini API) only partly ran, because the free tier was overloaded.",
-            "The wrong-claim rate depends heavily on the model: a partial direct Gemini run had 2 wrong in 36, against 37.6% and 88.2% for the two router models. The 57% describes that pair, not agents in general.",
-            "The gate may have missed 3 to 6 claims rather than 3, because one audit test is timing-sensitive. My LLM-judge comparison is inconclusive (142 of 402 judge replies were cut off).",
-            "The gate is only as strong as the requirements written for it. With only a shape check, it stops nothing well-formed.",
-            "Command workers aren't sandboxed and run as the user. Only the code models wrote in the agent study runs in Docker.",
-            "I haven't run it on macOS, or tested the MCP server against a live Claude Code session.",
-            "I haven't started gate v2, an independently written second suite that would show how much of the gate's accuracy comes from me having written it.",
-            "Commit dates in the repository were set after the fact and are not a development timeline; the tool-written timestamps in run metadata are the ones to trust.",
-            "I vendored a small, unmodified subset of Citadel (MIT) for the canonical-JSON digest and the journal design I rewrote the log from. The repository's provenance file lists what I took.",
+            "The benchmark's workers are simulated, with fault rates I assumed. My real-model study is small: 30 short JavaScript tasks, on models I reached through a third-party router and couldn't verify.",
+            "The wrong-claim rate depends heavily on the model: a partial direct Gemini run had 2 wrong in 36, against 37.6% and 88.2% for the two router models. The gate may also have missed up to 6 claims rather than 3, because one audit test is timing-sensitive.",
+            "The gate is only as strong as the requirements written for it, and command workers aren't sandboxed: they run as the user.",
+            "The canonical-JSON digest is a small, unmodified part of Citadel (MIT), and I rewrote the log from its journal design. The repository's provenance file lists what I took.",
         ],
         tech: ["Node.js", "JavaScript", "Docker", "MCP", "Ed25519", "node:test"],
         areas: ["ai", "tools"],
@@ -450,7 +439,15 @@ export const projects: Project[] = [
         ],
         evidence: [
             {
-                text: "214 tests in 32 suites pass, up from 133 in 26 before the live-demo work. They include a crash matrix that fails between a WAL flush and a page flush, a 1,000-operation SQL fuzz test against a reference model, and deadlock tests.",
+                text: "Aborting a transaction now undoes its rows and index entries, and logs each undo, so a second crash during recovery no longer brings changes back. BEGIN, COMMIT and ROLLBACK work from SQL.",
+                source: "MiniDB_Projects/Team_ARIES_Recovery/src/recovery/Undo.ts",
+            },
+            {
+                text: "I added a hash join, and the planner picks it by cost. Joining two 2,000-row tables went from 2,954 ms to 10.6 ms (in memory, one run each).",
+                source: "MiniDB_Projects/Team_ARIES_Recovery/src/execution/operators/HashJoinOp.ts",
+            },
+            {
+                text: "265 tests in 39 suites pass. They include a crash matrix that fails between a WAL flush and a page flush, a 1,000-operation SQL fuzz test against a reference model, and deadlock tests.",
                 source: "MiniDB_Projects/Team_ARIES_Recovery/tests/integration/crash_matrix.test.ts",
             },
             {
@@ -480,18 +477,15 @@ export const projects: Project[] = [
         ],
         limitations: [
             "This is a learning project, not production software. I built it with a teammate for a course.",
-            "There's no MVCC, the catalog file isn't protected by the WAL, and recovery doesn't write compensation log records.",
-            "Aborting a transaction doesn't undo its changes yet, and a second crash right after recovery loses committed rows in a test. I found both while researching this page and haven't fixed them.",
-            "Joins are nested loops only, so a large join without a selective filter takes seconds. ORDER BY, GROUP BY, aggregates and UPDATE aren't implemented; they're rejected with an error.",
-            "The real project sits in a nested folder, so the root of the repository can be confusing.",
+            "There's no MVCC, the catalog file isn't protected by the write-ahead log, and a rollback doesn't undo CREATE TABLE or CREATE INDEX.",
+            "The hash join keeps its table in memory and can't spill to disk. ORDER BY, GROUP BY, aggregates and UPDATE aren't implemented; they're rejected with an error.",
         ],
         tech: ["TypeScript", "Node.js", "Jest", "sql-parser-cst"],
         areas: ["internals"],
         next: [
-            "Make aborting a transaction undo its changes.",
-            "Fix recovery so a second crash straight after recovery does not lose committed rows.",
-            "Add a hash join or an index nested-loop join.",
             "Put the catalog file under the write-ahead log.",
+            "Let the hash join spill to disk when its table doesn't fit in memory.",
+            "Rebuild the live demo from the current engine, so it gets the hash join and SQL transactions.",
         ],
         repo: "Ujjwaljain16/MiniDB",
         links: [
@@ -516,7 +510,7 @@ export const projects: Project[] = [
         status: "ongoing",
         headline: { value: "3,026 → 1,661 ms", label: "median semantic search on the live app, by cutting about ten database round trips per search to one" },
         origin: "Personal project, ongoing",
-        period: "Jul 2025 – present · 681 commits",
+        period: "Jul 2025 – present",
         problem: "I kept saving useful pages, articles and posts, but finding them again was the difficult part. Keyword search wasn't enough. I wanted to find the few things actually relevant to what I was working on, rather than scroll through loosely related results.",
         approach: [
             "You create a project and its tasks, and Fuze works out what you're after from your own words. It then ranks your saved pages by their best matching passage. I split each page into overlapping passages, embed them with bge-small (384 dimensions) and store them in PostgreSQL with pgvector. Search uses HNSW indexes, and MMR keeps the results from all saying the same thing.",
@@ -550,8 +544,8 @@ export const projects: Project[] = [
         ],
         limitations: [
             "I haven't measured throughput under load on the live deployment yet: my benchmark is 30 samples per endpoint from one machine in India. Recommendation quality is currently measured offline; I haven't validated it against real user feedback.",
-            "About 900 ms of each semantic search is still unexplained, and I haven't attributed it to a specific cause. Postgres runs the statement in about 2 ms, yet even a trivial query from the Space to the database (Supabase, Singapore) takes 213-228 ms. I've written up moving the database closer but haven't done it, and I don't know which region the Space runs in because it isn't documented.",
-            "SciFact is made of scientific abstracts, not bookmarks, so I don't have a benchmark on real saved pages yet. I calibrated the weak-match floor on one 238-bookmark library over 15 requests. It also flagged 23% of the useful results, and the repository doesn't record who assigned the relevance labels.",
+            "About 900 ms of each semantic search is still unexplained, and I haven't attributed it to a specific cause. Postgres runs the statement in about 2 ms, yet even a trivial query from the Space to the database takes 213-228 ms.",
+            "SciFact is made of scientific abstracts, not bookmarks, so I don't have a benchmark on real saved pages yet. I set the weak-match floor on one 238-bookmark library, and it also flagged 23% of the useful results.",
         ],
         tech: ["Python", "Flask", "PostgreSQL", "pgvector", "Redis", "RQ", "SentenceTransformers", "Gemini", "React", "Vite", "Alembic", "GitHub Actions"],
         areas: ["ai", "full-stack"],
@@ -643,12 +637,9 @@ export const projects: Project[] = [
             },
         ],
         limitations: [
-            "The hosted demo runs v2.0.0 with its mock API switched off in production and its proxy closed by default, so it cannot be pointed at arbitrary hosts.",
-            "I haven't shown that the Doctor meets its CPU target (under 2% at 500 events/s): the main thread is busy 70 to 98% of the time in every measured variant, and my benchmark leaves out the SharedWorker's own work.",
-            "It judges one stream from one browser's point of view, so it can say that bytes stopped, not which layer stopped them. It only judges gaps and duplicates for a sequence the profile declares.",
-            "I haven't tested real screen readers, Safari or mobile, or a real CDN or reverse proxy. A 10-minute soak at 200 events per second passed, but that's a smoke test: I didn't evaluate the gate that needs a forced garbage collection before each memory sample.",
-            "One browser test is still flaky: with a stalled, a healthy and a dropping lane, it failed in some CI runs and passed on re-run. I haven't fixed it.",
-            "The newest 1,000 events live in memory and up to 100,000 in IndexedDB. The Doctor's own recording is bounded per stream.",
+            "I haven't shown that the Doctor meets its CPU target (under 2% at 500 events/s): the main thread is busy 70 to 98% of the time in every measured variant.",
+            "It judges one stream from one browser's point of view, so it can say that bytes stopped, not which layer stopped them.",
+            "I haven't tested Safari, mobile, real screen readers or a real CDN, and one browser test is still flaky.",
         ],
         tech: ["TypeScript", "React", "Vite", "Web Workers", "SharedWorker", "IndexedDB", "Express", "Node.js CLI", "Vitest", "fast-check", "Playwright"],
         areas: ["tools"],
@@ -686,7 +677,7 @@ export const projects: Project[] = [
         status: "prototype",
         headline: { value: "10 / 10 seeds", label: "round-robin beat load-aware EWMA at 8 targets, which retired an earlier claim" },
         origin: "Personal project",
-        period: "Aug 2026 – Sep 2026 · 226 commits on 5 days",
+        period: "Aug 2026 – Sep 2026",
         problem: "One latency benchmark can't tell you why a load balancer collapsed, because traffic, capacity, failures and cache state all change at once. I wanted to hold everything else still: same traffic, topology, failures and seed, with only the routing policy changing.",
         approach: [
             "A deterministic virtual-time engine runs six routing policies on the same seeded arrivals. A second engine runs real net/http servers in one process over a simulated link.",
@@ -716,12 +707,9 @@ export const projects: Project[] = [
             },
         ],
         limitations: [
-            "Every number is from a simulation or an in-process run on one Windows machine. Targets are single FIFO queues with fixed service times. No code starts containers, and I haven't run it against real traffic.",
-            "I tuned the classifier's two thresholds on the same six outcomes it then reproduces, with no held-out scenario, so that agreement is a consistency check, not validation. It also labels weighted round-robin ACUTE_COLLAPSE even though that policy has the lowest P99.",
-            "My dashboard and README quote \"8x\" for EWMA against the adaptive policy. That figure is EWMA against its own Capacity=0 baseline; the policy-to-policy gap is about 4.6–4.7x.",
-            "Some recorded numbers are stale. When I re-ran the keep-alive throughput test I got 2.15x where the docs say 3.06x, and the Stage 8 tuner figures moved after later seed changes.",
-            "The \"independent\" audits are my own documents, one of them run by 12 parallel AI agents. None is a third-party review.",
-            "I used Claude as a coding assistant. At least 119 of the first 221 commits carried its co-author trailer before a history rewrite removed most of them, and 28 of the current 226 still do. The commit history is also compressed: 214 of the 226 commits fall on four days.",
+            "Every number is from a simulation or an in-process run on one Windows machine. I haven't run it against real traffic.",
+            "I tuned the classifier's two thresholds on the same six outcomes it then reproduces, with no held-out scenario, so that agreement is a consistency check, not validation.",
+            "Two figures in my README need care. The \"8x\" compares EWMA with its own baseline; the gap between the policies is about 4.6–4.7x. And the keep-alive throughput gain was 2.15x when I re-ran it, not 3.06x.",
         ],
         tech: ["Go", "net/http", "GitHub Actions", "JavaScript dashboard", "Prometheus text format"],
         areas: ["infra-devops"],
@@ -771,7 +759,7 @@ export const projects: Project[] = [
         tagline: "I took a course project, autocomplete over three Redis nodes, and tried to break it: I lost a node, froze the database and ran writes at the same time, then measured each fix.",
         status: "prototype",
         origin: "Course project (the original app), hardened afterwards",
-        period: "Jun 2026 – Oct 2026 · 15 original commits over two days, then a round of fixes",
+        period: "Jun 2026 – Oct 2026",
         problem: "Autocomplete sends a query for almost every keystroke and has to answer quickly. A few popular searches get most of the traffic, so a single Redis instance becomes the bottleneck.",
         approach: [
             "FastAPI serves suggestions from PostgreSQL behind a Redis cache. A consistent-hash ring (128-bit MD5, 500 virtual nodes) spreads prefixes across three Redis nodes, and a Next.js frontend calls the API directly.",
@@ -788,13 +776,9 @@ export const projects: Project[] = [
             { text: "I replaced a closed-loop benchmark with an open-loop, interleaved one. On a free GitHub-hosted Linux runner the original code collapsed at 500 requests per second with one worker. The current code served 900 and, with two workers, 1,500 with no errors.", source: "docs/benchmarks.md" },
         ],
         limitations: [
-            "This is a prototype with no real users or traffic. My main results come from one Windows laptop with one uvicorn worker, a 150,000-row sample of a public autocomplete dataset, and synthetic keystroke traffic; the Linux CI run is on a shared, noisy runner.",
-            "POST /search has no authentication or rate limiting, so anyone can inject suggestions; that needs a gateway or a product decision. Debug endpoints are on by default, and an unknown cache provider silently falls back to an unbounded in-memory cache.",
-            "Writes still block while the database is frozen, and the write buffer lives in process memory, so a crash loses up to about 10 s of popularity counters. The breaker and single-flight are per process.",
-            "Balanced keys didn't mean balanced traffic: under a Zipfian workload one node still took about 60% of requests, because the most popular queries hash to it. That comes from the workload, and I haven't built the fix I proposed (an L1 cache or hot-key replication).",
-            "A warm cache hit has a p50 of about 1.1-1.5 ms in the open-loop laptop runs, not the 'sub-millisecond' my original README claimed. The 97-98% hit rate in the original report came from 10,000 synthetic keys, which cap even a cold cache's hit rate at about 95.6%.",
-            "I haven't measured more than two workers, a separate load-generator host, a million-row corpus, a soak longer than two minutes, real network latency or TLS. Fault injection runs locally, not in CI, there are no browser end-to-end tests, and the full 240-point matrix ran an earlier build (I validated two later changes in isolation).",
-            "The trending parameters are the documented defaults. I haven't tuned them on real traffic.",
+            "This is a prototype with no real users. My main results come from one Windows laptop with one worker, a 150,000-row sample of a public dataset, and synthetic keystroke traffic.",
+            "POST /search has no authentication or rate limiting, so anyone can inject suggestions.",
+            "Writes still block while the database is frozen, and a crash loses up to about 10 s of popularity counters. Under skewed traffic one cache node still takes about 60% of requests, because the most popular queries land on it.",
         ],
         tech: ["Python", "FastAPI", "PostgreSQL", "Redis", "Next.js", "TypeScript", "GitHub Actions"],
         areas: ["backend"],
@@ -826,7 +810,7 @@ export const projects: Project[] = [
         tagline: "I built a proxy that checks every tool call an AI agent makes and tracks where the data it reads goes next, to stop leaks, SSRF and path traversal.",
         status: "shipped",
         origin: "Personal project",
-        period: "Feb 2026 – present · first build in one day, fail-closed fixes in Sep, 2.0 on npm 17 Nov 2026 (latest 2.0.1)",
+        period: "Feb 2026 – present · 2.0 on npm 17 Nov 2026",
         problem: "AI agents get access to files and a shell. I wanted to limit what they can do with them without changing the agent itself. Allow-lists and regex rules miss encoded data, unusual IP spellings and ../ paths, and they can't see that something read in one call is being sent out in a later one.",
         approach: [
             "The proxy starts the MCP server as a child process, parses JSON-RPC on stdin, runs each tool call through a chain of policies, then forwards or blocks it.",
@@ -885,17 +869,9 @@ export const projects: Project[] = [
             },
         ],
         limitations: [
-            "I haven't built human approval: a call that needs it is refused with a pending error, and nothing can approve it. A sandbox action is enforced as a block.",
-            "It works over stdio only, and a server that ignores the proxy is out of scope.",
-            "The budget is an estimate: each call has a flat cost you can configure per tool. It doesn't track tokens or real spend.",
-            "My first version failed open: any line the proxy couldn't parse, including a tool call split across stdin chunks, was forwarded unchecked, and an invalid policy file disabled enforcement. I fixed both in Sep 2026 (see the decisions page).",
-            "The first npm release, 1.0.0, was built before those fixes and fails open. 2.0.0 and later fail closed.",
-            "I measured the scoreboard and latency numbers on one laptop on 15 Nov 2026. The only image on Docker Hub is 1.0.0 from February, which fails open; I haven't published a 2.x image there. The npm download count includes mirrors and bots, so it isn't a count of users.",
-            "It is not a sandbox. What an allowed tool does is out of scope (a shell upload gets through), and data that is paraphrased with no untrusted content in the session is not caught.",
-            "Pieces of data under 20 normalised characters are missed, and shared boilerplate of 16 or more characters can cause false positives.",
-            "Symlinks and hard links are not followed unless resolve_symlinks is on, which is still racy. Redirects and DNS rebinding after the URL check are not covered. Only stdio tools/call is checked: resources, prompts and server-to-client requests pass through, and HTTP transports are not proxied. Regex rules remain bypassable.",
-            "I wrote both the Gauntlet's attacks and its defences, the benign set is small and the mock server cooperates. It shows what the mechanisms cover, not a real-world detection rate.",
-            "I haven't measured end-to-end latency (the benchmark is in-process) or coverage percentage, or run the new code on a real MCP server over stdio inside the test suite (the demos spawn one by hand).",
+            "It is not a sandbox: what an allowed tool does is out of scope, and regex rules can still be bypassed. It covers tool calls over stdio only, and human approval isn't built, so a call that needs it is refused.",
+            "The first npm release (1.0.0) and the only image on Docker Hub fail open on input they can't parse. Use 2.0.0 or later.",
+            "I wrote both the Gauntlet's attacks and its defences, and the benign set is small. It shows what the mechanisms cover, not a real-world detection rate.",
         ],
         tech: ["TypeScript", "Node.js", "zod", "Jest", "Docker"],
         areas: ["security", "ai"],
@@ -910,41 +886,6 @@ export const projects: Project[] = [
         ],
     },
     {
-        id: "migratedb",
-        demo: {
-            mp4: "/projects/migratedb/demo.mp4",
-            webm: "/projects/migratedb/demo.webm",
-            poster: "/projects/migratedb/demo-poster.jpg",
-            size: [1280, 800],
-            caption:
-                "migratedb 1.0.1 installed from npm and run on 23 Nov 2026 against a throwaway local PostgreSQL 17, with four example migrations written for the demo; the fourth has a typo. The output was captured with its timing and replayed in a terminal unedited, and each command took under 0.3 s. A failed run is all or nothing: 001 to 003 are logged as applied, but the error in 004 rolls back the whole run, so status and \\dt show nothing applied. With the typo fixed all four apply, and rollback undoes the last one.",
-        },
-        name: "migrateDB",
-        tier: "more",
-        tagline: "I built a TypeScript tool that runs database migrations in the order they depend on each other, as a CLI and a library, and published it to npm.",
-        status: "shipped",
-        origin: "Personal project",
-        period: "Nov 2025 – Dec 2025",
-        problem: "Migrations often depend on each other, and file-name order doesn't express that.",
-        approach: [
-            "Each migration names what it depends on in a comment. A depth-first topological sort puts them in order and catches cycles and missing dependencies.",
-            "A single-row lock table stops two runs at once. Migrations are checksummed with SHA-256, can be filtered by environment, and can be tried in a dry run first.",
-        ],
-        evidence: [
-            { text: "The integration tests run against real PostgreSQL through Testcontainers, with CI and release workflows set up." },
-            { text: "It's on npm as @ujjwaljain16/migratedb (v1.0.1), with about 327 downloads over its lifetime." },
-        ],
-        limitations: [
-            "The source repository is private for now; only the npm package is public.",
-            "I wrote MySQL and SQLite adapters but haven't tested them. The lock has no stale-lock timeout, so if a run is killed you have to delete the lock row by hand, and a SQLite-only install fails looking for the pg module.",
-            "Database drivers are peer dependencies that recent npm versions install automatically, so \"zero dependencies\" only describes direct dependencies.",
-        ],
-        tech: ["TypeScript", "Node.js", "PostgreSQL", "MySQL", "SQLite", "Testcontainers"],
-        areas: ["tools"],
-        repo: "Ujjwaljain16/migratedb",
-        links: [{ label: "Package on npm", href: "https://www.npmjs.com/package/@ujjwaljain16/migratedb" }],
-    },
-    {
         id: "campussync",
         name: "CampusSync",
         tier: "flagship",
@@ -952,7 +893,7 @@ export const projects: Project[] = [
         status: "prototype",
         headline: { value: "1,172 → 0.2 ms", label: "credential lookup among 280,000 credentials, in a test database that also holds about one million certificates (PostgreSQL 17, median of 3 rounds)" },
         origin: "Personal project",
-        period: "Sep 2025 – Oct 2026 · 234 commits",
+        period: "Sep 2025 – Oct 2026",
         problem: "Certificates are usually checked by hand and are easy to forge, so a recruiter has no quick way to know whether the one in front of them is real.",
         approach: [
             "A student uploads a certificate, Gemini vision reads the fields, regular expressions clean them up, and a faculty member approves the result.",
@@ -981,10 +922,9 @@ export const projects: Project[] = [
             },
         ],
         limitations: [
-            "The credentials are W3C-style (JWS, did:web), but I haven't run them through a Verifiable Credentials conformance test. The revocation status list, the transparency log and SD-JWT selective disclosure are written and unit-tested but switched off in production. Nothing here is zero-knowledge.",
-            "About 50 server files use the service-role client, which bypasses row-level security. On those routes, only my application checks keep one tenant out of another's data. I have a stricter profiles policy migration ready and deliberately on hold.",
-            "Rate limiting is only global on the endpoints listed in the repository's rate-limiting document; everywhere else it's per instance. There's no tracing, metrics or dashboards yet, just an optional alert webhook and a deep health check.",
-            "The invitation flow for recruiters and organization admins is incomplete, so invited users stay pending. I still have the Next.js major-version upgrade to do.",
+            "The credentials are W3C-style (JWS, did:web), but I haven't run them through a Verifiable Credentials conformance test. The revocation status list, the transparency log and selective disclosure are written and unit-tested but switched off in production.",
+            "About 50 server files use the service-role client, which bypasses row-level security. On those routes, only my application checks keep one tenant out of another's data.",
+            "The invitation flow for recruiters and organization admins is incomplete, so invited users stay pending.",
         ],
         tech: ["Next.js", "TypeScript", "Supabase", "PostgreSQL", "Gemini", "Vitest", "GitHub Actions"],
         areas: ["full-stack", "security"],
@@ -1014,7 +954,7 @@ export const projects: Project[] = [
         status: "shipped",
         headline: { value: "95% fewer", label: "failed requests when the same bad release ships as a canary (535 → 27 of 1,800), aborted in 79 s at 10% of the traffic" },
         origin: "Personal project",
-        period: "Oct 2026 – Nov 2026 · 134 commits",
+        period: "Oct 2026 – Nov 2026",
         problem: "A small booking service is easy to make work once. I wanted to know what happens when it's deployed, changed, broken and grown, so I measured each of those and kept every transcript in the repository.",
         approach: [
             "The app is FastAPI, React and PostgreSQL. Overlapping bookings are refused at three layers: request validation, an application check, and a PostgreSQL exclusion constraint on a time range.",
@@ -1054,11 +994,9 @@ export const projects: Project[] = [
             },
         ],
         limitations: [
-            "I ran every drill on one-node kind clusters on shared GitHub runners, where a node is a container and the volumes are local. They show the defences work there, not how a real machine loss behaves, and the app has no real users.",
-            "I've declared, rendered and tested production in CI, but never deployed it, and I haven't run the Promote workflow. EKS ran for under an hour and carried no workload.",
+            "I ran every drill on one-node kind clusters on shared GitHub runners, where a node is a container and the volumes are local. They show the defences work there, not how a real machine loss behaves.",
+            "I've declared, rendered and tested production in CI, but never deployed it. EKS ran for under an hour and carried no workload. The app has no real users and, on purpose, no authentication.",
             "I couldn't tell synchronous and asynchronous replication apart: both lost no writes under the drills' load, so my runs don't prove that synchronous replication prevents loss.",
-            "Argo CD puts back what Git declares, but not what Git doesn't mention: an environment variable I added by hand stayed while the app reported Synced.",
-            "There's no Alertmanager, so alerts only show up in Prometheus. The application has no authentication, on purpose.",
         ],
         tech: ["FastAPI", "React", "PostgreSQL", "Kubernetes", "Helm", "Argo CD", "Argo Rollouts", "CloudNativePG", "Kyverno", "Terraform", "Prometheus", "Grafana", "GitHub Actions"],
         areas: ["infra-devops", "backend"],
@@ -1091,7 +1029,7 @@ export const projects: Project[] = [
         tagline: "I built a way to sync open browser tabs across devices without the server being able to read them. The password never leaves the device; the server does see metadata.",
         status: "shipped",
         origin: "Personal project",
-        period: "Feb 2026 – present · 70 commits, v1.0 released 16 Nov 2026",
+        period: "Feb 2026 – present · v1.0 released 16 Nov 2026",
         problem: "Tab-sync tools usually upload your URLs to a server in plain text, and the sync built into a browser ties you to one vendor. I wanted my tabs on every device without handing over what's in them.",
         approach: [
             "The browser extension (WXT, Chrome Manifest V3) captures open http(s) tabs, skips incognito ones, and encrypts the list with a random AES-256-GCM master key before uploading. A Next.js PWA and your other extensions unwrap that key locally to show snapshots and send a tab or window to another device.",
@@ -1126,13 +1064,8 @@ export const projects: Project[] = [
         ],
         limitations: [
             "The server can see metadata: email, device names, timestamps, snapshot sizes and counts, IP addresses, and which device sent what to which device.",
-            "The web dashboard trusts the server that serves it: an operator who is malicious or compromised could ship JavaScript that steals keys. The extension, whose code is fixed at install, is the stronger client, and self-hosting is the other option.",
-            "Accounts created before 1.0 still have a downgrade gap: an actively malicious server could claim an upgraded account is on the legacy login and receive the password at the next login. I plan to remove legacy support in a future major version.",
-            "There is no email verification, and registration reveals whether an email has an account (it is rate-limited). The web dashboard keeps its token in localStorage, where a cross-site-scripting bug could read it, and rate limiting is in memory, per instance.",
-            "Rollback and replay are detectable, not prevented: the server can serve an older genuine snapshot, with its true timestamp, or re-deliver a genuine send-tab payload to the same device. Keys at rest on clients are non-extractable but not encrypted.",
-            "My early commits contain development certificates with private keys. They aren't used, but they're in the git history, which I haven't rewritten, so treat them as compromised.",
-            "Nobody independent has audited it.",
-            "My first README and the app copy claimed zero-knowledge. That was wrong while the password was sent to the server; I corrected it in Sep 2026 and fixed the design in 1.0.",
+            "The web dashboard trusts the server that serves it: a malicious operator could ship JavaScript that steals keys. The extension is the stronger client, and self-hosting is the other option.",
+            "Accounts created before 1.0 still have a downgrade gap: an actively malicious server could receive the password at the next login. Nobody independent has audited it.",
         ],
         tech: ["TypeScript", "WXT", "Next.js", "Fastify", "PostgreSQL", "WebCrypto", "Docker", "Vitest", "Playwright"],
         areas: ["security", "full-stack"],
@@ -1155,7 +1088,7 @@ export const projects: Project[] = [
         tagline: "I built an online-store backend in Go, with six services over gRPC and Kafka and a checkout that keeps orders, stock and payments consistent.",
         status: "ongoing",
         origin: "Personal project",
-        period: "Dec 2025 – Nov 2026 · 157 commits, most of them on 23 Nov 2026",
+        period: "Dec 2025 – Nov 2026",
         problem: "I wanted to build the parts of an online store as separate services, and still have checkout come out right when a service crashes, a call is retried or the same event arrives twice.",
         approach: [
             "There are six Go services: account, catalog, order, payment, notification and a GraphQL gateway. They talk over gRPC and send events through Kafka. PostgreSQL has a schema per service, and Redis is a read-through cache.",
@@ -1181,11 +1114,9 @@ export const projects: Project[] = [
             },
         ],
         limitations: [
-            "My benchmark is one run per configuration on one laptop, with the load generator on the same machine. Only the summary table is in the repository, not the raw output.",
-            "I run the end-to-end checks by hand, not in CI, and didn't save any logs.",
+            "My benchmark is one run per configuration on one laptop, with the load generator on the same machine.",
             "Payments use a mock provider. Razorpay is a draft pull request that I haven't run against real Razorpay.",
-            "There's no live demo, tracing or chaos test yet, and Postgres, Kafka and Redis are single-node in the bundled stack.",
-            "Access tokens stay valid for up to 15 minutes after logout. The Kafka consumer loop has 8.7% unit-test coverage and is exercised only by the end-to-end checks.",
+            "There's no live demo, and I run the end-to-end checks by hand, not in CI. The Kafka consumer loop has 8.7% unit-test coverage and is exercised only by those checks.",
         ],
         tech: ["Go", "gRPC", "GraphQL", "Kafka", "PostgreSQL", "Redis", "Docker", "Kubernetes", "Prometheus", "Grafana", "Testcontainers", "GitHub Actions"],
         areas: ["backend", "infra-devops"],
@@ -1217,7 +1148,7 @@ export const projects: Project[] = [
         tagline: "An Android expense tracker for UPI that keeps your data encrypted on the phone. Sync is optional, and the server can't read it.",
         status: "shipped",
         origin: "Personal project",
-        period: "Jan 2026 – Nov 2026 · 241 commits",
+        period: "Jan 2026 – Nov 2026",
         problem: "Expense trackers usually read your SMS or link to your bank account. I wanted to track UPI payments without either, keep the data on the phone, and make sync optional and unreadable by the server.",
         approach: [
             "A Kotlin Expo module finds the UPI apps on the phone and opens the one you pick. Paying a shop's QR is logged once. A friend's personal UPI ID goes through Google Pay's one-tap QR share, because UPI apps refuse direct intents to personal IDs.",
@@ -1236,11 +1167,8 @@ export const projects: Project[] = [
         ],
         limitations: [
             "It's Android only, and you install it from GitHub Releases: it isn't on the Play Store.",
-            "Nobody external has audited or penetration-tested it. I haven't tested sync between two real phones (the two-phone test is automated) or done a manual screen-reader pass.",
+            "Nobody external has audited it, and I haven't tested sync between two real phones (the two-phone test is automated).",
             "Payment \"verification\" is a hint from the UPI app, not proof: there is no payment-aggregator server to confirm against.",
-            "I built automatic logging, then removed it after a phone test, because Google Pay posts no notification for in-app payments and Android 15 and Play Protect block the other routes.",
-            "An AI coding assistant wrote the quick-add test sets, not independent people. \"Blind\" means I didn't use them for tuning, and the expected categories use only the default ones.",
-            "The assistant needs your own Gemini key. On a free key Google may use prompts to improve its products, and on my phone it sometimes returned 503 errors; I haven't yet checked the retry fix in 2.2.1 on a phone.",
         ],
         tech: ["React Native", "Expo", "TypeScript", "Kotlin", "SQLCipher", "Fastify", "PostgreSQL", "Vitest"],
         areas: ["mobile", "security"],
@@ -1263,6 +1191,12 @@ export const projects: Project[] = [
 
 /** Smaller builds: one line each, no detail page. */
 export const alsoBuilt: AlsoBuilt[] = [
+    {
+        name: "migrateDB",
+        repo: "Ujjwaljain16/migratedb",
+        href: "https://www.npmjs.com/package/@ujjwaljain16/migratedb",
+        line: "Runs PostgreSQL migrations in the order they depend on each other, as a TypeScript CLI and library on npm. The source is private for now, and its MySQL and SQLite adapters are untested. Personal project.",
+    },
     {
         name: "Lexis AI",
         repo: "Ujjwaljain16/GenAI-34",
@@ -1293,7 +1227,7 @@ const featuredRank = (id: string) => {
 };
 export const featuredProjects = projects.filter((p) => p.tier === "flagship").sort((a, b) => featuredRank(a.id) - featuredRank(b.id));
 // The order of More projects. A project not listed here goes after these, in the order it is listed above.
-const MORE_ORDER = ["typeaheadx", "agentbrake", "warrant", "vaulttabs", "recoveryos", "flashflow", "migratedb", "spentsmart", "ecommerce-backend"];
+const MORE_ORDER = ["typeaheadx", "agentbrake", "warrant", "vaulttabs", "recoveryos", "flashflow", "spentsmart", "ecommerce-backend"];
 const moreRank = (id: string) => {
     const i = MORE_ORDER.indexOf(id);
     return i === -1 ? MORE_ORDER.length : i;

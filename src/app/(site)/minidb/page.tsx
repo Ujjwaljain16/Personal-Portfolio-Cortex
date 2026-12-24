@@ -68,7 +68,7 @@ export default function MiniDBPage() {
                             joins and expressions in the select list.
                         </li>
                         <li>
-                            Joins are nested loops. Filters on one table are pushed below the join, but a join without a selective filter reads the inner
+                            This demo runs an earlier build, where joins are nested loops (the engine on GitHub now has a hash join). Filters on one table are pushed below the join, but a join without a selective filter reads the inner
                             table once per outer row, so the page stops any query after 8 seconds and resets.
                         </li>
                     </ul>
