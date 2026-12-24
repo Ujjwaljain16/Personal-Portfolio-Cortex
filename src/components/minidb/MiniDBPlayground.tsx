@@ -464,7 +464,7 @@ function Trees({ trees, touched, plan }: { trees: TreeShape[]; touched: Map<numb
                 {current.index} on {current.table}({current.column}): height {current.height}, {current.nodes.length} pages,{" "}
                 {current.nodes.filter((n) => n.isLeaf).reduce((s, n) => s + n.keys.length, 0).toLocaleString()} keys.
             </p>
-            <div className="space-y-3 overflow-x-auto pb-1">
+            <div className="space-y-3 overflow-x-auto pt-3 pb-1">
                 {levels.map((level, depth) => (
                     <div key={depth} className="flex flex-wrap justify-center gap-2">
                         {level.map((n) => {
