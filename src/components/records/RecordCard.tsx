@@ -70,7 +70,7 @@ function formatDate(iso: string) {
 
 /**
  * One decision or investigation. Closed, it shows what it is about and how it turned out in one line; open, it shows
- * the full record with its evidence and how it was checked. Native <details>, so it works without JavaScript; a link
+ * the full record with its evidence. Native <details>, so it works without JavaScript; a link
  * to /decisions#id opens it (RecordDeepLink).
  */
 export function RecordCard({ record }: { record: EngineeringRecord }) {
@@ -86,12 +86,6 @@ export function RecordCard({ record }: { record: EngineeringRecord }) {
                             <span>{record.project}</span>
                             <span aria-hidden="true">·</span>
                             <time dateTime={record.date}>{formatDate(record.date)}</time>
-                            {record.featured && (
-                                <>
-                                    <span aria-hidden="true">·</span>
-                                    <span className="text-(--accent-primary)">Featured</span>
-                                </>
-                            )}
                         </p>
                         <h2 className="text-[16.5px] md:text-[17px] font-semibold leading-snug tracking-[-0.01em] text-foreground">{record.title}</h2>
                         <p className="text-[14.5px] leading-relaxed text-(--text-secondary) line-clamp-2 group-open/record:line-clamp-none">
@@ -187,19 +181,6 @@ export function RecordCard({ record }: { record: EngineeringRecord }) {
                                 );
                             })}
                         </ul>
-                    </Field>
-
-                    <Field label="How it was checked">
-                        <p>{record.verification}</p>
-                        <p className="mt-2 font-mono text-[14px] leading-relaxed text-(--text-muted)">
-                            {record.provenance === "recorded"
-                                ? "Recorded at the time (a document or commit message states it)"
-                                : "Reconstructed from code and history"}
-                            {"; "}
-                            {record.rationaleSource === "stated" ? "reasons are stated in the repository" : "reasons are inferred"}
-                            {". "}
-                            {record.dateSource}
-                        </p>
                     </Field>
 
                     <div className="record-footer">

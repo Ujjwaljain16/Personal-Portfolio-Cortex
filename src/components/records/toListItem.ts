@@ -7,8 +7,6 @@ export function toListItem(r: EngineeringRecord, card: React.ReactNode): RecordL
         id: r.id,
         project: r.project,
         outcome: (r.kind === "decision" ? r.status : r.verdict) ?? "adopted",
-        provenance: r.provenance,
-        featured: r.featured,
         card,
     };
 }

@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 
 const ALL = "all";
 
-/** A small labelled select, for the filters with many values (project) or few that rarely matter (provenance). */
+/** A small labelled select, for the filters with many values (project) or few that rarely matter. */
 function FilterSelect({
     label,
     value,
@@ -67,8 +67,6 @@ export interface RecordListItem {
     id: string;
     project: string;
     outcome: string;
-    provenance: string;
-    featured: boolean;
     card: React.ReactNode;
 }
 
@@ -77,8 +75,6 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 export function RecordsBrowser({ records }: { records: RecordListItem[] }) {
     const [project, setProject] = useState(ALL);
     const [outcome, setOutcome] = useState(ALL);
-    const [provenance, setProvenance] = useState(ALL);
-    const [featuredOnly, setFeaturedOnly] = useState(false);
 
     const options = useMemo(() => {
         const outcomes = new Map<string, number>();
@@ -87,7 +83,6 @@ export function RecordsBrowser({ records }: { records: RecordListItem[] }) {
             projects: [...new Set(records.map((r) => r.project))].sort().map((v) => ({ value: v, label: v })),
             // Most common first, so "adopted" or "confirmed" leads and the rarer outcomes follow.
             outcomes: [...outcomes.entries()].sort((a, b) => b[1] - a[1]).map(([value, count]) => ({ value, count })),
-            featured: records.filter((r) => r.featured).length,
         };
     }, [records]);
 
@@ -96,19 +91,15 @@ export function RecordsBrowser({ records }: { records: RecordListItem[] }) {
             records.filter(
                 (r) =>
                     (project === ALL || r.project === project) &&
-                    (outcome === ALL || r.outcome === outcome) &&
-                    (provenance === ALL || r.provenance === provenance) &&
-                    (!featuredOnly || r.featured),
+                    (outcome === ALL || r.outcome === outcome),
             ),
-        [records, project, outcome, provenance, featuredOnly],
+        [records, project, outcome],
     );
 
-    const filtered = project !== ALL || outcome !== ALL || provenance !== ALL || featuredOnly;
+    const filtered = project !== ALL || outcome !== ALL;
     const reset = () => {
         setProject(ALL);
         setOutcome(ALL);
-        setProvenance(ALL);
-        setFeaturedOnly(false);
     };
 
     return (
@@ -116,16 +107,9 @@ export function RecordsBrowser({ records }: { records: RecordListItem[] }) {
             <form role="search" aria-label="Filter records" className="split-label space-y-5" onSubmit={(e) => e.preventDefault()}>
                 <div className="flex flex-wrap gap-2" role="group" aria-label="Outcome">
                     <Chip
-                        pressed={outcome === ALL && !featuredOnly}
-                        onClick={() => {
-                            setOutcome(ALL);
-                            setFeaturedOnly(false);
-                        }}
+                        pressed={outcome === ALL} onClick={() => setOutcome(ALL)}
                     >
                         All <span className="font-mono text-[14px] opacity-90">{records.length}</span>
-                    </Chip>
-                    <Chip pressed={featuredOnly} onClick={() => setFeaturedOnly((v) => !v)}>
-                        Featured <span className="font-mono text-[14px] opacity-90">{options.featured}</span>
                     </Chip>
                     {options.outcomes.map((o) => (
                         <Chip key={o.value} pressed={outcome === o.value} onClick={() => setOutcome(outcome === o.value ? ALL : o.value)}>
@@ -135,15 +119,6 @@ export function RecordsBrowser({ records }: { records: RecordListItem[] }) {
                 </div>
                 <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
                     <FilterSelect label="Project" value={project} onChange={setProject} options={options.projects} />
-                    <FilterSelect
-                        label="Provenance"
-                        value={provenance}
-                        onChange={setProvenance}
-                        options={[
-                            { value: "recorded", label: "Recorded at the time" },
-                            { value: "reconstructed", label: "Reconstructed from history" },
-                        ]}
-                    />
                 </div>
             </form>
 
@@ -151,7 +126,7 @@ export function RecordsBrowser({ records }: { records: RecordListItem[] }) {
             <div className="flex items-center justify-between gap-4 border-b border-(--border-default) pb-3">
                 <p role="status" className="font-mono text-[14px] text-(--text-muted)">
                     Showing {visible.length} of {records.length}
-                    {!filtered && ", featured first, then newest"}
+                    {!filtered && ", newest first"}
                 </p>
                 {filtered && (
                     <button type="button" onClick={reset} className="font-mono text-[14px] text-(--accent-primary) hover:underline">
