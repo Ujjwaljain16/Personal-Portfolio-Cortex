@@ -343,7 +343,7 @@ export const projects: Project[] = [
             poster: "/projects/minidb/demo-poster.jpg",
             size: [1280, 800],
             caption:
-                "Recorded on 23 Nov 2026 from the live demo on this site (engine build 326ca83) in a scripted browser, in real time; only the first second of page load is cut. A query by id reads three pages through the B+ tree index: with a 16-frame buffer pool all three are misses, and after switching to 64 frames, which holds all 48 pages, the same query hits all three. Then a filter on age, which has no index, scans the table, and an ORDER BY is rejected with an error. The white dot is a pointer drawn for the recording.",
+                "Recorded on 24 Dec 2026 from the MiniDB demo on this site (engine build 326ca83), in a scripted browser and in real time, starting after the page had loaded. A query by id reads three pages through the B+ tree index: with a 16-frame buffer pool all three are misses, and after switching to 64 frames, which holds all 48 pages, the same query hits all three. Then a filter on age, which has no index, scans the table, and an ORDER BY is rejected with an error. The dark dot is a pointer drawn for the recording.",
         },
         name: "MiniDB",
         tier: "flagship",
@@ -442,7 +442,7 @@ export const projects: Project[] = [
                 source: "docs/adr/ADR-007-intent-engine.md",
             },
             {
-                text: "Live semantic-search latency on the deployed Space, 30 samples per endpoint: p50 3,026 ms down to about 1,700 ms (1,661 at the best run, -45%) and SQL statements per search from about 10 to 1, with each run recorded and the unexplained remainder written down.",
+                text: "Live semantic-search latency on the deployed Space, 30 samples per endpoint: p50 3,026 ms down to 1,661 ms at the best run (-45%), then 1,686 and 1,663 ms in the two after it, and SQL statements per search from about 10 to 1, with each run recorded and the unexplained remainder written down.",
                 source: "docs/perf/README.md",
             },
             {
@@ -900,7 +900,7 @@ export const projects: Project[] = [
         tier: "flagship",
         tagline: "Multi-tenant certificate verification for universities and recruiters, rebuilt after a security audit.",
         status: "prototype",
-        headline: { value: "1,172 → 0.2 ms", label: "credential lookup at about one million certificates on real PostgreSQL (median of 3 rounds)" },
+        headline: { value: "1,172 → 0.2 ms", label: "credential lookup among 280,000 credentials, in a test database that also holds about one million certificates (PostgreSQL 17, median of 3 rounds)" },
         origin: "Personal project",
         period: "Sep 2025 – Oct 2026 · 234 commits",
         problem: "Certificates are checked by hand and are easy to forge, so recruiters can't trust the ones they receive.",
@@ -917,7 +917,7 @@ export const projects: Project[] = [
                 source: "my-app/docs/AUDIT-CLOSURE.md",
             },
             {
-                text: "Credential lookup went from 1,172 ms to 0.207 ms (6 to 37,280 queries per second at about 280,000 credentials) by replacing a JSON scan with an indexed column. PostgreSQL 17, median of 3 rounds on a GitHub Actions runner, synthetic data, database time only. The production pending-list query is about 9 percent slower, and an insert speed-up from an earlier run did not reproduce and was withdrawn in writing.",
+                text: "Credential lookup went from 1,172 ms to 0.207 ms (6 to 37,280 queries per second at about 280,000 credentials) by replacing a JSON scan with an indexed column. PostgreSQL 17, median of 3 rounds on a GitHub Actions runner, synthetic data, database time only. The test database also holds about one million certificates, which this lookup does not read. The production pending-list query is about 9 percent slower, and an insert speed-up from an earlier run did not reproduce and was withdrawn in writing.",
                 source: "my-app/docs/BENCHMARKS.md",
             },
             {

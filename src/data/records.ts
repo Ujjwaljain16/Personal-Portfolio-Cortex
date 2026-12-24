@@ -78,18 +78,18 @@ export const records: EngineeringRecord[] = [
         ],
         "featured": true,
         "question": "Why does a semantic search on the live Hugging Face Space take about 3 seconds, and how much of that can code remove?",
-        "method": "scripts/bench_live.py ran against the deployed Space from a machine in India: 30 samples per endpoint, one baseline run and seven runs after successive changes, with the p50 of GET /health/liveness (no database) as the network floor. An opt-in X-Server-Timing header returns the server's total, embedding and database time and the number of SQL statements, and GET /health/readiness?timing=1 measures the Space's own round trip to the database and to Redis.",
-        "result": "Semantic search p50 went from 3,026 to 1,661 ms (-45%) and p95 from 3,915 to 2,071 ms (-47%) at the best run; the latest run is 1,686 ms p50. SQL statements per search fell from about 10 to 1: connections are pinged only after sitting idle, details are joined into the passage query, and the vector-search settings became database defaults. The Space is 213-228 ms from its database (Supabase, Singapore) and 2-3.5 ms from Redis, so each statement pays a round trip. One statement still takes about 900 ms longer than a trivial one although Postgres runs it in about 2 ms. That is not the statement count, the embedding (15 ms) or the amount of text returned: trimming 60-140 KB to 41-54 KB left database time at 1,138 ms against 1,122 ms. Runs 5 and 6 ran the same code and differ by 172 ms (1,833 and 1,661 ms), which is the size of the run-to-run noise. Moving the database closer to the Space is written up and deferred; the Space's own region is not documented.",
+        "method": "scripts/bench_live.py ran against the deployed Space from a machine in India: 30 samples per endpoint, one baseline run and eight runs after successive changes, with the p50 of GET /health/liveness (no database) as the network floor. An opt-in X-Server-Timing header returns the server's total, embedding and database time and the number of SQL statements, and GET /health/readiness?timing=1 measures the Space's own round trip to the database and to Redis.",
+        "result": "Semantic search p50 went from 3,026 to 1,661 ms (-45%) and p95 from 3,915 to 2,071 ms (-47%) at the best run (run 6); the two runs after it gave 1,686 and 1,663 ms p50. SQL statements per search fell from about 10 to 1: connections are pinged only after sitting idle, details are joined into the passage query, and the vector-search settings became database defaults. The Space is 213-228 ms from its database (Supabase, Singapore) and 2-3.5 ms from Redis, so each statement pays a round trip. At the best run the median request of 1,661 ms had 1,358 ms on the server, of which 1,122 ms was waiting for that one statement. The wait is about 900 ms longer than a trivial statement's, although Postgres runs the query in about 2 ms: the 900 ms is not query execution, and its cause is unexplained. That is not the statement count, the embedding (15 ms) or the amount of text returned: trimming 60-140 KB to 41-54 KB left database time at 1,138 ms against 1,122 ms. Runs 5 and 6 ran the same code and differ by 172 ms (1,833 and 1,661 ms), which is the size of the run-to-run noise. Moving the database closer to the Space is written up and deferred; the Space's own region is not documented.",
         "measured": true,
         "numbers": [
             {
-                "label": "Semantic search p50, baseline / best run / latest run",
-                "value": "3,026 / 1,661 / 1,686 ms",
+                "label": "Semantic search p50, baseline / best run (6) / run 7 / latest run (8)",
+                "value": "3,026 / 1,661 / 1,686 / 1,663 ms",
                 "source": "docs/perf/*.json (POST /api/search/semantic, 30 samples each)"
             },
             {
-                "label": "Semantic search p95, baseline / best run / latest run",
-                "value": "3,915 / 2,071 / 2,656 ms",
+                "label": "Semantic search p95, baseline / best run (6) / run 7 / latest run (8)",
+                "value": "3,915 / 2,071 / 2,656 / 1,962 ms",
                 "source": "docs/perf/*.json"
             },
             {
@@ -103,7 +103,12 @@ export const records: EngineeringRecord[] = [
                 "source": "GET /health/readiness?timing=1, as recorded in docs/REGION_MOVE.md"
             },
             {
-                "label": "Database time per search before / after trimming passage text",
+                "label": "Best run: whole request / server total / waiting for the SQL statement / embedding",
+                "value": "1,661 / 1,358 / 1,122 / 2 ms (embedding 15 ms in run 7)",
+                "source": "docs/perf/live-bench-20261013T191429Z.json, server medians"
+            },
+            {
+                "label": "Wait for the statement before / after trimming passage text",
                 "value": "1,122 / 1,138 ms",
                 "source": "docs/perf/README.md, runs 6 and 7"
             }
@@ -1326,7 +1331,7 @@ export const records: EngineeringRecord[] = [
         "featured": false,
         "question": "How much faster is the DataChunk engine than the Volcano engine on SELECT name, salary FROM employees WHERE age > 50 (10% selectivity), and why is it not the 5-10x the authors expected?",
         "method": "benchmarks/volcano_vs_vectorized.ts: for 10k, 50k and 100k rows, rows are inserted directly into the heap, then the physical plan runs through the Volcano Executor and through VecSeqScan/VecFilter/VecProject, with 3 warm-ups and 5 timed iterations each, each in its own transaction. Architecture.md attributes the small gap to per-row async overhead and to strict-2PL row locking. To test that, a copy of the script (not committed to the repository) was run at 100k rows only, in four variants, three times each: default; TrackedOperator.next() replaced by a pass-through (removes the per-row performance.now() calls the Volcano tree makes); LockManager.acquireRowLock replaced by an empty async function; both changes together. No repository files were modified.",
-        "result": "Six runs of the documented script gave about 1.5-2.3x at 10k rows, 1.1-1.4x at 50k and 1.0-1.3x at 100k, so the gap is small and noisy; the documented 1.19x at 100k is inside that range. Stubbing out row locks cut vectorized time at 100k rows from roughly 183-224 ms to 57-71 ms and Volcano from 222-270 ms to 100-116 ms. Volcano is also timed with two performance.now() calls per row per operator (TrackedOperator), about 14-24% of its time; with tracking off the 100k speedup was about 0.95-1.17x. With both locks and tracking removed, the vectorized engine was only about 1.1-1.4x faster. The comparison is not like for like: Volcano materializes a ResultSet, while the vectorized side only counts surviving rows in the selection vector. Runs made while the machine was busy varied widely and are not reported.",
+        "result": "Six runs of the documented script gave about 1.5-2.3x at 10k rows, 1.1-1.4x at 50k and 1.0-1.3x at 100k, so the gap is small and noisy; the documented 1.19x at 100k is inside that range. Stubbing out row locks cut vectorized time at 100k rows from roughly 183-224 ms to 57-71 ms and Volcano from 222-270 ms to 100-116 ms. Both engines got faster, the vectorized one by more, so its lead grew from about 1.2x to 1.6-1.9x: the locks were hiding part of it, but removing them still does not reach 5x. Per-row async overhead, the other cause the documentation names, was never measured on its own. Volcano is also timed with two performance.now() calls per row per operator (TrackedOperator), about 14-24% of its time; with tracking off the 100k speedup was about 0.95-1.17x. With both locks and tracking removed, the vectorized engine was only about 1.1-1.4x faster. The comparison is not like for like: Volcano materializes a ResultSet, while the vectorized side only counts surviving rows in the selection vector. Runs made while the machine was busy varied widely and are not reported.",
         "measured": true,
         "numbers": [
             {
@@ -1370,17 +1375,17 @@ export const records: EngineeringRecord[] = [
                 "source": "zz_exp_locks2.ts, no env vars"
             },
             {
-                "label": "Ablation, 100k, per-row tracking off",
+                "label": "Ablation, 100k, per-row tracking off (Volcano / Vectorized ms)",
                 "value": "213.50/210.99, 185.11/195.50, 191.51/163.36",
                 "source": "zz_exp_locks2.ts, PLAIN=1"
             },
             {
-                "label": "Ablation, 100k, row locks stubbed out",
+                "label": "Ablation, 100k, row locks stubbed out (Volcano / Vectorized ms)",
                 "value": "116.34/70.90, 108.27/56.72, 99.72/57.31",
                 "source": "zz_exp_locks2.ts, NOLOCK=1"
             },
             {
-                "label": "Ablation, 100k, locks stubbed and tracking off",
+                "label": "Ablation, 100k, locks stubbed and tracking off (Volcano / Vectorized ms)",
                 "value": "81.07/61.09, 76.91/53.94, 91.21/79.81",
                 "source": "zz_exp_locks2.ts, NOLOCK=1 PLAIN=1"
             }
@@ -4893,7 +4898,7 @@ export const records: EngineeringRecord[] = [
         "dateSource": "commit f17aadf (2026-10-15) adds the GitHub Actions reference run and withdraws the insert claim; merged in pull request #30",
         "featured": true,
         "question": "How much of the schema cleanup (17 tables to 13, fewer indexes, an indexed certificate_id on credentials) actually makes queries faster, and which of the early numbers survive a controlled repeat?",
-        "method": "pgbench-style query shapes on PostgreSQL 17 with about one million certificates, run on the original schema and on the schema produced by the 20261015 migrations, with identical rows in both. Run 1 was a single run on a laptop; run 2 (the reference) ran three rounds on a GitHub Actions runner, with median and range per query. The 'before' schema is a reconstruction of production from the owner's introspection of 2026-10-14: it matches the live database in table count (17) and index count (109) but is not a dump of it. Data is synthetic. Database time only: no API layer, no network, no real traffic.",
+        "method": "pgbench-style query shapes on PostgreSQL 17 with a synthetic data set of about one million certificates and about 280,000 credentials (the lookup searches the credentials table), run on the original schema and on the schema produced by the 20261015 migrations, with identical rows in both. Run 1 was a single run on a laptop; run 2 (the reference) ran three rounds on a GitHub Actions runner, with median and range per query. The 'before' schema is a reconstruction of production from the owner's introspection of 2026-10-14: it matches the live database in table count (17) and index count (109) but is not a dump of it. Database time only: no API layer, no network, no real traffic.",
         "result": "The credential lookup (find the credential for a certificate) was a JSON-containment scan on the signed credential, with no index that could serve it. It now uses an indexed certificate_id column filled by a trigger and backfilled by the migration. At about 280,000 credentials the median went from 1,172 ms to 0.207 ms and throughput from 6 to 37,280 queries per second (run 1 on a laptop: 434 ms to 0.102 ms; two machines agree). A paginated top-50 pending query for an organization is about 3.9 times faster, but the production route has no LIMIT and selects every column, and it is about 9 percent slower after the cleanup because rows are wider; the 3.9x applies only to a paginated version the route does not use. Organization analytics did not change (0.97x). The 5.3x insert speed-up seen in run 1 did not reproduce (about 6 percent in the controlled run), so it was withdrawn in writing in the same commit that added the reference run.",
         "measured": true,
         "numbers": [

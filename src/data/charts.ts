@@ -42,7 +42,7 @@ export const charts: Record<string, Chart[]> = {
         {
             kind: "bars",
             title: "Semantic search p50 on the live Space, by benchmark run",
-            caption: "POST /api/search/semantic, 30 samples per run, from one machine in India. Runs 5 and 6 ran the same code and differ by about 170 ms, which is the run-to-run noise. The README marks run 6 as taken during an exhausted Redis quota and says to ignore its two cached-endpoint cells.",
+            caption: "POST /api/search/semantic, 30 samples per run, from one machine in India. Runs 5 and 6 ran the same code and differ by about 170 ms, which is the run-to-run noise. The README marks run 6 as taken during an exhausted Redis quota and says to ignore its two cached-endpoint cells. Run 8 was taken on a slower connection, with a network floor of 411 ms.",
             unit: "ms",
             max: 3500,
             refs: [{ value: 300, label: "Network floor, no database: about 300 ms" }],
@@ -54,7 +54,8 @@ export const charts: Record<string, Chart[]> = {
                 { label: "Run 4", value: 2167, display: "2,167 ms", tag: "p95 4,310 ms · 2 statements", tone: "neutral" },
                 { label: "Run 5", value: 1833, display: "1,833 ms", tag: "p95 2,302 ms · 1 statement", tone: "neutral" },
                 { label: "Run 6", value: 1661, display: "1,661 ms", tag: "p95 2,071 ms · best run", tone: "good" },
-                { label: "Run 7", value: 1686, display: "1,686 ms", tag: "p95 2,656 ms · latest", tone: "good" },
+                { label: "Run 7", value: 1686, display: "1,686 ms", tag: "p95 2,656 ms", tone: "good" },
+                { label: "Run 8", value: 1663, display: "1,663 ms", tag: "p95 1,962 ms · latest", tone: "good" },
             ],
             source: "docs/perf/*.json in the Fuze repository (POST /api/search/semantic, p50 and p95 as recorded)",
         },
