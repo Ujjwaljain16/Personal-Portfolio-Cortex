@@ -27,6 +27,16 @@ export const diagrams: Record<string, Diagram> = {
             { title: "Audit trail and dashboard", detail: "Control tower, per-payment replanning and an audit explorer." },
         ],
     },
+    firebreak: {
+        caption: "Investigating only ever reads. Acting is a separate path: a policy decides, a person approves in staging and production, and a ledger makes sure each fix lands once.",
+        steps: [
+            { title: "Alert", detail: "A signed webhook. Repeats of an active alert are folded into one run, queued in PostgreSQL." },
+            { title: "Investigate", detail: "A LangGraph agent queries metrics, logs, traces and recent deploys with read-only tools. Every result is stored as evidence." },
+            { title: "Diagnose", detail: "Causes ranked by confidence. A citation that doesn't match stored evidence is rejected, and a lost backend makes the run inconclusive." },
+            { title: "Approve", detail: "The policy parks a rollback until a person agrees. The request expires after 15 minutes and escalates." },
+            { title: "Fix and check", detail: "The ledger applies the change once, then the alert's own condition is checked three times. A fix that doesn't help is undone." },
+        ],
+    },
     warrant: {
         caption: "A worker's report is an input, never a verdict. Only the host-side gate can mark a task succeeded, and every step is written to a log that can be re-audited without the engine.",
         steps: [

@@ -1,6 +1,6 @@
 import { ImageResponse } from "next/og";
 import { getProject } from "@/data/projects";
-import { measurements, remaining } from "@/data/work";
+import { homeMeasurements, remaining } from "@/data/work";
 import { cardText, ogColour, ogFonts } from "@/lib/ogCard";
 
 // Generated at build time (no edge runtime), so the page can stay static.
@@ -15,7 +15,7 @@ export default async function Image() {
                 <div style={{ display: "flex", padding: "30px 0 0 58px", fontFamily: "Wide", fontSize: 194, letterSpacing: "-0.05em", lineHeight: 1 }}>Ujjwal Jain</div>
                 <div style={{ display: "flex", padding: "14px 64px 0", fontSize: 29 }}>I build software end to end, measure how it behaves, and write down what broke.</div>
                 <div style={{ display: "flex", flex: 1 }} />
-                {measurements.map((m) => {
+                {homeMeasurements.map((m) => {
                     const { c } = ogColour(m.projectId);
                     return (
                         <div key={m.projectId} style={{ display: "flex", position: "relative", height: 58, backgroundColor: `${c}2B`, alignItems: "center", justifyContent: "space-between", padding: "0 64px 0 700px", fontSize: 26 }}>

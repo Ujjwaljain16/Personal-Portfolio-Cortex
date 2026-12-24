@@ -28,6 +28,11 @@ const cases: { about: string; questions: string[]; facts: RegExp[] }[] = [
         facts: [/holds about a million certificates; the lookup searches its table of 280,000 credentials/],
     },
     {
+        about: "Firebreak's team of agents",
+        questions: ["Was the multi-agent team in Firebreak better than a single agent?", "firebreak how accurate is it really"],
+        facts: [/86k before, 8\.7k after\. 90% fewer tokens for the same score/, /8 of 9 each on three harder scenarios/, /did not reproduce 100%: 73%/, /not shown at 95%/],
+    },
+    {
         about: "Warrant's wrong claims",
         questions: ["How often do models wrongly claim to be done?", "how many false claims got past warrant"],
         facts: [/77 wrong claims from real models over 180 episodes\. The gate let 3 through/],

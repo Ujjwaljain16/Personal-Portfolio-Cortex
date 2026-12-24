@@ -257,6 +257,27 @@ const CASES = [
         ],
     },
     {
+        name: "Grounding: Firebreak's team of agents",
+        q: "Was the multi-agent team in Firebreak better than a single agent?",
+        checks: [
+            ["the same score", has(/8 (of|out of) 9|8\/9|\bsame\b|no more accurate|equal|match/i)],
+            ["the token cost", has(/86k|86,000|(10|ten)( times|x|×)/i)],
+        ],
+    },
+    {
+        name: "Grounding: Firebreak's accuracy",
+        q: "firebreak how accurate is it really?",
+        checks: [
+            ["the first run", has(/25/)],
+            ["the rerun that scored lower", has(/73 ?%/)],
+        ],
+    },
+    {
+        name: "Grounding: Firebreak and real incidents",
+        q: "Has Firebreak fixed a real production incident?",
+        checks: [["says no", has(/\b(no|not|never|hasn't)\b/i)], ["says where it ran", has(/gym|injected|synthetic|test app/i)]],
+    },
+    {
         name: "Grounding: CampusSlot's canary",
         q: "What happened when you shipped the bad release in CampusSlot as a canary?",
         checks: [

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { diagrams } from "@/data/diagrams";
 import { featuredProjects, getProject, projects } from "@/data/projects";
 import { getRecord } from "@/data/records";
-import { archive, canary, fuzeParts, fuzeSearch, measurements, miss, previews, reduction, remaining, revisions } from "@/data/work";
+import { agents, archive, canary, fuzeParts, fuzeSearch, homeMeasurements, measurements, miss, previews, reduction, remaining, revisions } from "@/data/work";
 import { charts, type RangesChart } from "@/data/charts";
 
 const digits = (s: string) => s.replace(/[^\d.]/g, "");
@@ -84,13 +84,28 @@ describe("percentages", () => {
             fuze: "45% lower search latency",
             campussync: "99.98% less lookup time",
             campusslot: "95% fewer failed requests",
+            firebreak: "90% fewer tokens for the same score",
             warrant: "96% fewer wrong claims accepted",
             "sse-observatory": "Approximately 95% lower timer delay",
         });
     });
 });
 
+describe("the home page", () => {
+    it("draws five featured projects, so the mark keeps its shape", () => {
+        expect(homeMeasurements.map((m) => m.projectId)).toEqual(["fuze", "campussync", "campusslot", "firebreak", "sse-observatory"]);
+        for (const m of homeMeasurements) expect(getProject(m.projectId)!.tier).toBe("flagship");
+    });
+});
+
 describe("numbers inside the exhibits", () => {
+    it("repeat Firebreak's team comparison from its evidence", () => {
+        const text = getProject("firebreak")!.evidence.map((e) => e.text).join(" ");
+        expect(text).toContain(`${agents.right} of ${agents.runs} each on three harder scenarios`);
+        expect(text).toContain("(8.7k against 86k per incident at the median)");
+        expect(text).toContain(`(${agents.oneSeconds} s against ${agents.teamSeconds} s)`);
+    });
+
     it("agree with the measurement they explain", () => {
         const slot = measurements.find((m) => m.projectId === "campusslot")!;
         expect([canary.plainFailed, canary.canaryFailed]).toEqual([slot.before, slot.after]);

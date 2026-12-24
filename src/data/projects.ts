@@ -232,6 +232,132 @@ export const projects: Project[] = [
         },
     },
     {
+        id: "firebreak",
+        demo: {
+            mp4: "/projects/firebreak/demo.mp4",
+            webm: "/projects/firebreak/demo.webm",
+            poster: "/projects/firebreak/demo-poster.jpg",
+            caption:
+                "A screen recording of the real dashboard, made on 23 Dec 2026 by the repository's own script (docs/demo/record_demo.py, Playwright). Every run is a recorded investigation replayed through the real worker and API with no live model, so each takes seconds instead of the 6 to 10 minutes it took live; the badge in the corner says so, and one segment plays an event log at the dashboard's 4x replay speed. The remediations act on a JSON file standing in for the gym, not on a live system. Re-encoded from the 1080p master to 720p; nothing cut.",
+        },
+        name: "Firebreak",
+        tier: "flagship",
+        tagline: "An AI agent that investigates production incidents, cites the evidence it fetched, and fixes things only after a person approves, with a fault-injection gym to measure it.",
+        status: "ongoing",
+        headline: {
+            value: "8.7k vs 86k",
+            label: "median tokens per incident, one agent against a team of agents that scored the same: 8 of 9 runs each on three hard injected incidents",
+        },
+        origin: "Personal project",
+        period: "Nov 2026 – Dec 2026 · 383 commits (at 807699a)",
+        problem: "When an alert fires, an on-call engineer has to dig through metrics, logs and traces to find which service is at fault. Firebreak does that investigation, cites the evidence it actually fetched, and proposes a fix that runs only after a person approves it. A gym of injected faults with known answers measures every change.",
+        approach: [
+            "A LangGraph agent investigates with read-only tools over Prometheus, Loki and Tempo and must cite evidence it fetched. A team mode (a Lead, four specialists querying metrics, logs, traces and deploys at once, and a Verifier) investigates the same alert for comparison.",
+            "Fixes go through a policy engine. In staging a rollback is parked until a person approves it, with its blast radius, the recovery query it must satisfy, what happens if it fails and a 15-minute expiry. After acting it re-checks the alert's own condition three times; a fix that does not help is undone and the run escalates.",
+            "Runs are crash-safe: Postgres leases, checkpoints and an exactly-once action ledger, tested by hard-killing real worker processes and comparing the resumed run with an uninterrupted one.",
+            "Telemetry comes through either direct HTTP clients or Grafana's MCP server (read-only, with a pinned tool manifest that disables any tool that is missing or re-shaped, and one session per call). If a backend dies mid-investigation the result is forced to inconclusive, keeps only the findings it cited and names the lost backend, so a blind run cannot answer \"no fault\".",
+            "A fault-injection gym, a small microservice app with injected faults (latency, errors, bad deploys, pool exhaustion, a Redis outage), scores every prompt and design change against known ground truth.",
+            "Past incidents are found again by embedding them. The default install uses a no-model hashing embedder; sentence-transformers is an opt-in extra.",
+        ],
+        evidence: [
+            {
+                text: "On 25 injected incidents (5 scenarios, 5 runs each, on one laptop) the single agent named the root-cause service in 25 of 25 runs against 76% for a rule-based heuristic on the same incidents; fault class was 96% against 60%. The paired gap is +24 points with a 95% interval of +0 to +64, so it is likely but not shown at 95%. It comes almost entirely from one scenario, a cache outage the heuristic missed 5 of 5 times, and the prompt had been tuned on a pilot over this same suite.",
+                source: "evals/reports/20261125T2252Z-m2.md",
+            },
+            {
+                text: "Three harder scenarios, built to defeat rule-based methods, were frozen before the agent was scored on them: two classical baselines each scored 0 of 15 on a scored Linux CI run, against 72% and 48% on a control set, so the baselines are not simply broken.",
+                source: "decisions.md",
+            },
+            {
+                text: "Hard-killing real worker processes at 100 chosen points during investigations (TerminateProcess on Windows, no cleanup) and resuming gave 0 divergences from an uninterrupted run, with the kills replayed from recordings and no live model. The same test during remediation repeated or lost no change at 100 of 100 kill points. A different seed diverged at 2 of 100; the race was fixed and that seed then passed.",
+                source: "evals/chaos/20261128T0821Z-kills-seed20261128.jsonl",
+            },
+            {
+                text: "A property test over approvals and policy found 0 unsafe executed actions in 3,000 generated cases; its first 3,000-case run failed on a bug in the test, which was fixed.",
+                source: "decisions.md",
+            },
+            {
+                text: "Live remediation on the gym: a rollback of a bad deploy and a restart after pool exhaustion each landed exactly once and the alert's own query stayed clear at three checks, and a rollback that did not help was undone and the run escalated to a person (the ledger held 1, 1 and 2 actions). In the gym the policy needs no approval and the diagnoses were replayed, so this shows exactly-once and undo, not the approval step; the video shows that against a JSON stand-in.",
+                source: "decisions.md",
+            },
+            {
+                text: "A team of agents scored the same as one agent, 8 of 9 each on three harder scenarios (paired +0, interval −33 to +33), at about 10 times the tokens (8.7k against 86k per incident at the median) and 6 times the time (61 s against 382 s). On a second suite of 12 incidents both scored 92%. The single agent stays the default.",
+                source: "evals/reports/20261128T0511Z-m3.md",
+            },
+            {
+                text: "The MCP backend returns the same normalised tool summaries as direct HTTP on a live gym scenario (five server differences had to be mapped back, such as fractional timestamps and the Tempo trace shape). Over 48 paired runs the two backends showed no accuracy difference with an interval excluding zero and no tool errors in 337 evidence records, at about 40 ms more per tool call at the median and 70 to 100 ms at the 95th percentile.",
+                source: "tests/integration/test_mcp_parity.py",
+            },
+            {
+                text: "With the Grafana MCP server killed after the agent's second piece of evidence, the single agent escalated as inconclusive with its cited finding kept. That is one live run, marked unscored because the gym clock drifted more than 1%; the team version of the rule is covered by unit tests only.",
+                source: "tests/unit/test_outage.py",
+            },
+            {
+                text: "Incident memory found a same-cause past run in the top 3 for 46 of 47 recorded runs, but only 16 of 32 when the match had to come from a different scenario. Embedding on a laptop GPU took 0.56 ms per text against 6.99 ms on CPU (RTX 3050, fp16 against fp32).",
+                source: "decisions.md",
+            },
+        ],
+        limitations: [
+            "Small samples: 3 to 5 scenarios per suite and 1 to 5 runs each, and most confidence intervals include zero, which the decision log says each time. The headline numbers are single evaluation batches on one Windows laptop, not independent reproductions; CI runs only the rule-based baselines and replayed tests.",
+            "The gym is a small synthetic app with injected faults and one family of alerts: no real production traffic and no real incidents.",
+            "A later rerun of the first suite did not reproduce 100%: 73% without incident memory and 100% with memory seeded from those same incidents.",
+            "The team adds about 10 times the tokens for no measured accuracy gain, and its Verifier lowered the team's score by 11 points until a fix that is still an open pull request.",
+            "Remediation has been shown on the gym with replayed diagnoses only. A live model driving a fix, production use and Kubernetes at scale are untested, and the approval step is shown only against a JSON stand-in.",
+            "Escalation has little live evidence behind it: the telemetry-loss case ran live once, and a fix that did not help was undone and escalated once on the gym; expired approvals, spent budgets and the team's blind case are unit or property tested only.",
+            "The scored runs went through a Claude subscription gateway, so token counts are estimates and there is no dollar cost. The v1.0.0 to v1.3.0 releases are git tags, not GitHub releases.",
+        ],
+        tech: ["Python", "LangGraph", "FastAPI", "PostgreSQL", "Claude", "MCP", "OpenTelemetry", "Prometheus", "Loki", "Tempo", "Docker"],
+        areas: ["ai", "backend"],
+        next: [
+            "Merge the Verifier fix (an open pull request) and re-measure the team against the single agent.",
+            "Run a live model through a remediation end to end; so far fixes have run on the gym with replayed diagnoses.",
+            "Repeat the 25-of-25 result on a suite the prompt was not tuned on, with more scenarios and runs.",
+        ],
+        repo: "Ujjwaljain16/firebreak",
+        links: [
+            { label: "Source on GitHub", href: gh("Ujjwaljain16/firebreak") },
+            { label: "Tags (v1.0.0 to v1.3.0)", href: "https://github.com/Ujjwaljain16/firebreak/tags" },
+            { label: "Decision log", href: "https://github.com/Ujjwaljain16/firebreak/blob/main/decisions.md" },
+            { label: "Trace: one agent", href: "https://smith.langchain.com/public/b604ec44-e010-468c-8ac9-9aef66947d4c/r/01a2282f-f737-73a3-8d71-ca55126ec54f" },
+            { label: "Trace: the team", href: "https://smith.langchain.com/public/3a8065d1-043a-4fd7-8e56-bc8d0289c589/r/01a2209c-39e5-7331-b0bb-db77ca712d2d" },
+        ],
+        gallery: {
+            layout: "wide",
+            items: [
+                {
+                    src: "/projects/firebreak/cockpit.webp",
+                    alt: "Firebreak dashboard after a multi-agent investigation: run status, model calls and tokens broken down by role, a ranked root-cause hypothesis citing evidence IDs, investigator findings, and the evidence list.",
+                    width: 1850,
+                    height: 1040,
+                },
+                {
+                    src: "/projects/firebreak/approval.webp",
+                    alt: "Approvals inbox with one pending rollback of checkout 1.5.0 to 1.4.0, showing blast radius, the recovery query, what happens if it fails, a 15-minute expiry, and Approve and Reject buttons.",
+                    width: 1850,
+                    height: 1040,
+                },
+                {
+                    src: "/projects/firebreak/recovered.webp",
+                    alt: "Run report after the approved rollback: four cited pieces of evidence, the action marked succeeded, and three recovery checks showing the alert stopped firing.",
+                    width: 1850,
+                    height: 1040,
+                },
+                {
+                    src: "/projects/firebreak/undone.webp",
+                    alt: "A run escalated to a person: a rollback that didn't fix the alert was undone, putting checkout back on 1.4.2. Shows the hypotheses, the timeline of recovery checks, and the evidence.",
+                    width: 1850,
+                    height: 1040,
+                },
+                {
+                    src: "/projects/firebreak/langsmith-team-trace.webp",
+                    alt: "LangSmith trace of a team investigation: the Lead and investigator model calls with their tool calls and timings, the firing alert as input, and the budget used (38 of 60 calls, 107,831 of 400,000 tokens).",
+                    width: 1850,
+                    height: 1156,
+                },
+            ],
+        },
+    },
+    {
         id: "warrant",
         demo: {
             mp4: "/projects/warrant/demo.mp4",
@@ -242,7 +368,7 @@ export const projects: Project[] = [
                 "Real runs from a fresh clone at 7ad3fed, recorded on 23 Nov 2026: npm run example, npm run example:lying (both with --format text, the readable output) and warrant verify-log on the log the first run wrote. The output was captured with its timing and replayed in a terminal unedited; nothing was shortened, since all three commands take under two seconds together. The lying pipeline exits 1: its sort step exits 0 with unsorted output, the gate rejects it, and the step after it never runs.",
         },
         name: "Warrant",
-        tier: "flagship",
+        tier: "more",
         tagline: "Evidence-gated execution for AI agents: a task counts as done only when the host has checked it, with a hash-chained log, a fault-injection benchmark and a study of real models' \"done\" claims.",
         status: "shipped",
         origin: "Personal project",
@@ -1240,14 +1366,14 @@ export const alsoBuilt: AlsoBuilt[] = [
 ];
 
 // The order of the Selected work cards on the home page.
-const FEATURED_ORDER = ["fuze", "campussync", "campusslot", "warrant", "sse-observatory", "minidb"];
+const FEATURED_ORDER = ["fuze", "campussync", "campusslot", "firebreak", "sse-observatory", "minidb"];
 const featuredRank = (id: string) => {
     const i = FEATURED_ORDER.indexOf(id);
     return i === -1 ? FEATURED_ORDER.length : i;
 };
 export const featuredProjects = projects.filter((p) => p.tier === "flagship").sort((a, b) => featuredRank(a.id) - featuredRank(b.id));
 // The order of More projects. A project not listed here goes after these, in the order it is listed above.
-const MORE_ORDER = ["typeaheadx", "agentbrake", "vaulttabs", "recoveryos", "flashflow", "migratedb", "spentsmart", "ecommerce-backend"];
+const MORE_ORDER = ["typeaheadx", "agentbrake", "warrant", "vaulttabs", "recoveryos", "flashflow", "migratedb", "spentsmart", "ecommerce-backend"];
 const moreRank = (id: string) => {
     const i = MORE_ORDER.indexOf(id);
     return i === -1 ? MORE_ORDER.length : i;

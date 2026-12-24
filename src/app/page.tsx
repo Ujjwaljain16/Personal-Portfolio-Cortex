@@ -16,7 +16,7 @@ import { playbook } from "@/data/playbook";
 import { profile } from "@/data/profile";
 import { getProject, projects } from "@/data/projects";
 import { decisions, getRecord, investigations, type EngineeringRecord } from "@/data/records";
-import { hue, measurements, previews, reduction, revisions } from "@/data/work";
+import { hue, homeMeasurements, previews, reduction, revisions } from "@/data/work";
 import { jsonLd, personJsonLd } from "@/lib/seo";
 import { formatDate } from "@/lib/utils";
 import { getWritingItems, type WritingItem } from "@/lib/writing";
@@ -59,7 +59,7 @@ function Work() {
                     <BandControls />
                 </div>
             </div>
-            {measurements.map((m, i) => {
+            {homeMeasurements.map((m, i) => {
                 const project = getProject(m.projectId)!;
                 const copy = previews[m.projectId];
                 return (

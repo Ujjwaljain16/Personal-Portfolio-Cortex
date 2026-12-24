@@ -54,6 +54,18 @@ export const measurements: Measurement[] = [
         href: "/projects/campusslot#evidence",
     },
     {
+        projectId: "firebreak",
+        what: "Tokens per incident, a team of agents against one",
+        cut: "fewer tokens for the same score",
+        // Thousands of tokens.
+        before: 86,
+        after: 8.7,
+        beforeText: "86k",
+        afterText: "8.7k",
+        context: "The same nine runs of three hard incidents, on one laptop. Each named the right service in 8 of 9 (paired difference 0, interval −33 to +33 points). Median tokens, as estimated by the model gateway.",
+        href: "/projects/firebreak#evidence",
+    },
+    {
         projectId: "warrant",
         what: "Wrong “done” claims accepted from AI models",
         cut: "fewer wrong claims accepted",
@@ -77,6 +89,10 @@ export const measurements: Measurement[] = [
         href: "/investigations#sse-doctor-overhead-and-the-resorting-bug",
     },
 ];
+
+/** The five drawn on the home page, in the mark and in the footer. The others still lead their own case study. */
+const ON_HOME = ["fuze", "campussync", "campusslot", "firebreak", "sse-observatory"];
+export const homeMeasurements = measurements.filter((m) => ON_HOME.includes(m.projectId));
 
 export const measurementFor = (projectId: string) => measurements.find((m) => m.projectId === projectId);
 
@@ -112,6 +128,12 @@ export const previews: Record<string, { pitch: string; decision: string; limit: 
         limit: "Production is declared and tested in CI, but was never deployed.",
         follow: "Follow a release",
     },
+    firebreak: {
+        pitch: "When an alert fires, someone has to dig through metrics, logs and traces. Firebreak does the digging, shows its evidence, and asks before it fixes anything.",
+        decision: "I also built a team of specialist agents. It scored the same as one agent for ten times the tokens, so one agent is the default.",
+        limit: "It has only met faults I injected into a small test app, never a real incident.",
+        follow: "Follow an alert",
+    },
     warrant: {
         pitch: "When an AI agent says it's done, most tools believe it. Warrant checks first.",
         decision: "Hidden tests the model never sees run in a separate sandbox. Only that check can mark a task as done.",
@@ -125,6 +147,9 @@ export const previews: Record<string, { pitch: string; decision: string; limit: 
         follow: "Follow an event",
     },
 };
+
+/** One agent and the team on the same nine runs, medians per incident: Firebreak's evals/reports/20261128T0511Z-m3.md. */
+export const agents = { runs: 9, right: 8, teamSeconds: 382, oneSeconds: 61 } as const;
 
 /** The release drill behind CampusSlot's numbers: docs/engineering/canary-releases.md, the run after the pause was lengthened. */
 export const canary = { seconds: 180, perSecond: 10, abortedAt: 78.7, share: 10, plainFailed: 535, canaryFailed: 27 } as const;
@@ -172,6 +197,7 @@ export const archive: Record<string, { line: string; result?: [value: string, co
     fuze: { line: "Finds the few saved pages that help with the project you're on.", result: ["3,026 → 1,661 ms", "median search time on the live app"] },
     campussync: { line: "Signed certificates that anyone can check.", result: ["1,172 → 0.2 ms", "credential lookup, offline benchmark"] },
     campusslot: { line: "A room-booking service, and the platform that keeps it running.", result: ["535 → 27", "failed requests from the same bad release"] },
+    firebreak: { line: "Investigates an alert, cites its evidence, and asks before it fixes.", result: ["86k → 8.7k tokens", "team of agents against one, same score"] },
     warrant: { line: "An AI agent's work counts only after the host has checked it.", result: ["100% → 3.9%", "of 77 wrong “done” claims accepted"] },
     "sse-observatory": { line: "Says why an event stream is stuck, late or losing events.", result: ["600 → 31 ms", "timer delay (p95) in a 20,000-event burst"] },
     minidb: { line: "A relational database from scratch, built by two people.", result: ["1.0–2.3×", "speed-up, against the 5–10× I aimed for"] },
@@ -186,6 +212,6 @@ export const archive: Record<string, { line: string; result?: [value: string, co
 };
 
 /** Projects with a colour of their own (--c-<id> in globals.css). The rest use ink. */
-export const COLOURED = ["fuze", "campussync", "campusslot", "warrant", "sse-observatory", "minidb"];
+export const COLOURED = ["fuze", "campussync", "campusslot", "firebreak", "warrant", "sse-observatory", "minidb"];
 export const hue = (projectId: string) => (COLOURED.includes(projectId) ? `hue hue-${projectId}` : "hue");
 

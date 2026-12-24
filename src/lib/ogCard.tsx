@@ -13,6 +13,7 @@ const COLOUR: Record<string, { c: string; on: string }> = {
     fuze: { c: "#343FC4", on: "#FFFFFF" },
     campussync: { c: "#D9856D", on: INK },
     campusslot: { c: "#D9A52E", on: INK },
+    firebreak: { c: "#1D5C70", on: "#FFFFFF" },
     warrant: { c: "#176451", on: "#FFFFFF" },
     "sse-observatory": { c: "#CF819C", on: INK },
     minidb: { c: "#561E33", on: "#FFFFFF" },

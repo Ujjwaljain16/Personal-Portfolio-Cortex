@@ -3,7 +3,7 @@ import type { CSSProperties } from "react";
 import { CopyEmail } from "@/components/site/CopyEmail";
 import { CONTACT_LINKS, EMAIL, MAIN_NAV, RECORD_NAV } from "@/components/layout/nav";
 import { profile } from "@/data/profile";
-import { hue, measurements, remaining } from "@/data/work";
+import { hue, homeMeasurements, remaining } from "@/data/work";
 
 export function SiteFooter() {
     const groups = [
@@ -54,7 +54,7 @@ export function SiteFooter() {
             </nav>
             {/* The five results once more, as the site's signature. */}
             <div className="signature" aria-hidden="true">
-                {measurements.map((m) => (
+                {homeMeasurements.map((m) => (
                     <i key={m.projectId} className={hue(m.projectId)} style={{ "--left": `${remaining(m) * 100}%` } as CSSProperties} />
                 ))}
             </div>

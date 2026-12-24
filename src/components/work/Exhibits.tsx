@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useState, type CSSProperties, type ReactNode } from "react";
 import { ReplayIcon } from "@/components/site/icons";
-import { canary, fuzeParts, fuzeSearch, measurementFor } from "@/data/work";
+import { agents, canary, fuzeParts, fuzeSearch, measurementFor } from "@/data/work";
 
 /**
  * One exhibit per project, each showing what was actually slow or wrong. They are complete as they stand; the button only
@@ -236,6 +236,70 @@ function CampusSlot() {
     );
 }
 
+/* ---------- Firebreak: the tokens a team of agents used, and one agent's, for the same score ---------- */
+
+const TOKEN_COLS = 22;
+const TOKEN_ROWS = 4;
+const SPEED = 100;
+
+/** One square per thousand tokens, filled over the time the investigation took. */
+function Tokens({ thousands, seconds }: { thousands: number; seconds: number }) {
+    const each = (seconds * 1000) / SPEED / thousands;
+    return (
+        <svg viewBox={`0 0 ${TOKEN_COLS} ${TOKEN_ROWS}`} aria-hidden="true">
+            {Array.from({ length: TOKEN_COLS * TOKEN_ROWS }, (_, i) => {
+                const at = { x: (i % TOKEN_COLS) + 0.07, y: Math.floor(i / TOKEN_COLS) + 0.07, height: 0.86 };
+                const part = Math.min(1, thousands - i);
+                return (
+                    <g key={i}>
+                        <rect {...at} width="0.86" className="cell" />
+                        {part > 0 && <rect {...at} width={0.86 * part} className="cell-on" style={{ "--d": `${Math.round(i * each)}ms` } as Vars} />}
+                    </g>
+                );
+            })}
+        </svg>
+    );
+}
+
+function Firebreak() {
+    const m = measurementFor("firebreak")!;
+    const lane = (seconds: number) => (
+        <div className="timer" style={{ "--ms": `${(seconds * 1000) / SPEED}ms`, "--late": `${(seconds / 420) * 100}%` } as Vars} aria-hidden="true">
+            <i />
+        </div>
+    );
+    const score = `${agents.right} of ${agents.runs}`;
+    return (
+        <Exhibit
+            run="Investigate again"
+            ms={(agents.teamSeconds * 1000) / SPEED}
+            said={`The team used ${m.beforeText} tokens in ${agents.teamSeconds} seconds, one agent ${m.afterText} in ${agents.oneSeconds}. Both were right in ${score} runs.`}
+            note={`Each square is about 1,000 tokens. Tokens and times are medians per incident. Replayed ${SPEED} times faster; the pace inside each run is illustrative.`}
+        >
+            <div className="pair is-agents">
+                <figure>
+                    <Tokens thousands={m.before} seconds={agents.teamSeconds} />
+                    <figcaption>
+                        <strong>A team: {score} right.</strong> A lead, four specialists and a verifier, {m.beforeText} tokens.
+                    </figcaption>
+                </figure>
+                <figure>
+                    <Tokens thousands={m.after} seconds={agents.oneSeconds} />
+                    <figcaption>
+                        <strong>One agent: {score} right.</strong> The same tools and the same incidents, {m.afterText} tokens.
+                    </figcaption>
+                </figure>
+            </div>
+            <Lane title="A team." detail="Time to an answer." value={`${agents.teamSeconds} s`}>
+                {lane(agents.teamSeconds)}
+            </Lane>
+            <Lane title="One agent." detail="The same incidents." value={`${agents.oneSeconds} s`}>
+                {lane(agents.oneSeconds)}
+            </Lane>
+        </Exhibit>
+    );
+}
+
 /* ---------- Warrant: 77 wrong claims, three ways of checking ---------- */
 
 const CLAIMS = 77;
@@ -346,7 +410,7 @@ function Sse() {
     );
 }
 
-const EXHIBITS: Record<string, () => ReactNode> = { fuze: Fuze, campussync: CampusSync, campusslot: CampusSlot, warrant: Warrant, "sse-observatory": Sse };
+const EXHIBITS: Record<string, () => ReactNode> = { fuze: Fuze, campussync: CampusSync, campusslot: CampusSlot, firebreak: Firebreak, warrant: Warrant, "sse-observatory": Sse };
 
 export function ProjectExhibit({ projectId }: { projectId: string }) {
     const Picture = EXHIBITS[projectId];

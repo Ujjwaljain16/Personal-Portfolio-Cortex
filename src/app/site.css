@@ -121,6 +121,7 @@ main { overflow-wrap: break-word; }
 .hue-fuze { --c: var(--c-fuze); --on: var(--on-dark); }
 .hue-campussync { --c: var(--c-campussync); --on: var(--on-light); }
 .hue-campusslot { --c: var(--c-campusslot); --on: var(--on-light); }
+.hue-firebreak { --c: var(--c-firebreak); --on: var(--on-dark); }
 .hue-warrant { --c: var(--c-warrant); --on: var(--on-dark); }
 .hue-sse-observatory { --c: var(--c-sse-observatory); --on: var(--on-light); }
 .hue-minidb { --c: var(--c-minidb); --on: var(--on-dark); }
@@ -133,7 +134,8 @@ main { overflow-wrap: break-word; }
 .band-what { position: relative; }
 /* Out of the flow until it shows, so a long one never moves the line above it. */
 .band-cut { position: absolute; top: 100%; left: 0; font-weight: 600; white-space: nowrap; opacity: 0; transition: opacity var(--transition-base); }
-.case-band .band-cut { position: static; margin-left: 0.5em; }
+.case-band .band-cut { position: static; }
+.case-band .band-what { display: flex; flex-wrap: wrap; column-gap: 0.5em; }
 .work-item > summary:hover .band > .band-face .band-cut { background: var(--tint); }
 summary:hover .band-cut, summary:focus-visible .band-cut, .case-band .band-cut { opacity: 1; }
 .band-value { display: grid; grid-template-columns: auto 20px minmax(3.9em, auto); align-items: center; gap: 14px; white-space: nowrap; font-size: clamp(25px, 2.3vw, 40px); font-stretch: 80%; font-weight: 600; letter-spacing: -0.02em; line-height: 1; }
@@ -258,7 +260,14 @@ html.dark .exhibit { --pale: color-mix(in oklab, var(--c) 42%, var(--bg-primary)
 .gates figcaption b { display: block; font-weight: 600; }
 .exhibit .gate-count { min-width: 1.15em; font-size: clamp(46px, 5vw, 88px); font-stretch: 80%; letter-spacing: -0.04em; line-height: 0.82; font-variant-numeric: tabular-nums; }
 .exhibit[data-phase="running"] .claims .cell { animation: drain 300ms var(--d) backwards; }
-@keyframes drain { from { fill: var(--c); } }
+/* Mixed in the same space as --pale: Chrome fades a plain hex into an oklab colour through bright yellow and red. */
+@keyframes drain { from { fill: color-mix(in oklab, var(--c) 100%, var(--bg-primary)); } }
+
+/* ---------- Firebreak ---------- */
+.is-agents { margin-bottom: 44px; }
+.is-agents svg { display: block; width: 100%; }
+.exhibit[data-phase="running"] .is-agents .cell-on { animation: appear-late 1ms var(--d) step-end backwards; }
+@keyframes appear-late { from { fill: var(--pale); } }
 
 /* ---------- Stages ---------- */
 .flow { --step: calc(100% / var(--n)); position: relative; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); padding-top: 26px; }
@@ -429,7 +438,7 @@ html.dark .site-footer { background: #23244A; }
 .signature { display: grid; margin-inline: calc(-1 * var(--gutter)); }
 .signature i { height: 9px; background: linear-gradient(var(--c), var(--c)) 0 0 / max(3px, var(--left)) 100% no-repeat, color-mix(in oklab, var(--c) 34%, #20224A); }
 .signature .hue-fuze { --c: #7780F0; }
-.signature .hue-warrant { --c: #3F9C83; }
+.signature .hue-firebreak { --c: #4E9DB5; }
 
 /* ---------- Inner pages ---------- */
 .main-panel { padding: clamp(32px, 4vw, 72px) var(--gutter) 0; min-height: 60vh; }
