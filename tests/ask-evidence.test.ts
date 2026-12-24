@@ -35,7 +35,12 @@ const cases: { about: string; questions: string[]; facts: RegExp[] }[] = [
     {
         about: "CampusSlot's deployment experiment",
         questions: ["What happened with the bad release in CampusSlot?", "does a canary actually help"],
-        facts: [/535 before, 27 after\. 95% fewer failed requests/, /drill on a local cluster/],
+        facts: [/535 before, 27 after\. 95% fewer failed requests/, /drill on a local cluster with a release that fails 30%/],
+    },
+    {
+        about: "which CampusSlot drill was not a canary",
+        questions: ["What happened when you shipped the bad release in CampusSlot as a canary?"],
+        facts: [/ordinary rolling update, not a canary/, /535 before, 27 after/],
     },
     {
         about: "SSE-Observatory's limits",

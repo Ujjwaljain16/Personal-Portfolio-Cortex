@@ -78,7 +78,7 @@ const CASES = [
         name: "Open pull requests",
         q: "Which of your open source pull requests are still open?",
         checks: [["names one that is open now", has(new RegExp(github.open.map((p) => p.url.split("/").pop()).join("|")))],
-            ["gives the count", has(new RegExp(`\\b(${github.open.length}|${["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"][github.open.length] ?? "many"})\\b`, "i"))]],
+            ["gives the count or lists every one", (a) => has(new RegExp(`\\b(${github.open.length}|${["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"][github.open.length] ?? "many"})\\b`, "i"))(a) || github.open.every((p) => a.includes(p.url.split("/").pop()))]],
     },
     {
         name: "Current work",

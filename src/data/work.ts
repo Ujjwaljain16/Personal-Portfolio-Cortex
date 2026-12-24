@@ -50,7 +50,7 @@ export const measurements: Measurement[] = [
         after: 27,
         beforeText: "535",
         afterText: "27",
-        context: "A drill on a local cluster, 1,800 requests each time: a plain deployment, then a canary release that stopped itself after 79 seconds.",
+        context: "A drill on a local cluster with a release that fails 30% of its requests, 1,800 requests each time: a plain deployment, then a canary that stopped itself after 79 seconds.",
         href: "/projects/campusslot#evidence",
     },
     {
