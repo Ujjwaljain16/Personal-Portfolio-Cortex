@@ -55,7 +55,7 @@ function Work() {
             <div className="bands-key split">
                 <h2 className="split-label">Selected work</h2>
                 <div className="split-body">
-                    <p>Full width is where each one started. The solid colour is what&apos;s left.</p>
+                    <p>Full bar: before. Solid part: after.</p>
                     <BandControls />
                 </div>
             </div>
@@ -110,8 +110,7 @@ function Work() {
                     See all {projects.length} projects
                 </Link>
                 <p className="split-body note">
-                    Every row is compared only with itself. CampusSync&apos;s line is drawn 3 pixels wide so you can see it; to scale it would be thinner than
-                    one.
+                    CampusSync&apos;s bar is so short I had to widen it to make it visible.
                 </p>
             </div>
         </section>
@@ -133,8 +132,7 @@ function OpenSource({ posts }: { posts: WritingItem[] }) {
                         pull requests merged into projects I don&apos;t own.
                     </h2>
                     <p className="lead">
-                        Mostly bug fixes with tests, in codebases I had to learn first. Maintainers reviewed and merged each one. An outlined bar is still
-                        open.
+                        Mostly bug fixes with tests, in codebases I had to learn first. Maintainers reviewed and merged each one. Outlined bars are still in review.
                     </p>
                 </div>
             </div>
@@ -148,8 +146,7 @@ function OpenSource({ posts }: { posts: WritingItem[] }) {
                             learned the query&apos;s ID after it had started waiting for the results.
                         </p>
                         <p>
-                            My change registers the ID the moment Trino&apos;s driver receives it, so Stop can reach the query. It is still best effort: a Stop that
-                            arrives too late can leave work running.
+                            My change registers the ID the moment Trino&apos;s driver receives it, so Stop can reach the query. It isn&apos;t perfect: if you click Stop too late, some work can still run.
                         </p>
                         <p className="story-links">
                             <a href={story.url} target="_blank" rel="noopener noreferrer" className="text-link">
@@ -168,9 +165,6 @@ function OpenSource({ posts }: { posts: WritingItem[] }) {
         </section>
     );
 }
-
-/** Feed excerpts stop mid-sentence. This keeps the sentences that finish. */
-const wholeSentences = (text: string) => (/(…|\.\.\.)$/.test(text) ? (text.match(/^.*[.?!](?=\s)/)?.[0] ?? text) : text);
 
 const outward = (p: WritingItem) => (p.external ? { target: "_blank", rel: "noopener noreferrer" } : {});
 
@@ -191,7 +185,7 @@ function Writing({ posts }: { posts: WritingItem[] }) {
                         {lead.readTime}
                         {lead.external && ", on Medium"}
                     </span>
-                    <span className="split-body lead">{wholeSentences(lead.excerpt)}</span>
+                    <span className="split-body lead">{lead.excerpt}</span>
                 </span>
             </a>
             <ul className="more-posts">
@@ -240,10 +234,10 @@ function Record() {
     };
     return (
         <section aria-labelledby="record-heading" className="findings">
-            <h2 id="record-heading">The engineering record</h2>
+            <h2 id="record-heading">Bugs and trade-offs</h2>
             <div className="findings-columns">
-                {column("What I found", "Benchmarks and root causes, each with its method.", FOUND, "/investigations", `All ${investigations.length} investigations`)}
-                {column("What I decided", "The choice, the alternatives and what it cost.", DECIDED, "/decisions", `All ${decisions.length} decisions`)}
+                {column("What I found", "Things that broke, and how I tracked them down.", FOUND, "/investigations", `All ${investigations.length} investigations`)}
+                {column("What I decided", "What I picked, what I didn't, and what it cost me.", DECIDED, "/decisions", `All ${decisions.length} decisions`)}
             </div>
         </section>
     );
@@ -251,7 +245,7 @@ function Record() {
 
 function About() {
     const focus = aboutMe.find((a) => a.category === "Current focus");
-    const [first, ...rest] = aboutMe.filter((a) => a !== focus);
+    const [first, ...rest] = aboutMe.filter((a) => a !== focus && a.category !== "How I explore ideas");
     return (
         <section id="about" aria-labelledby="about-heading" className="about">
             <h2 id="about-heading" className="sr-only">
@@ -341,6 +335,12 @@ export default async function HomePage() {
                         <div className="split-body">
                             <p className="hero-line">
                                 I build software end to end, measure how it behaves, and write down what broke.
+                            </p>
+                            <p className="hero-oss">
+                                <a href="#open-source" className="text-link">
+                                    {mergedPRs.length} pull requests merged
+                                </a>{" "}
+                                into Apache Superset, Kubernetes Gateway API, Vitest and others.
                             </p>
                             <p className="hero-ask">
                                 <span>

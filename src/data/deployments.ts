@@ -106,7 +106,7 @@ export const deployments: Deployment[] = [
         repo: "SpentSmart",
         summary: "The optional sync server for SpentSmart, on Render's free tier with Neon Postgres",
         impact:
-            "A Fastify API that stores only ciphertext and sync bookkeeping, with Postgres row-level security. Its health check returned ok on 23 Nov 2026. It is used only when someone signs in with Google to turn sync on, and it sleeps when idle, so the first request after a while is slow. Whether Google sign-in is open beyond listed test users is not verified.",
+            "A Fastify API that stores only ciphertext and sync bookkeeping, with Postgres row-level security. Its health check returned ok on 23 Nov 2026. It is used only when someone signs in with Google to turn sync on, and it sleeps when idle, so the first request after a while is slow. I haven't checked that Google sign-in is open to everyone yet.",
         category: "live",
         runtime: "API server",
         host: "Render + Neon",

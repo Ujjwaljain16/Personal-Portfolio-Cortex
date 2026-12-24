@@ -22,7 +22,7 @@ const jetbrainsMono = JetBrains_Mono({
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: "Ujjwal Jain | Full-stack engineer, backend & GenAI",
+    default: "Ujjwal Jain | Backend and full-stack, looking for SDE internships",
     template: "%s | Ujjwal Jain",
   },
   description: DEFAULT_DESCRIPTION,
@@ -33,12 +33,12 @@ export const metadata: Metadata = {
     url: SITE_URL,
     siteName: SITE_NAME,
     locale: "en_US",
-    title: "Ujjwal Jain | Full-stack engineer, backend & GenAI",
+    title: "Ujjwal Jain | Backend and full-stack, looking for SDE internships",
     description: DEFAULT_DESCRIPTION,
   },
   twitter: {
     card: "summary_large_image",
-    title: "Ujjwal Jain | Full-stack engineer, backend & GenAI",
+    title: "Ujjwal Jain | Backend and full-stack, looking for SDE internships",
     description: DEFAULT_DESCRIPTION,
   },
   robots: { index: true, follow: true },

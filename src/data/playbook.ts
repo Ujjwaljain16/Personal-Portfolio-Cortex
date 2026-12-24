@@ -18,23 +18,23 @@ export interface Principle {
 
 export const playbook: Principle[] = [
     {
-        title: "Measure first, and publish the number I got",
-        detail: "I set a target, measure, and publish what I got, even when I miss.",
+        title: "I publish the number I got",
+        detail: "I set a target, measure, and say so when I miss.",
         recordIds: ["minidb-volcano-vs-vectorized-benchmark", "flagship-worst-p99-claim-retracted", "campus-credential-lookup-json-scan-benchmark"],
     },
     {
-        title: "Find out why it got better before trusting it",
-        detail: "If a gain came from a quirk in the data, or from tuning on answers I already knew, I say so. When the simpler option does as well, I keep it.",
+        title: "I don't trust good news straight away",
+        detail: "When something suddenly looks better, I find out why first. Once it was just duplicated data.",
         recordIds: ["lightgbm-lift-was-duplicate-rows", "classifier-thresholds-calibrated-to-six"],
     },
     {
-        title: "Test against the real thing, not only the mock",
-        detail: "Passing tests can hide what breaks in the real image, database or rollout. So I run the real stack and watch what happens.",
+        title: "I test on the real thing",
+        detail: "Mocks can pass while the real app is broken, so I build it, run it and watch.",
         recordIds: ["verify-against-real-infrastructure", "campusslot-rolling-updates-dropped-requests"],
     },
     {
-        title: "When in doubt, block it",
-        detail: "If my code can't tell whether something is safe, it blocks it.",
+        title: "If my code isn't sure, it says no",
+        detail: "If it can't tell whether something is safe, it blocks it.",
         recordIds: ["ab-fail-closed-framing-and-config", "superset-catalog-self-reference-fail-closed"],
     },
     {

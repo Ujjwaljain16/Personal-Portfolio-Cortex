@@ -7,7 +7,7 @@ import { pageMetadata } from "@/lib/seo";
 export const metadata = pageMetadata({
     title: "MiniDB, live",
     description:
-        "Run SQL against MiniDB, a database I wrote from scratch, in your browser: see the query plan, the B+ tree pages it reads and every buffer-pool hit and miss.",
+        "Run SQL against MiniDB, a database a teammate and I built from scratch, in your browser: see the query plan, the B+ tree pages it reads and every buffer-pool hit and miss.",
     path: "/minidb",
 });
 

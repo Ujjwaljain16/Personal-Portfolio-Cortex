@@ -43,7 +43,7 @@ export function MissChart() {
 export function Miss() {
     return (
         <div className="miss hue hue-minidb">
-            <Split id="missed" title="And one that missed">
+            <Split id="missed" title="And one that didn't work out">
                 <p className="miss-title">
                     I aimed for {miss.goalFrom}–{miss.goalTo}× faster queries. <span>I got {miss.best}× at best.</span>
                 </p>
@@ -61,8 +61,7 @@ export function Miss() {
                 <div>
                     <dt>What held it back</dt>
                     <dd>
-                        Locking every row was part of it: at 100,000 rows, the gain rose to 1.6 to 1.9 times with row locks stubbed out. With the timing code
-                        removed as well, it was only 1.1 to 1.4.
+                        Part of it was locking every row. With locks off, the gain at 100,000 rows rose to 1.6 to 1.9 times, though it fell back to 1.1 to 1.4 when I also removed the timing code.
                     </dd>
                 </div>
                 <div>

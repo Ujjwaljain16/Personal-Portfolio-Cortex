@@ -104,6 +104,8 @@ main { overflow-wrap: break-word; }
 .hero-intro { padding: clamp(18px, 1.9vw, 34px) var(--gutter) clamp(24px, 2.2vw, 40px); }
 .hero-intro > .split-label { padding-top: 6px; line-height: 1.5; color: var(--text-secondary); }
 .hero-line { max-width: 22em; font-size: clamp(24px, 2.15vw, 38px); font-weight: 500; line-height: 1.16; letter-spacing: -0.028em; text-wrap: balance; }
+.hero-oss { margin-top: 12px; color: var(--text-secondary); }
+.hero-oss .text-link { color: var(--text-primary); }
 .hero-ask { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 24px; margin-top: 12px; color: var(--text-secondary); }
 .hero-ask b { color: var(--text-primary); font-weight: 600; }
 .hero-ask .text-link { color: var(--text-primary); }
