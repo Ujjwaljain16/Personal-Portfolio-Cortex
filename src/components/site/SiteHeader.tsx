@@ -59,7 +59,8 @@ export function SiteHeader() {
                 ))}
             </nav>
             <div className="site-tools">
-                <Link href="/ask" aria-current={current("/ask")} className="site-ask">
+                {/* Not prefetched: the chat code is larger than all the other scripts of a page together. */}
+                <Link href="/ask" prefetch={false} aria-current={current("/ask")} className="site-ask">
                     Ask my site
                 </Link>
                 <PaletteButton />
