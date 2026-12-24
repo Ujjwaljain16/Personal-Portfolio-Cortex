@@ -24,7 +24,7 @@ export function SiteFooter() {
                     <CopyEmail email={EMAIL} />
                 </div>
                 <p className="footer-note">
-                    I&apos;m in {profile.location}, looking for software internships in full-stack, backend, AI and forward-deployed roles.
+                    I&apos;m in {profile.location}, looking for SDE internships in full-stack, backend, AI, and forward-deployed engineering roles.
                 </p>
             </section>
             <nav aria-label="Footer" className="footer-nav split">

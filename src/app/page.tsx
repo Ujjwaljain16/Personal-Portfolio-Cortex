@@ -338,7 +338,7 @@ export default async function HomePage() {
                             </p>
                             <p className="hero-ask">
                                 <span>
-                                    <b>Looking for SDE internships</b> in full-stack, backend, AI and forward-deployed roles.
+                                    <b>Looking for SDE internships</b> in full-stack, backend, AI, and forward-deployed engineering roles.
                                 </span>
                                 <a href={`mailto:${EMAIL}`} className="text-link">
                                     Email me
