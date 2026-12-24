@@ -267,7 +267,7 @@ html.dark .exhibit { --pale: color-mix(in oklab, var(--c) 42%, var(--bg-primary)
 .is-agents { margin-bottom: 44px; }
 .is-agents svg { display: block; width: 100%; }
 .exhibit[data-phase="running"] .is-agents .cell-on { animation: appear-late 1ms var(--d) step-end backwards; }
-@keyframes appear-late { from { fill: var(--pale); } }
+@keyframes appear-late { from { opacity: 0; } }
 
 /* ---------- Stages ---------- */
 .flow { --step: calc(100% / var(--n)); position: relative; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); padding-top: 26px; }
