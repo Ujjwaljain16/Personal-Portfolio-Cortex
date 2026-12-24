@@ -5,6 +5,8 @@ import { projects, featuredProjects, alsoBuilt, getProject } from "@/data/projec
 import { records, decisions, investigations, getRecord } from "@/data/records";
 import { deployments } from "@/data/deployments";
 import { BLOG_POSTS } from "@/data/blogPosts";
+import { mergedPRs, openPRs } from "@/data/openSource";
+import { measurements } from "@/data/work";
 import { buildSearchIndex } from "@/lib/searchIndex";
 
 const publicDir = join(process.cwd(), "public");
@@ -139,8 +141,8 @@ describe("search index", () => {
         expect(new Set(index.map((e) => e.id)).size).toBe(index.length);
     });
 
-    it("covers every project, post and record", () => {
-        expect(index.length).toBe(projects.length + BLOG_POSTS.length + records.length);
+    it("covers every project, result, post, record and pull request", () => {
+        expect(index.length).toBe(projects.length + measurements.length + BLOG_POSTS.length + records.length + mergedPRs.length + openPRs.length);
     });
 
     it("sends a migrated post straight to Medium instead of the page that just redirects", () => {
