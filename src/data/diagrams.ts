@@ -7,6 +7,8 @@
 export interface DiagramStep {
     title: string;
     detail: string;
+    /** What the thing being followed has become by the end of this step. */
+    holds?: string;
 }
 
 export interface Diagram {
@@ -48,11 +50,11 @@ export const diagrams: Record<string, Diagram> = {
     fuze: {
         caption: "One engine ranks by meaning only. The page text is acquired without a browser on the server, and a weak match is flagged, never silently dropped.",
         steps: [
-            { title: "Save a page", detail: "From the browser extension, which can send the text the browser already rendered, or from a URL." },
-            { title: "Acquire the text", detail: "Ordered tiers: extension capture, official site APIs, the backend's own fetch, a remote reader, then the Wayback Machine, with SSRF and robots.txt checks first." },
-            { title: "RQ workers on Redis", detail: "Split the text into overlapping passages of about 200 words and embed them with bge-small (384 dimensions); Gemini adds a content profile." },
-            { title: "PostgreSQL with pgvector", detail: "Passages and profiles stored with HNSW indexes; every vector records its embedding model." },
-            { title: "Retrieve and rank", detail: "Nearest passages for your project and task, diversified with MMR; a cross-encoder flags weak matches." },
+            { title: "Save a page", detail: "From the browser extension, which can send the text the browser already rendered, or from a URL.", holds: "A web address, or the page's text" },
+            { title: "Acquire the text", detail: "Ordered tiers: extension capture, official site APIs, the backend's own fetch, a remote reader, then the Wayback Machine, with SSRF and robots.txt checks first.", holds: "The readable text" },
+            { title: "RQ workers on Redis", detail: "Split the text into overlapping passages of about 200 words and embed them with bge-small (384 dimensions); Gemini adds a content profile.", holds: "Passages of about 200 words, each with a 384-number vector" },
+            { title: "PostgreSQL with pgvector", detail: "Passages and profiles stored with HNSW indexes; every vector records its embedding model.", holds: "Rows behind a vector index" },
+            { title: "Retrieve and rank", detail: "Nearest passages for your project and task, diversified with MMR; a cross-encoder flags weak matches.", holds: "A short, ranked list" },
         ],
     },
     "sse-observatory": {

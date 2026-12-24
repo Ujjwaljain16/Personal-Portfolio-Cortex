@@ -1290,8 +1290,8 @@ export function sourceLabel(path: string): string {
 }
 
 export const STATUS_LABEL: Record<ProjectStatus, string> = {
-    ongoing: "ONGOING",
-    shipped: "SHIPPED",
-    prototype: "PROTOTYPE",
-    "in-progress": "IN PROGRESS",
+    ongoing: "Ongoing",
+    shipped: "Shipped",
+    prototype: "Prototype",
+    "in-progress": "In progress",
 };

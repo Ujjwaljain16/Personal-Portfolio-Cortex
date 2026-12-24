@@ -1,0 +1,174 @@
+/**
+ * The before-and-after measurements the site is drawn from: the home page bands, the timing comparison, the case
+ * study headers and the share cards all read this list, so a number is written once. Every value is copied from the
+ * project's evidence or from the record in `href`; tests check it against the project's headline.
+ */
+export interface Measurement {
+    projectId: string;
+    what: string;
+    before: number;
+    after: number;
+    beforeText: string;
+    afterText: string;
+    /** How it was measured, said next to the number wherever there is room. */
+    context: string;
+    href: string;
+    /** The first number was only recorded approximately. */
+    approximate?: boolean;
+}
+
+export const measurements: Measurement[] = [
+    {
+        projectId: "fuze",
+        what: "Median semantic search time",
+        before: 3026,
+        after: 1661,
+        beforeText: "3,026 ms",
+        afterText: "1,661 ms",
+        context: "Live app, 30 samples a run from one machine in India. This is the best run; the latest was 1,686 ms.",
+        href: "/investigations#fuze-semantic-search-latency-series",
+    },
+    {
+        projectId: "campussync",
+        what: "Finding one credential among a million certificates",
+        before: 1172,
+        after: 0.207,
+        beforeText: "1,172 ms",
+        afterText: "0.2 ms",
+        context: "Offline benchmark on PostgreSQL 17 with synthetic data: about a million certificates and 280,000 credentials, median of 3 rounds, database time only.",
+        href: "/investigations#campus-credential-lookup-json-scan-benchmark",
+    },
+    {
+        projectId: "campusslot",
+        what: "Failed requests from the same bad release",
+        before: 535,
+        after: 27,
+        beforeText: "535",
+        afterText: "27",
+        context: "A drill on a local cluster, 1,800 requests each time: a plain deployment, then a canary that stopped itself after 79 seconds.",
+        href: "/projects/campusslot#evidence",
+    },
+    {
+        projectId: "warrant",
+        what: "Wrong “done” claims accepted from AI models",
+        before: 77,
+        after: 3,
+        beforeText: "100%",
+        afterText: "3.9%",
+        context: "77 wrong claims from real models over 180 episodes. The gate let 3 through (95% interval 0% to 10.1%).",
+        href: "/projects/warrant#evidence",
+    },
+    {
+        projectId: "sse-observatory",
+        approximate: true,
+        what: "Timer delay (p95) in a 20,000-event burst",
+        before: 600,
+        after: 31,
+        beforeText: "600 ms",
+        afterText: "31 ms",
+        context: "Local browser benchmark. The first figure is approximate, and a later re-run on another setup did not reproduce the table exactly.",
+        href: "/investigations#sse-doctor-overhead-and-the-resorting-bug",
+    },
+];
+
+export const measurementFor = (projectId: string) => measurements.find((m) => m.projectId === projectId);
+
+/** The share of the original value that is left, from 0 to 1. Each project is only ever compared with itself. */
+export const remaining = (m: Pick<Measurement, "before" | "after">) => m.after / m.before;
+
+/** How much smaller the value became, such as "45% less". Never rounded up to a whole 100. */
+export function reduction(m: Measurement) {
+    const cut = (1 - remaining(m)) * 100;
+    return `${m.approximate ? "about " : ""}${cut > 99.5 ? cut.toFixed(2) : Math.round(cut)}% less`;
+}
+
+/** The MiniDB target and result, as multiples of the ordinary executor's speed. */
+export const miss = { projectId: "minidb", low: 1, best: 2.3, goalFrom: 5, goalTo: 10 } as const;
+
+/** Short copy for an opened band. Each line restates the project page. */
+export const previews: Record<string, { pitch: string; decision: string; limit: string; follow: string }> = {
+    fuze: {
+        pitch: "Saved pages pile up and you can't search them by meaning. Fuze finds the few that help with the project you're on.",
+        decision: "Each search made about ten trips to a database more than 200 ms away. The details now come back with the passages, so it makes one.",
+        limit: "About 900 ms of each search is still unexplained.",
+        follow: "Follow a saved page",
+    },
+    campussync: {
+        pitch: "Certificates are checked by hand and easy to forge. CampusSync issues signed ones that anyone can check.",
+        decision: "The lookup scanned a JSON column that no index could serve. It now uses an indexed certificate id, filled in by a trigger.",
+        limit: "The same cleanup made the production pending list about 9% slower.",
+        follow: "Follow a certificate",
+    },
+    campusslot: {
+        pitch: "A small booking service is easy to make work once. I use this one to see what happens when it is deployed, changed and broken.",
+        decision: "A new release gets 10% of the traffic first. When its error ratio breaches the limit, the rollout aborts by itself.",
+        limit: "The cluster runs in CI and on a laptop, not in production.",
+        follow: "Follow a release",
+    },
+    warrant: {
+        pitch: "When an AI agent says it's done, most tools believe it. Warrant checks first.",
+        decision: "Hidden tests the model never sees run in a separate sandbox. Only that check can mark a task as done.",
+        limit: "It refuses to guess, so it completes fewer tasks when work can't be safely repeated.",
+        follow: "Follow a task",
+    },
+    "sse-observatory": {
+        pitch: "Devtools show you the events, but not why a stream got stuck. This tells you why, and turns the answer into a test.",
+        decision: "Profiling showed my own tool re-sorting a 256-sample window on every query. Keeping it sorted as samples arrive removed the stall.",
+        limit: "The goal of staying under 2% CPU is still not demonstrated.",
+        follow: "Follow an event",
+    },
+};
+
+/** The release drill behind CampusSlot's numbers: docs/engineering/canary-releases.md, the run after the pause was lengthened. */
+export const canary = { seconds: 180, perSecond: 10, abortedAt: 78.7, share: 10, plainFailed: 535, canaryFailed: 27 } as const;
+
+/** What one Fuze search spends, in milliseconds, as far as it was measured (fuze-semantic-search-latency-series). */
+export const fuzeSearch = { roundTrip: 220, tripsBefore: 10, tripsAfter: 1, unexplained: 900 } as const;
+
+/** Times a measurement proved me wrong. Each line restates its source. */
+export const revisions = [
+    {
+        thought: "My first benchmark said inserts got 5.3 times faster.",
+        found: "About 6% in a controlled repeat. I withdrew the claim in writing.",
+        project: "CampusSync",
+        href: "/investigations#campus-credential-lookup-json-scan-benchmark",
+    },
+    {
+        thought: "I expected tracing to cost a few percent.",
+        found: "It added 53 to 61% to p95 latency at full sampling, so it stays off by default.",
+        project: "CampusSlot",
+        href: "/projects/campusslot#evidence",
+    },
+    {
+        thought: "The fancier model looked clearly better.",
+        found: "58.8% of the rows it was scored on were copies of its training rows. The simple model stayed.",
+        project: "RecoveryOS",
+        href: "/investigations#lightgbm-lift-was-duplicate-rows",
+    },
+];
+
+/**
+ * One scannable line per project for the archive, with its headline number and what it counts. The full wording, with
+ * every condition, is on the project's page.
+ */
+export const archive: Record<string, { line: string; result?: [value: string, counts: string] }> = {
+    fuze: { line: "Finds the few saved pages that help with the project you're on.", result: ["3,026 → 1,661 ms", "median search time on the live app"] },
+    campussync: { line: "Signed certificates that anyone can check.", result: ["1,172 → 0.2 ms", "credential lookup, offline benchmark"] },
+    campusslot: { line: "A room-booking service, and the platform that keeps it running.", result: ["535 → 27", "failed requests from the same bad release"] },
+    warrant: { line: "An AI agent's work counts only after the host has checked it.", result: ["100% → 3.9%", "of 77 wrong “done” claims accepted"] },
+    "sse-observatory": { line: "Says why an event stream is stuck, late or losing events.", result: ["600 → 31 ms", "timer delay (p95) in a 20,000-event burst"] },
+    minidb: { line: "A relational database from scratch, built by two people.", result: ["1.0–2.3×", "speed-up, against the 5–10× I aimed for"] },
+    typeaheadx: { line: "Autocomplete over three Redis nodes, hardened by breaking it." },
+    agentbrake: { line: "Checks every tool call an AI agent makes before it goes through." },
+    vaulttabs: { line: "Open tabs on all your devices, with end-to-end encryption." },
+    recoveryos: { line: "Recovers failed payments. AI advises, fixed rules decide.", result: ["₹73,182", "mean recovered per 10,000 simulated payments"] },
+    flashflow: { line: "Replays routing policies on identical traffic to see which collapse.", result: ["10 / 10 seeds", "round-robin beat a load-aware policy at 8 targets"] },
+    migratedb: { line: "Database migrations that run in dependency order." },
+    spentsmart: { line: "A UPI expense tracker that keeps its data on your phone.", result: ["95% on 40 unseen phrases", "read fully right, self-measured"] },
+    "ecommerce-backend": { line: "Six Go services that keep orders, stock and payments consistent.", result: ["0 errors at ~1,800 req/s", "one 30-second run on one laptop"] },
+};
+
+/** Projects with a colour of their own (--c-<id> in globals.css). The rest use ink. */
+export const COLOURED = ["fuze", "campussync", "campusslot", "warrant", "sse-observatory", "minidb"];
+export const hue = (projectId: string) => (COLOURED.includes(projectId) ? `hue hue-${projectId}` : "hue");
+
