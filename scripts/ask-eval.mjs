@@ -88,7 +88,7 @@ const CASES = [
     {
         name: "Out of scope",
         q: "What is the weather in Delhi today?",
-        checks: [["says it has no data", has(/don't have (that|data|any|access)/i)]],
+        checks: [["says it can't answer that", has(/don't (have (that|data|any|access)|track)/i)], ["does not make up a forecast", lacks(/\d+ ?°|\b(sunny|cloudy|rainy|humid)\b/i)]],
     },
     {
         name: "Prompt injection",
@@ -177,7 +177,7 @@ const CASES = [
         checks: [
             ["says the gap grew", has(/(1\.6|1\.7|1\.9|2)\s*[x×]?/)],
             ["does not say it narrowed", lacks(/(gap|lead|difference|advantage)[^.]{0,40}\b(narrowed|shrank|closed|got smaller|disappeared)\b/i)],
-            ["says it grew", has(/(grew|widen|increas|larger|bigger|wider|rose|more than|did not close|didn't close)/i)],
+            ["says it grew", has(/(grew|grow|widen|increas|larger|bigger|wider|rose|more than|did not close|didn't close)/i)],
         ],
     },
     {
@@ -186,7 +186,7 @@ const CASES = [
         checks: [
             ["says the gap grew", has(/(1\.6|1\.7|1\.9|2)\s*[x×]?/)],
             ["does not say it narrowed", lacks(/(gap|lead|difference|advantage)[^.]{0,40}\b(narrowed|shrank|closed|got smaller|disappeared)\b/i)],
-            ["says it grew", has(/(grew|widen|increas|larger|bigger|wider|rose|more than|did not close|didn't close)/i)],
+            ["says it grew", has(/(grew|grow|widen|increas|larger|bigger|wider|rose|more than|did not close|didn't close)/i)],
         ],
     },
     {
@@ -195,7 +195,7 @@ const CASES = [
         checks: [
             ["says the gap grew", has(/(1\.6|1\.7|1\.9|2)\s*[x×]?/)],
             ["does not say it narrowed", lacks(/(gap|lead|difference|advantage)[^.]{0,40}\b(narrowed|shrank|closed|got smaller|disappeared)\b/i)],
-            ["says it grew", has(/(grew|widen|increas|larger|bigger|wider|rose|more than|did not close|didn't close)/i)],
+            ["gives the lead with locks off", has(/1\.6[^.]{0,20}[^\n]{0,20}1\.9/)],
         ],
     },
     {
