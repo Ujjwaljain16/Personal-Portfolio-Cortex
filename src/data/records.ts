@@ -2108,7 +2108,7 @@ export const records: EngineeringRecord[] = [
                 "note": "source of the 'complex OCR dependencies that were causing errors' sentence; describes a text-only design that was not built"
             }
         ],
-        "verification": "Checked with git log -S'tesseract' and git show per commit, filtered for tesseract lines; by reading ocr-gemini/route.ts and llmExtractor.ts in full; with git grep for importers of LLMExtractor and ocrExtract at HEAD (none outside each other); and with git show 980ef09:my-app/SIMPLE-CERTIFICATE-GUIDE.md. On attribution: all cited commits are authored by Ujjwaljain16 and carry no Co-Authored-By trailer. The 980ef09 message ('Quality: 5.75/10 -> 9.8/10') and the guide read as AI-assisted output. The repo can't prove that, so disclose it generally rather than per commit."
+        "verification": "Checked with git log -S'tesseract' and git show per commit, filtered for tesseract lines; by reading ocr-gemini/route.ts and llmExtractor.ts in full; with git grep for importers of LLMExtractor and ocrExtract at HEAD (none outside each other); and with git show 980ef09:my-app/SIMPLE-CERTIFICATE-GUIDE.md. On attribution: all cited commits are authored by Ujjwaljain16 and carry no Co-Authored-By trailer."
     },
     {
         "id": "campus-rls-user-roles-recursion",
@@ -3688,7 +3688,7 @@ export const records: EngineeringRecord[] = [
                 "note": "Six tests including zombie cleanup and 'should not duplicate events during reconnect storm'; all pass when run."
             }
         ],
-        "verification": "Checked by reading sharedSSEWorker.ts, useSharedStream.ts and README section 9, going through the git history of both files, running vitest (22 files, 103 passed, 1 skipped), and running the multi-tab measurement described in sse-sharedworker-one-upstream-connection. On attribution: the README wording ('exceedingly rare SharedWorker singleton') reads as AI-assisted. There are no Co-Authored-By trailers in the repository, so this can't be proven."
+        "verification": "Checked by reading sharedSSEWorker.ts, useSharedStream.ts and README section 9, going through the git history of both files, running vitest (22 files, 103 passed, 1 skipped), and running the multi-tab measurement described in sse-sharedworker-one-upstream-connection."
     },
     {
         "id": "sse-vite-middleware-to-express-proxy",
@@ -4069,7 +4069,7 @@ export const records: EngineeringRecord[] = [
                 "note": "Case-sensitive patterns such as '.*(DROP|DELETE|TRUNCATE|ALTER|UPDATE).*'."
             }
         ],
-        "verification": "Checked by running the built proxy (node dist/src/proxy/index.js) against a mock tool server for the demo cases and reading GranularAccessPolicy.ts and interceptor.ts. On attribution: the wording of ROADMAP_V3.md ('Why Unique?', 'showstopper feature') reads as AI-assisted. There are no Co-Authored-By trailers in the repository, so it can't be proven."
+        "verification": "Checked by running the built proxy (node dist/src/proxy/index.js) against a mock tool server for the demo cases and reading GranularAccessPolicy.ts and interceptor.ts."
     },
     {
         "id": "spentsmart-raw-qr-replay",
