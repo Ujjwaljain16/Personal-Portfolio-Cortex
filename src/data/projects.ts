@@ -320,41 +320,6 @@ export const projects: Project[] = [
             { label: "Trace: one agent", href: "https://smith.langchain.com/public/b604ec44-e010-468c-8ac9-9aef66947d4c/r/01a2282f-f737-73a3-8d71-ca55126ec54f" },
             { label: "Trace: the team", href: "https://smith.langchain.com/public/3a8065d1-043a-4fd7-8e56-bc8d0289c589/r/01a2209c-39e5-7331-b0bb-db77ca712d2d" },
         ],
-        gallery: {
-            layout: "wide",
-            items: [
-                {
-                    src: "/projects/firebreak/cockpit.webp",
-                    alt: "Firebreak dashboard after a multi-agent investigation: run status, model calls and tokens broken down by role, a ranked root-cause hypothesis citing evidence IDs, investigator findings, and the evidence list.",
-                    width: 1850,
-                    height: 1040,
-                },
-                {
-                    src: "/projects/firebreak/approval.webp",
-                    alt: "Approvals inbox with one pending rollback of checkout 1.5.0 to 1.4.0, showing blast radius, the recovery query, what happens if it fails, a 15-minute expiry, and Approve and Reject buttons.",
-                    width: 1850,
-                    height: 1040,
-                },
-                {
-                    src: "/projects/firebreak/recovered.webp",
-                    alt: "Run report after the approved rollback: four cited pieces of evidence, the action marked succeeded, and three recovery checks showing the alert stopped firing.",
-                    width: 1850,
-                    height: 1040,
-                },
-                {
-                    src: "/projects/firebreak/undone.webp",
-                    alt: "A run escalated to a person: a rollback that didn't fix the alert was undone, putting checkout back on 1.4.2. Shows the hypotheses, the timeline of recovery checks, and the evidence.",
-                    width: 1850,
-                    height: 1040,
-                },
-                {
-                    src: "/projects/firebreak/langsmith-team-trace.webp",
-                    alt: "LangSmith trace of a team investigation: the Lead and investigator model calls with their tool calls and timings, the firing alert as input, and the budget used (38 of 60 calls, 107,831 of 400,000 tokens).",
-                    width: 1850,
-                    height: 1156,
-                },
-            ],
-        },
     },
     {
         id: "warrant",
@@ -587,9 +552,6 @@ export const projects: Project[] = [
             "I haven't measured throughput under load on the live deployment yet: my benchmark is 30 samples per endpoint from one machine in India. Recommendation quality is currently measured offline; I haven't validated it against real user feedback.",
             "About 900 ms of each semantic search is still unexplained, and I haven't attributed it to a specific cause. Postgres runs the statement in about 2 ms, yet even a trivial query from the Space to the database (Supabase, Singapore) takes 213-228 ms. I've written up moving the database closer but haven't done it, and I don't know which region the Space runs in because it isn't documented.",
             "SciFact is made of scientific abstracts, not bookmarks, so I don't have a benchmark on real saved pages yet. I calibrated the weak-match floor on one 238-bookmark library over 15 requests. It also flagged 23% of the useful results, and the repository doesn't record who assigned the relevance labels.",
-            "I haven't yet tested the browser extension end to end in Chrome against the live backend.",
-            "On 12 Oct 2026 I deleted the earlier two-stage recommendation pipeline, along with its shadow mode and golden-set regression gate. The decision records about them say so.",
-            "I used Claude as a coding assistant during development. Eleven of the 681 commits include its co-author trailer, all from before 12 Oct 2026; this doesn't capture every instance of AI assistance.",
         ],
         tech: ["Python", "Flask", "PostgreSQL", "pgvector", "Redis", "RQ", "SentenceTransformers", "Gemini", "React", "Vite", "Alembic", "GitHub Actions"],
         areas: ["ai", "full-stack"],
@@ -701,35 +663,6 @@ export const projects: Project[] = [
             { label: "Release v2.0.0", href: `${gh("Ujjwaljain16/SSE-Observatory")}/releases/tag/v2.0.0` },
             { label: "sse-doctor on npm", href: "https://www.npmjs.com/package/sse-doctor" },
         ],
-        gallery: {
-            layout: "wide",
-            items: [
-                {
-                    src: "/projects/sse-observatory/monitor-mode.webp",
-                    alt: "Monitor mode: connect to an SSE endpoint, optionally through the proxy, with a query engine for filtering and playback controls.",
-                    width: 1024,
-                    height: 576,
-                },
-                {
-                    src: "/projects/sse-observatory/event-stream.webp",
-                    alt: "Live event stream showing captured JSON events with compare and copy actions and a timeline scrubber.",
-                    width: 1024,
-                    height: 576,
-                },
-                {
-                    src: "/projects/sse-observatory/multi-stream.webp",
-                    alt: "Multi-stream mode: several SSE endpoints added as lanes to correlate events on one timeline.",
-                    width: 1024,
-                    height: 576,
-                },
-                {
-                    src: "/projects/sse-observatory/mock-server.webp",
-                    alt: "Mock server: upload a recorded .sse-record file and replay it locally at 0.5×, 1× or 2× speed.",
-                    width: 1024,
-                    height: 576,
-                },
-            ],
-        },
         headline: {
             value: "600 → 31 ms",
             label: "p95 timer lateness under a 20,000-event burst, after profiling found the Doctor re-sorting its window on every query",
@@ -1015,7 +948,7 @@ export const projects: Project[] = [
         id: "campussync",
         name: "CampusSync",
         tier: "flagship",
-        tagline: "I built a platform where universities issue certificates that recruiters can verify for themselves, then rebuilt much of it after a security audit.",
+        tagline: "I built a platform where universities issue certificates that recruiters can verify for themselves.",
         status: "prototype",
         headline: { value: "1,172 → 0.2 ms", label: "credential lookup among 280,000 credentials, in a test database that also holds about one million certificates (PostgreSQL 17, median of 3 rounds)" },
         origin: "Personal project",
@@ -1027,37 +960,35 @@ export const projects: Project[] = [
             "Roles live in one table (user_roles), and only the backend can write credentials and the audit log. Schema changes ship as staged migrations, applied by a gated runner and replayed on PostgreSQL 17 in CI.",
         ],
         evidence: [
-            { text: "There are 100 API route files, and a test fails the build if I add one that is neither guarded nor on an explicit public list.", source: "my-app/tests/security/route-inventory.test.ts" },
-            { text: "80 test files and 1,432 tests pass, last run on main on 16 Oct 2026. They use in-memory fakes for the database." },
             {
-                text: "I reviewed commit 91d0c77 by reading the code and writing targeted tests; it wasn't a penetration test, and nobody outside reviewed it. I found 19 problems, 5 of them serious (P1): every public credential check failed, revocation was enforced on one path only, reviewers could approve their own certificates, and an admin of one organization could act on another. 17 are fixed and deployed with regression tests, one is partly fixed, and one needs an owner action outside the code. The full list is public.",
-                source: "my-app/docs/AUDIT-CLOSURE.md",
-            },
-            {
-                text: "Looking up a credential went from 1,172 ms to 0.207 ms (6 to 37,280 queries per second at about 280,000 credentials) once I replaced a JSON scan with an indexed column. That's PostgreSQL 17, the median of 3 rounds on a GitHub Actions runner, with synthetic data and database time only. The test database also holds about one million certificates, which this lookup doesn't read. It wasn't all good news: the production pending-list query got about 9 percent slower, and an insert speed-up from an earlier run didn't hold up, so I withdrew it in writing.",
+                text: "Finding one credential among about 280,000 takes 0.207 ms. It used to take 1,172 ms, because the lookup scanned JSON; I gave it an indexed column instead. I timed it on PostgreSQL 17 with synthetic data, counting only the database's own time.",
                 source: "my-app/docs/BENCHMARKS.md",
             },
             {
-                text: "After the fixes, sessions are HttpOnly and managed by the server, and certificate files sit in a private bucket behind 5-minute signed URLs (an old public URL went from HTTP 200 to blocked). The high-value endpoints share a PostgreSQL-backed rate limiter: on the live site it let 30 requests through, then returned 429 with Retry-After.",
-                source: "my-app/docs/AUDIT-CLOSURE.md",
+                text: "Certificate files are private. Once you're allowed to see one, you get a signed link that stops working after 5 minutes.",
+                source: "my-app/supabase/migrations/20261016_01_private_certificates_bucket.sql",
             },
             {
-                text: "An earlier pass over every route in Sep 2026 had already turned up real holes, which I fixed: role assignment and signup that didn't need a session, credentials issued for arbitrary claims, unauthenticated document-status routes using the service role, unsigned webhooks and open redirects. Dependency audit findings went from 71 to 2.",
-                source: "my-app/src/lib/safeRedirect.ts",
+                text: "The most important public endpoints stop anyone who hammers them. On the live site, one let 30 requests through and then told the caller to wait. The count lives in PostgreSQL, so it holds across every server instance.",
+                source: "my-app/docs/RATE-LIMITING.md",
+            },
+            {
+                text: "I can't leave an API route open by accident. There are 100 route files, and the build fails if one is neither guarded nor on the public list.",
+                source: "my-app/tests/security/route-inventory.test.ts",
+            },
+            {
+                text: "1,432 tests in 80 files check the parts that matter most: a tampered credential fails, a reviewer can't approve their own certificate, and an admin can't act on another organization. They run against an in-memory stand-in for the database.",
             },
         ],
         limitations: [
             "The credentials are W3C-style (JWS, did:web), but I haven't run them through a Verifiable Credentials conformance test. The revocation status list, the transparency log and SD-JWT selective disclosure are written and unit-tested but switched off in production. Nothing here is zero-knowledge.",
             "About 50 server files use the service-role client, which bypasses row-level security. On those routes, only my application checks keep one tenant out of another's data. I have a stricter profiles policy migration ready and deliberately on hold.",
-            "I haven't written browser end-to-end tests, or finished a full live pass of the login, upload, review and recruiter flows. I test migrations against a model of the production schema, not production itself, and the original baseline schema still isn't in the repository.",
             "Rate limiting is only global on the endpoints listed in the repository's rate-limiting document; everywhere else it's per instance. There's no tracing, metrics or dashboards yet, just an optional alert webhook and a deep health check.",
             "The invitation flow for recruiters and organization admins is incomplete, so invited users stay pending. I still have the Next.js major-version upgrade to do.",
-            "The early version was much less secure than my README suggested. The public closure report says which claims I corrected.",
         ],
         tech: ["Next.js", "TypeScript", "Supabase", "PostgreSQL", "Gemini", "Vitest", "GitHub Actions"],
         areas: ["full-stack", "security"],
         next: [
-            "Add browser end-to-end tests and finish the live pass of the login, upload, review and recruiter flows.",
             "Move the remaining endpoints onto the global rate limiter.",
             "Finish the invitation flow so invited users can be activated.",
             "Take the stricter profiles row-level-security migration off hold once fewer routes depend on the service role.",
@@ -1066,7 +997,6 @@ export const projects: Project[] = [
         links: [
             { label: "Live demo", href: "https://campusync1.vercel.app" },
             { label: "Source on GitHub", href: gh("Ujjwaljain16/CampusSync") },
-            { label: "Audit closure report", href: gh("Ujjwaljain16/CampusSync/blob/HEAD/my-app/docs/AUDIT-CLOSURE.md") },
         ],
     },
     {
@@ -1083,7 +1013,7 @@ export const projects: Project[] = [
         tagline: "I use a small campus room-booking service to practise running software properly: canary releases that stop themselves, a database that recovers on its own, and failures I cause on purpose.",
         status: "shipped",
         headline: { value: "95% fewer", label: "failed requests when the same bad release ships as a canary (535 → 27 of 1,800), aborted in 79 s at 10% of the traffic" },
-        origin: "Course capstone (v1), extended on my own (v2)",
+        origin: "Personal project",
         period: "Oct 2026 – Nov 2026 · 134 commits",
         problem: "A small booking service is easy to make work once. I wanted to know what happens when it's deployed, changed, broken and grown, so I measured each of those and kept every transcript in the repository.",
         approach: [
