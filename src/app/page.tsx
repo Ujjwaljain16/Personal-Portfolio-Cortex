@@ -263,8 +263,12 @@ function About() {
                     <div>
                         <dt>Studying</dt>
                         <dd>
-                            {profile.degree}, {profile.school}, {profile.years}. CGPA {profile.cgpa}.
+                            {profile.degree}, {profile.school}, {profile.years}. CGPA {profile.cgpa}. On campus at {profile.campus}.
                         </dd>
+                    </div>
+                    <div>
+                        <dt>AI help</dt>
+                        <dd>{profile.aiUse}</dd>
                     </div>
                     {focus && (
                         <div>
@@ -328,9 +332,11 @@ export default async function HomePage() {
                     <Masthead />
                     <div className="hero-intro split">
                         <p className="split-label">
-                            Computer Science, {profile.school}
+                            {profile.degree}, {profile.school}
                             <br />
-                            {profile.years}, {profile.location.split(",")[0]}
+                            {profile.campus}
+                            <br />
+                            {profile.years}
                         </p>
                         <div className="split-body">
                             <p className="hero-line">

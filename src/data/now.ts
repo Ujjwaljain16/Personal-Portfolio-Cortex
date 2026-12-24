@@ -22,7 +22,7 @@ export interface NowItem {
 }
 
 /** When the hand-written items below were last reviewed. */
-export const nowUpdated = "2026-11-17";
+export const nowUpdated = "2026-12-24";
 /** When the generated items (pull requests, merges, last-commit dates) last changed. */
 export const nowSyncedAt = githubSyncedAt.slice(0, 10);
 
@@ -36,7 +36,7 @@ function lastCommit(repo: string): string {
 export const nowItems: NowItem[] = [
     {
         status: "Current focus",
-        text: "Learning system design and data structures and algorithms.",
+        text: "Working on Firebreak and Superset fixes.",
     },
     // Open pull requests come from src/data/openSource.ts so the two lists cannot disagree.
     ...openPRs.map((pr) => ({
