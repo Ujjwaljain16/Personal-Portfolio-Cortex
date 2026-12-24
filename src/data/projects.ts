@@ -275,23 +275,23 @@ export const projects: Project[] = [
                 source: "decisions.md",
             },
             {
-                text: "A property test over approvals and policy found 0 unsafe actions in 3,000 generated cases. Its first 3,000-case run failed because of a bug in the test itself, which I fixed.",
+                text: "A property test over approvals and policy found 0 unsafe actions in 3,000 generated cases.",
                 source: "decisions.md",
             },
             {
-                text: "On the live gym, rolling back a bad deploy and restarting after pool exhaustion each happened exactly once, and the alert stayed clear at three checks. A rollback that didn't help was undone and handed to a person (the ledger held 1, 1 and 2 actions). The gym's policy needs no approval and the diagnoses were replayed, so this shows exactly-once and undo, not the approval step; the video shows that against a JSON stand-in.",
+                text: "On the live test app, rolling back a bad deploy and restarting a service each happened exactly once, and a rollback that didn't help was undone and handed to a person. The diagnoses were replayed and no approval was needed, so this doesn't test the approval step.",
                 source: "decisions.md",
             },
             {
-                text: "Going through Grafana's MCP server gives the agent the same tool summaries as direct HTTP on a live gym scenario, once I had mapped back five server differences such as fractional timestamps and the Tempo trace shape. Over 48 paired runs I found no accuracy difference with an interval excluding zero, and no tool errors in 337 evidence records. It costs about 40 ms more per tool call at the median and 70 to 100 ms at the 95th percentile.",
+                text: "Reading telemetry through Grafana's MCP server showed no clear accuracy difference over 48 paired runs, and costs about 40 ms more per tool call at the median.",
                 source: "tests/integration/test_mcp_parity.py",
             },
             {
-                text: "I killed the Grafana MCP server after the agent's second piece of evidence. It handed the run over as inconclusive and kept the finding it had cited. That's one live run, marked unscored because the gym clock drifted more than 1%; the team version of the rule is covered by unit tests only.",
+                text: "When I killed the Grafana MCP server mid-investigation, the agent handed over as inconclusive and kept the finding it had cited. That's one live run.",
                 source: "tests/unit/test_outage.py",
             },
             {
-                text: "Its memory found a past run with the same cause in the top 3 for 46 of 47 recorded runs, but only 16 of 32 when the match had to come from a different scenario. Embedding on my laptop's GPU took 0.56 ms per text against 6.99 ms on CPU (RTX 3050, fp16 against fp32).",
+                text: "Its memory found a past run with the same cause in the top 3 for 46 of 47 recorded runs, but only 16 of 32 when the match had to come from a different scenario.",
                 source: "decisions.md",
             },
         ],
@@ -839,9 +839,8 @@ export const projects: Project[] = [
                 text: "The circuit breaker sees real tool errors from the server's responses, so it can actually trip.",
                 source: "src/proxy/interceptor.ts",
             },
-            { text: "85 tests passed at the September public commit (373adcd, 28 Sep 2026), and the repository has demos of a rogue agent attacking it." },
             {
-                text: "It's on npm as agentbrake. 1.0.0 went out on 10 Feb 2026, built from commit 0fc99c8, so it doesn't have the September fixes. 2.0.0 followed on 17 Nov 2026, built and published by CI with npm trusted publishing and a provenance attestation (commit a6fc101). 2.0.1, a cleanup release the same day, is the current version.",
+                text: "It's on npm as agentbrake. 2.0.0 was built and published by CI with a provenance attestation, and 2.0.1, a cleanup release the same day, is current. 1.0.0 doesn't have the September fixes.",
             },
             {
                 text: "A property test over 300 seeds checks the guarantee that any shared run of k + w - 1 characters shares a fingerprint.",
@@ -855,15 +854,11 @@ export const projects: Project[] = [
                 text: "202 tests, run on Node 20, 22 and 24. One symlink test is skipped on Windows.",
             },
             {
-                text: "I timed the checks alone, in one run of 3,000 calls on one laptop: p50 13.7 microseconds with no policy and 114 with the full Gauntlet config. That leaves out stdio pipes, process boundaries and server time, so it isn't the end-to-end overhead.",
+                text: "The checks alone took 114 microseconds at the median with the full config, in one run of 3,000 calls on one laptop. That leaves out pipes and server time.",
                 source: `bench/results/latency.md@${AGENTBRAKE_V4}`,
             },
             {
-                text: "On the commit I published, CI passed the tests on Node 20, 22 and 24, built and smoke-tested the Docker image, and published to npm. The first run on the v4 commit had failed at the publish step for lack of credentials. No 2.x image went to Docker Hub, because that job skips without credentials.",
-                source: `.github/workflows/ci.yml@${AGENTBRAKE_PUBLISHED}`,
-            },
-            {
-                text: "I installed the published 2.0.0 from the public registry into a clean folder and ran it over real stdio pipes against a real server process. It passed 8 of 8 checks: tool-list filtering, path traversal, decimal-IP SSRF and base64 exfiltration blocked, benign calls forwarded, JSON logs. That was one run on one machine, 17 Nov 2026.",
+                text: "I installed 2.0.0 from npm into a clean folder and ran it against a real server process. It passed 8 of 8 checks, in one run on one machine.",
             },
         ],
         limitations: [
