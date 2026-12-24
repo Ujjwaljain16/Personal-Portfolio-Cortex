@@ -34,6 +34,6 @@ export const aboutMe: AboutFact[] = [
     },
     {
         category: "Current focus",
-        text: "Working on Firebreak and Superset fixes.",
+        text: "Fixing bugs in Apache Superset, and learning system design (high-level and low-level) and more Go.",
     },
 ];

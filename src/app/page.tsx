@@ -257,7 +257,7 @@ function About() {
                     <div>
                         <dt>Studying</dt>
                         <dd>
-                            {profile.degree}, {profile.school}, {profile.years}. CGPA {profile.cgpa}. On campus at {profile.campus}.
+                            {profile.degree}, {profile.school}, {profile.years}. CGPA {profile.cgpa}.
                         </dd>
                     </div>
                     <div>
@@ -327,8 +327,6 @@ export default async function HomePage() {
                     <div className="hero-intro split">
                         <p className="split-label">
                             {profile.degree}, {profile.school}
-                            <br />
-                            {profile.campus}
                             <br />
                             {profile.years}
                         </p>

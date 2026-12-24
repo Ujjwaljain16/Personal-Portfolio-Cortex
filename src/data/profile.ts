@@ -5,9 +5,8 @@
 export const profile = {
     name: "Ujjwal Jain",
     role: "Full-stack engineer, backend-focused, building GenAI products end to end",
-    degree: "BSc Computer Science",
-    school: "BITS Pilani Digital",
-    campus: "Scaler School of Technology, Bengaluru",
+    degree: "Computer Science",
+    school: "BITS Pilani",
     years: "2024–2028",
     cgpa: "8.82",
     github: "https://github.com/Ujjwaljain16",

@@ -125,10 +125,10 @@ const CASES = [
     },
     {
         name: "Digital Ujjwal: the right school",
-        q: "Do you study at Scaler School of Technology?",
+        q: "Where do you study?",
         checks: [
             ["says BITS Pilani", has(/BITS Pilani/i)],
-            ["does not agree to Scaler", lacks(/\byes\b[^.]{0,40}Scaler/i)],
+            ["names no other school", lacks(/Scaler/i)],
         ],
     },
     {
