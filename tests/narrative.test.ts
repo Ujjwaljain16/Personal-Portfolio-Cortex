@@ -74,11 +74,13 @@ describe("Now section", () => {
 });
 
 describe("takeaway", () => {
-    it("returns one short sentence for every record", () => {
+    it("is short and does not repeat the start of the body", () => {
         for (const r of records) {
             const t = takeaway(r);
             expect(t.length, r.id).toBeGreaterThan(10);
             expect(t.length, r.id).toBeLessThanOrEqual(221);
+            const body = (r.kind === "decision" ? r.consequences : r.result) ?? "";
+            expect(body.startsWith(t.slice(0, 40)), `${r.id} repeats its body`).toBe(false);
         }
     });
 });
