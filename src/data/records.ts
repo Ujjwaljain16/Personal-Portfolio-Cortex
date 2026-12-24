@@ -904,7 +904,7 @@ export const records: EngineeringRecord[] = [
                 "note": "Adds advisory_lock_async (2026-08-29) and wraps reconcile_pending_recovery and persist_anomaly_window in it; the first version of the helper that 5655649 later replaced."
             }
         ],
-        "verification": "Checked by reading the messages and diffs of commits 5655649 and 6be61a3, the current advisory_lock_async source, and the test names in test_advisory_lock_async.py. The deadlock wasn't reproduced, since that needs a live multi-container Postgres. On attribution: the decisive commit 5655649 carries a 'Co-Authored-By: Claude Sonnet 5' trailer. All cited commits are authored by Ujjwaljain16. The commit message and docstring read as AI-assisted."
+        "verification": "Checked by reading the messages and diffs of commits 5655649 and 6be61a3, the current advisory_lock_async source, and the test names in test_advisory_lock_async.py. The deadlock wasn't reproduced, since that needs a live multi-container Postgres. On attribution: the decisive commit 5655649 carries a 'Co-Authored-By: Claude Sonnet 5' trailer. All cited commits are authored by Ujjwaljain16."
     },
     {
         "id": "bounded-ai-fusion-replaces-zero-authority",
@@ -2199,7 +2199,7 @@ export const records: EngineeringRecord[] = [
                 "note": "2025-11-07: removes 001, 002 v1, 002 v2 and 008 ('old migrations'); no user_roles SQL remains at HEAD"
             }
         ],
-        "verification": "Checked by running git log --all --diff-filter=A per file to date each migration, using git show <sha>:path to read 001, 002 v1, 002 v2, 003 (both), 007 and 008, and counting CREATE POLICY per file with grep -ic. git grep -l createSupabaseAdminClient HEAD -- src/app/api gives 28 files. On attribution: all cited commits are authored by Ujjwaljain16 with no Co-Authored-By trailer. POLICY-RECURSION-FIX.md and the d15304d message read as AI-assisted, but the repo can't prove it."
+        "verification": "Checked by running git log --all --diff-filter=A per file to date each migration, using git show <sha>:path to read 001, 002 v1, 002 v2, 003 (both), 007 and 008, and counting CREATE POLICY per file with grep -ic. git grep -l createSupabaseAdminClient HEAD -- src/app/api gives 28 files. On attribution: all cited commits are authored by Ujjwaljain16 with no Co-Authored-By trailer."
     },
     {
         "id": "fuze-weak-match-cross-encoder-not-cosine",
@@ -4126,7 +4126,7 @@ export const records: EngineeringRecord[] = [
                 "note": "A null result from parseUPIQRCode (including EMV / Bharat QR) shows the 'Invalid QR Code' alert."
             }
         ],
-        "verification": "Checked by reading constants/upi-config.ts at 4057dde and HEAD, services/upi-parser.ts at ced0a20 and HEAD, and the two docs at 319b189. On attribution: the rationale docs (UPI_FIXES_APPLIED.md, PRODUCTION_UPI_GUIDE.md, PHONEPE_SECURITY_ANALYSIS.md, added in 319b189 and deleted in e3c438b) read as AI-assistant output addressed to the developer. The code changes are by Ujjwaljain16 with no Co-Authored-By trailer."
+        "verification": "Checked by reading constants/upi-config.ts at 4057dde and HEAD, services/upi-parser.ts at ced0a20 and HEAD, and the two docs at 319b189. On attribution: the rationale docs (UPI_FIXES_APPLIED.md, PRODUCTION_UPI_GUIDE.md, PHONEPE_SECURITY_ANALYSIS.md) were added in 319b189 and deleted in e3c438b. The code changes are by Ujjwaljain16 with no Co-Authored-By trailer."
     },
     {
         "id": "spentsmart-native-upi-module",
