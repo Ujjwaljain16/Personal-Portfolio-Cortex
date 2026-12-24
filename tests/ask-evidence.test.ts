@@ -20,7 +20,7 @@ const cases: { about: string; questions: string[]; facts: RegExp[] }[] = [
     {
         about: "Fuze's unexplained time",
         questions: ["What is the unexplained 900 ms in Fuze?", "is fuze slow because of its database query?"],
-        facts: [/900 ms is not query execution, and its cause is unexplained/, /1,661 \/ 1,358 \/ 1,122/],
+        facts: [/900 ms isn't query execution, and I don't have an explanation for it/, /1,661 \/ 1,358 \/ 1,122/],
     },
     {
         about: "CampusSync's data sizes",
