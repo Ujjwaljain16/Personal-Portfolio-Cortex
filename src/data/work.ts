@@ -13,6 +13,8 @@ export interface Measurement {
     /** How it was measured, said next to the number wherever there is room. */
     context: string;
     href: string;
+    /** What became smaller, worded to follow a percentage: "45% lower search latency". */
+    cut: string;
     /** The first number was only recorded approximately. */
     approximate?: boolean;
 }
@@ -21,36 +23,40 @@ export const measurements: Measurement[] = [
     {
         projectId: "fuze",
         what: "Median semantic search time",
+        cut: "lower search latency",
         before: 3026,
         after: 1661,
         beforeText: "3,026 ms",
         afterText: "1,661 ms",
-        context: "Live app, 30 samples a run from one machine in India. This is the best run; the latest was 1,686 ms.",
+        context: "Live app, 30 samples a run from one machine in India. This is the best run; the two after it gave 1,686 and 1,663 ms.",
         href: "/investigations#fuze-semantic-search-latency-series",
     },
     {
         projectId: "campussync",
-        what: "Finding one credential among a million certificates",
+        what: "Finding one credential among 280,000",
+        cut: "less lookup time",
         before: 1172,
         after: 0.207,
         beforeText: "1,172 ms",
         afterText: "0.2 ms",
-        context: "Offline benchmark on PostgreSQL 17 with synthetic data: about a million certificates and 280,000 credentials, median of 3 rounds, database time only.",
+        context: "Offline benchmark on PostgreSQL 17, median of 3 rounds, database time only. The synthetic database holds about a million certificates; the lookup searches its table of 280,000 credentials.",
         href: "/investigations#campus-credential-lookup-json-scan-benchmark",
     },
     {
         projectId: "campusslot",
         what: "Failed requests from the same bad release",
+        cut: "fewer failed requests",
         before: 535,
         after: 27,
         beforeText: "535",
         afterText: "27",
-        context: "A drill on a local cluster, 1,800 requests each time: a plain deployment, then a canary that stopped itself after 79 seconds.",
+        context: "A drill on a local cluster, 1,800 requests each time: a plain deployment, then a canary release that stopped itself after 79 seconds.",
         href: "/projects/campusslot#evidence",
     },
     {
         projectId: "warrant",
         what: "Wrong “done” claims accepted from AI models",
+        cut: "fewer wrong claims accepted",
         before: 77,
         after: 3,
         beforeText: "100%",
@@ -62,6 +68,7 @@ export const measurements: Measurement[] = [
         projectId: "sse-observatory",
         approximate: true,
         what: "Timer delay (p95) in a 20,000-event burst",
+        cut: "lower timer delay",
         before: 600,
         after: 31,
         beforeText: "600 ms",
@@ -76,10 +83,10 @@ export const measurementFor = (projectId: string) => measurements.find((m) => m.
 /** The share of the original value that is left, from 0 to 1. Each project is only ever compared with itself. */
 export const remaining = (m: Pick<Measurement, "before" | "after">) => m.after / m.before;
 
-/** How much smaller the value became, such as "45% less". Never rounded up to a whole 100. */
+/** How much smaller the value became, relative to where it started, such as "45% lower search latency". Never rounded up to a whole 100. */
 export function reduction(m: Measurement) {
     const cut = (1 - remaining(m)) * 100;
-    return `${m.approximate ? "about " : ""}${cut > 99.5 ? cut.toFixed(2) : Math.round(cut)}% less`;
+    return `${m.approximate ? "Approximately " : ""}${cut > 99.5 ? cut.toFixed(2) : Math.round(cut)}% ${m.cut}`;
 }
 
 /** The MiniDB target and result, as multiples of the ordinary executor's speed. */
@@ -90,7 +97,7 @@ export const previews: Record<string, { pitch: string; decision: string; limit: 
     fuze: {
         pitch: "Saved pages pile up and you can't search them by meaning. Fuze finds the few that help with the project you're on.",
         decision: "Each search made about ten trips to a database more than 200 ms away. The details now come back with the passages, so it makes one.",
-        limit: "About 900 ms of each search is still unexplained.",
+        limit: "What causes the unexplained 900 ms. Moving the database closer to the app is written up, but not done.",
         follow: "Follow a saved page",
     },
     campussync: {
@@ -102,7 +109,7 @@ export const previews: Record<string, { pitch: string; decision: string; limit: 
     campusslot: {
         pitch: "A small booking service is easy to make work once. I use this one to see what happens when it is deployed, changed and broken.",
         decision: "A new release gets 10% of the traffic first. When its error ratio breaches the limit, the rollout aborts by itself.",
-        limit: "The cluster runs in CI and on a laptop, not in production.",
+        limit: "Production is declared and tested in CI, but was never deployed.",
         follow: "Follow a release",
     },
     warrant: {
@@ -122,8 +129,18 @@ export const previews: Record<string, { pitch: string; decision: string; limit: 
 /** The release drill behind CampusSlot's numbers: docs/engineering/canary-releases.md, the run after the pause was lengthened. */
 export const canary = { seconds: 180, perSecond: 10, abortedAt: 78.7, share: 10, plainFailed: 535, canaryFailed: 27 } as const;
 
-/** What one Fuze search spends, in milliseconds, as far as it was measured (fuze-semantic-search-latency-series). */
-export const fuzeSearch = { roundTrip: 220, tripsBefore: 10, tripsAfter: 1, unexplained: 900 } as const;
+/**
+ * Where the best recorded Fuze search spent its time, in milliseconds (docs/perf, run 6; fuze-semantic-search-latency-series).
+ * The benchmark recorded the whole request, the server's total and the wait for the one SQL statement; the rest is subtraction.
+ */
+export const fuzeSearch = { tripsBefore: 10, tripsAfter: 1, roundTrip: 220, server: 1358, statementWait: 1122, postgres: 2 } as const;
+
+/** The same request as parts that add up to its median, in no particular order. */
+export function fuzeParts() {
+    const { after } = measurementFor("fuze")!;
+    const { server, statementWait, roundTrip } = fuzeSearch;
+    return { internet: after - server, server: server - statementWait, trip: roundTrip, unexplained: statementWait - roundTrip };
+}
 
 /** Times a measurement proved me wrong. Each line restates its source. */
 export const revisions = [

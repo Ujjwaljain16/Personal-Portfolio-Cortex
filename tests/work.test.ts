@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { diagrams } from "@/data/diagrams";
 import { featuredProjects, getProject, projects } from "@/data/projects";
 import { getRecord } from "@/data/records";
-import { archive, canary, fuzeSearch, measurements, miss, previews, reduction, remaining, revisions } from "@/data/work";
+import { archive, canary, fuzeParts, fuzeSearch, measurements, miss, previews, reduction, remaining, revisions } from "@/data/work";
 import { charts, type RangesChart } from "@/data/charts";
 
 const digits = (s: string) => s.replace(/[^\d.]/g, "");
@@ -81,11 +81,11 @@ describe("percentages", () => {
     it("never round a remaining amount away", () => {
         const cut = Object.fromEntries(measurements.map((m) => [m.projectId, reduction(m)]));
         expect(cut).toEqual({
-            fuze: "45% less",
-            campussync: "99.98% less",
-            campusslot: "95% less",
-            warrant: "96% less",
-            "sse-observatory": "about 95% less",
+            fuze: "45% lower search latency",
+            campussync: "99.98% less lookup time",
+            campusslot: "95% fewer failed requests",
+            warrant: "96% fewer wrong claims accepted",
+            "sse-observatory": "Approximately 95% lower timer delay",
         });
     });
 });
@@ -97,7 +97,25 @@ describe("numbers inside the exhibits", () => {
         expect(canary.seconds * canary.perSecond).toBe(1800);
         const fuze = measurements.find((m) => m.projectId === "fuze")!;
         expect(fuzeSearch.roundTrip * fuzeSearch.tripsBefore).toBeLessThan(fuze.before);
-        expect(fuzeSearch.roundTrip + fuzeSearch.unexplained).toBeLessThan(fuze.after);
+    });
+
+    it("split Fuze's best search into parts that add up, using the recorded values", () => {
+        const fuze = measurements.find((m) => m.projectId === "fuze")!;
+        const parts = fuzeParts();
+        expect(Object.values(parts).reduce((a, b) => a + b)).toBe(fuze.after);
+        expect(Math.round(parts.unexplained / 100) * 100).toBe(900);
+        const recorded = getRecord("fuze-semantic-search-latency-series")!.numbers!.find((n) => n.label.startsWith("Best run"))!.value;
+        for (const ms of [fuze.after, fuzeSearch.server, fuzeSearch.statementWait]) expect(recorded).toContain(ms.toLocaleString("en-US"));
+    });
+
+    it("describe the same CampusSync data everywhere", () => {
+        const sync = measurements.find((m) => m.projectId === "campussync")!;
+        const record = getRecord("campus-credential-lookup-json-scan-benchmark")!;
+        for (const text of [sync.context, getProject("campussync")!.headline!.label, record.kind === "investigation" ? record.method : ""]) {
+            expect(text).toMatch(/280,000 credentials/);
+            expect(text).toMatch(/about (a|one) million certificates/);
+        }
+        expect(sync.what).toContain("280,000");
     });
 
     it("draw MiniDB's bars from its benchmark record", () => {

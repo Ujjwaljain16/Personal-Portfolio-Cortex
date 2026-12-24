@@ -48,8 +48,7 @@ export function Miss() {
                     I aimed for {miss.goalFrom}–{miss.goalTo}× faster queries. <span>I got {miss.best}× at best.</span>
                 </p>
                 <p className="lead">
-                    MiniDB is a relational database a teammate and I built from scratch. The plan was to speed it up by processing rows in batches. The
-                    bigger the table, the less it helped.
+                    MiniDB is a relational database a teammate and I built from scratch. The plan was to speed it up by processing rows in batches.
                 </p>
             </Split>
             <MissChart />

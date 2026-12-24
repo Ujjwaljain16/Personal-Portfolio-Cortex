@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useState, type CSSProperties, type ReactNode } from "react";
 import { ReplayIcon } from "@/components/site/icons";
-import { canary, fuzeSearch, measurementFor } from "@/data/work";
+import { canary, fuzeParts, fuzeSearch, measurementFor } from "@/data/work";
 
 /**
  * One exhibit per project, each showing what was actually slow or wrong. They are complete as they stand; the button only
@@ -48,39 +48,23 @@ function Lane({ title, detail, value, children, style }: { title: string; detail
     );
 }
 
-/* ---------- Fuze: trips to the database, along a time axis ---------- */
+/* ---------- Fuze: how often a search asks the database, and separately where its time goes ---------- */
 
 const TOP = 6;
 const BOTTOM = 94;
 
-/** The path of a search in time: down to the database, up with the answer. `wait` is time spent before the answer comes back. */
-function tripPath(total: number, trips: number, wait: number) {
-    const half = fuzeSearch.roundTrip / 2;
-    let x = 60;
-    let d = `M0 ${TOP}H${x}`;
-    for (let i = 0; i < trips; i++) {
-        d += `L${x + half} ${BOTTOM}${wait ? `H${x + half + wait}` : ""}L${x + 2 * half + wait} ${TOP}`;
-        x += 2 * half + wait;
-    }
-    return `${d}H${total}`;
-}
-
-function Trips({ total, trips, wait = 0, span }: { total: number; trips: number; wait?: number; span: number }) {
-    const from = 60 + fuzeSearch.roundTrip / 2;
+/** Trips down to the database and back, evenly spaced. It counts them; it is not a time axis. */
+function Trips({ trips }: { trips: number }) {
+    const span = 1000;
+    const step = span / fuzeSearch.tripsBefore;
+    const d = Array.from({ length: trips }, (_, i) => `L${(i + 0.5) * step} ${BOTTOM}L${(i + 1) * step} ${TOP}`).join("");
     return (
-        <div className="trips">
+        <div className="trips" aria-hidden="true">
             <span className="trips-end">Fuze</span>
-            <div className="trips-field">
-                {wait > 0 && (
-                    <span className="trips-unknown" style={{ left: `${(from / span) * 100}%`, width: `${(wait / span) * 100}%` }}>
-                        <span>about {wait}&nbsp;ms unexplained</span>
-                    </span>
-                )}
-                <svg viewBox={`0 0 ${span} 100`} preserveAspectRatio="none" aria-hidden="true">
-                    <path d={`M0 ${TOP}H${span}M0 ${BOTTOM}H${span}`} className="trips-rail" />
-                    <path d={tripPath(total, trips, wait)} className="trips-line" />
-                </svg>
-            </div>
+            <svg viewBox={`0 0 ${span} 100`} preserveAspectRatio="none">
+                <path d={`M0 ${TOP}H${span}M0 ${BOTTOM}H${span}`} className="trips-rail" />
+                <path d={`M0 ${TOP}${d}`} className="trips-line" />
+            </svg>
             <span className="trips-end">Database</span>
         </div>
     );
@@ -88,25 +72,57 @@ function Trips({ total, trips, wait = 0, span }: { total: number; trips: number;
 
 function Fuze() {
     const m = measurementFor("fuze")!;
+    const parts = fuzeParts();
+    const round = (ms: number) => `${Math.round(ms / 10) * 10}\u00a0ms`;
+    const share = (ms: number) => ({ width: `${(ms / m.before) * 100}%` });
     return (
         <Exhibit
             run="Run both searches"
             ms={m.before}
             said={`Both searches finished: ${m.beforeText} before, ${m.afterText} after.`}
-            note={
-                <>
-                    Time runs left to right, to scale. Replayed at the recorded speed, not a live benchmark. Each trip is drawn at {fuzeSearch.roundTrip} ms
-                    (measured: 213 to 228). When each trip starts, and what fills the rest of the first line, were not recorded. Postgres runs the
-                    statement in about 2 ms and the embedding takes 15 ms, so neither explains the {fuzeSearch.unexplained} ms.
-                </>
-            }
+            note="The trips are a count, not a timeline. The bars are recorded medians, drawn to scale and replayed at recorded speed. The parts of the second bar are in no particular order, and the first was never broken down."
         >
-            <Lane title="Before." detail="About ten trips for every search." value={m.beforeText} style={{ "--ms": `${m.before}ms` }}>
-                <Trips total={m.before} trips={fuzeSearch.tripsBefore} span={m.before} />
+            <div className="pair is-trips">
+                <figure>
+                    <Trips trips={fuzeSearch.tripsBefore} />
+                    <figcaption>
+                        <strong>Before.</strong> About ten trips to the database for every search.
+                    </figcaption>
+                </figure>
+                <figure>
+                    <Trips trips={fuzeSearch.tripsAfter} />
+                    <figcaption>
+                        <strong>After.</strong> One trip brings everything back.
+                    </figcaption>
+                </figure>
+            </div>
+            <Lane title="Before." detail="The whole search." value={m.beforeText} style={{ "--ms": `${m.before}ms` }}>
+                <div className="elapsed" aria-hidden="true">
+                    <i style={share(m.before)} />
+                </div>
             </Lane>
-            <Lane title="After." detail="One trip brings everything back." value={m.afterText} style={{ "--ms": `${m.after}ms`, "--end": `${(m.after / m.before) * 100}%` }}>
-                <Trips total={m.after} trips={fuzeSearch.tripsAfter} wait={fuzeSearch.unexplained} span={m.before} />
+            <Lane title="After." detail="The same search, by where the time went." value={m.afterText} style={{ "--ms": `${m.after}ms` }}>
+                <div className="elapsed" aria-hidden="true">
+                    <i style={share(parts.internet)} />
+                    <i style={share(parts.server)} />
+                    <i style={share(parts.trip)} />
+                    <i className="is-unknown" style={share(parts.unexplained)} />
+                </div>
             </Lane>
+            <ul className="elapsed-key">
+                <li>
+                    <strong>{round(parts.internet)}</strong> between the visitor and Fuze
+                </li>
+                <li>
+                    <strong>{round(parts.server)}</strong> of work in Fuze itself
+                </li>
+                <li>
+                    <strong>{round(parts.trip)}</strong> for one trip to the database and back
+                </li>
+                <li className="is-unknown">
+                    <strong>About {round(parts.unexplained)} unexplained.</strong> It isn&apos;t the query: Postgres runs that in about {fuzeSearch.postgres} ms.
+                </li>
+            </ul>
         </Exhibit>
     );
 }
@@ -122,8 +138,8 @@ function CampusSync() {
             said={`Both lookups finished: ${m.beforeText} before, ${m.afterText} after.`}
             note={
                 <>
-                    Each square stands for about 1,000 of the 280,000 credentials. The narrowing lines illustrate how an index works; the times are the
-                    recorded ones, replayed. {m.afterText} is shorter than one frame on your screen, so it looks instant.
+                    Each square is about 1,000 of the 280,000 credentials searched. The narrowing lines are illustrative. The times are recorded, and{" "}
+                    {m.afterText} is too short to see.
                 </>
             }
         >
@@ -193,8 +209,8 @@ function CampusSlot() {
             said={`${canary.plainFailed} requests failed without a canary, ${canary.canaryFailed} with one.`}
             note={
                 <>
-                    Every square is one of 1,800 requests over three minutes, left to right in time; the dark ones failed. The counts and the 79 seconds
-                    were measured. Which squares failed inside each stretch is illustrative. Replays 30 times faster.
+                    Each square is one of 1,800 requests over three minutes; the dark ones failed. The counts and the 79 seconds are recorded. The exact
+                    position of each failure is illustrative. Replayed 30 times faster.
                 </>
             }
         >
@@ -253,7 +269,7 @@ function Warrant() {
             run="Check the claims again"
             ms={2600}
             said="Of 77 wrong claims, trusting the agent accepts 77, its own tests accept 56 and hidden tests accept 3."
-            note="Every square is one real claim of “done” that was wrong. A filled one was accepted anyway. The squares are counts: they don't follow the same claim from one check to the next."
+            note="Each square is one wrong claim of “done” from a real model. Filled squares were accepted. They are counts, so a square is not the same claim in all three."
         >
             <div className="gates">
                 {gates.map((g, i) => (
@@ -299,7 +315,7 @@ function Sse() {
             run="Set off both timers"
             ms={m.before}
             said={`Both timers fired: about ${m.beforeText} late before, ${m.afterText} late after.`}
-            note="The bars illustrate the window of 256 samples; their heights are made up. The two delays are the recorded ones, to scale, and the first is approximate. A later re-run on another setup did not reproduce the table exactly."
+            note="Illustrative sample values. Timer delays use recorded benchmark results, drawn to scale; the first is approximate."
         >
             <div className="pair is-sorting">
                 <figure>
