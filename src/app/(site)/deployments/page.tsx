@@ -15,9 +15,8 @@ export default function DeploymentsPage() {
 
     return (
         <div className="pb-16">
-            <div className="max-w-[62rem] space-y-14">
+            <div className="page-stack">
                 <RecordsHeader
-                    kicker="Deployments"
                     title="Where it runs"
                     facts={[
                         { label: "Systems", value: deployments.length, note: "web apps, an Android app and packages" },

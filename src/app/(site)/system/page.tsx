@@ -1,6 +1,6 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
 import { ArrowRight } from "lucide-react";
+import { Split } from "@/components/site/Split";
 import { ActivityFeed } from "@/components/system/ActivityFeed";
 import { getGitHubSummary, getRecentActivity } from "@/lib/github";
 import { nowItems, nowSyncedAt, nowUpdated } from "@/data/now";
@@ -20,36 +20,6 @@ export const metadata = pageMetadata({
 
 const memberSinceFormatter = new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
 
-/** A numbered section, the same shape as on the project pages. */
-function Section({
-    id,
-    n,
-    title,
-    aside,
-    first = false,
-    children,
-}: {
-    id: string;
-    n: number;
-    title: string;
-    aside?: ReactNode;
-    /** The first section sits under the status strip, which already draws the line above it. */
-    first?: boolean;
-    children: ReactNode;
-}) {
-    return (
-        <section aria-labelledby={`${id}-heading`} className={first ? "" : "border-t border-(--border-default) pt-10"}>
-            <div className="mb-6 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                <h2 id={`${id}-heading`} className="flex items-baseline gap-3 text-[21px] md:text-[23px] font-semibold tracking-[-0.02em] text-foreground">
-                    <span className="font-mono text-[12px] font-normal tracking-normal text-(--text-muted)">{String(n).padStart(2, "0")}</span>
-                    {title}
-                </h2>
-                {aside}
-            </div>
-            {children}
-        </section>
-    );
-}
 
 export default async function SystemPage() {
     const [summary, activity] = await Promise.all([getGitHubSummary(), getRecentActivity(10)]);
@@ -62,11 +32,10 @@ export default async function SystemPage() {
 
     return (
         <div className="pb-16">
-            <div className="max-w-[62rem] space-y-14">
-                <header className="space-y-5 pt-2">
-                    <p className="font-mono text-[12px] uppercase tracking-[0.14em] text-(--text-muted)">System</p>
-                    <h1 className="text-[2.5rem] leading-[1.05] md:text-[3.25rem] font-semibold tracking-[-0.035em] text-foreground">What&apos;s running</h1>
-                    <p className="max-w-[44rem] text-[17px] md:text-[18px] leading-[1.6] text-(--text-secondary)">
+            <div className="page-stack">
+                <header className="page-head">
+                    <h1 className="page-title">What&apos;s running</h1>
+                    <p className="on-axis lead">
                         Signals from my public GitHub account: the latest commit, what I am working on now, and recent public activity.
                         For the work itself, see the{" "}
                         <Link href="/projects" className="text-foreground underline decoration-(--border-hover) underline-offset-4 hover:decoration-(--accent-primary)">
@@ -76,7 +45,7 @@ export default async function SystemPage() {
                     </p>
                 </header>
 
-                <dl className="facts-strip grid grid-cols-2 lg:grid-cols-4">
+                <dl className="on-axis facts-strip grid grid-cols-2 lg:grid-cols-4">
                     <div>
                         <dt>Latest public commit</dt>
                         <dd>
@@ -86,12 +55,12 @@ export default async function SystemPage() {
                                     href={last.url}
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    className="mt-1.5 block text-[13px] leading-relaxed text-(--text-secondary) hover:text-foreground line-clamp-2 transition-colors"
+                                    className="mt-1.5 block text-[14px] leading-relaxed text-(--text-secondary) hover:text-foreground line-clamp-2 transition-colors"
                                 >
-                                    <span className="font-mono text-[12px] text-(--text-muted)">{last.repo}</span> {last.message}
+                                    <span className="font-mono text-[14px] text-(--text-muted)">{last.repo}</span> {last.message}
                                 </a>
                             ) : (
-                                <span className="mt-1.5 block text-[13px] text-(--text-secondary)">GitHub data is unavailable right now.</span>
+                                <span className="mt-1.5 block text-[14px] text-(--text-secondary)">GitHub data is unavailable right now.</span>
                             )}
                         </dd>
                     </div>
@@ -99,8 +68,8 @@ export default async function SystemPage() {
                         <dt>Projects</dt>
                         <dd>
                             <span className="metric-value block text-[22px] leading-tight">{projects.length}</span>
-                            <span className="mt-1.5 block text-[13px] leading-relaxed text-(--text-secondary)">
-                                {byStatus.map((x) => `${x.n} ${STATUS_LABEL[x.s].toLowerCase()}`).join(" · ")}
+                            <span className="mt-1.5 block text-[14px] leading-relaxed text-(--text-secondary)">
+                                {byStatus.map((x) => `${x.n} ${STATUS_LABEL[x.s].toLowerCase()}`).join(", ")}
                             </span>
                         </dd>
                     </div>
@@ -108,7 +77,7 @@ export default async function SystemPage() {
                         <dt>Merged upstream</dt>
                         <dd>
                             <span className="metric-value block text-[22px] leading-tight">{mergedPRs.length}</span>
-                            <Link href="/#open-source" className="mt-1.5 block text-[13px] text-(--text-secondary) hover:text-foreground transition-colors">
+                            <Link href="/#open-source" className="mt-1.5 block text-[14px] text-(--text-secondary) hover:text-foreground transition-colors">
                                 pull requests to projects I don&apos;t own
                             </Link>
                         </dd>
@@ -121,7 +90,7 @@ export default async function SystemPage() {
                                 href="https://github.com/Ujjwaljain16"
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="mt-1.5 block font-mono text-[12px] text-(--text-secondary) hover:text-foreground transition-colors"
+                                className="mt-1.5 block font-mono text-[14px] text-(--text-secondary) hover:text-foreground transition-colors"
                             >
                                 @Ujjwaljain16
                             </a>
@@ -129,13 +98,7 @@ export default async function SystemPage() {
                     </div>
                 </dl>
 
-                <Section
-                    id="now"
-                    n={1}
-                    first
-                    title="Now"
-                    aside={<span className="font-mono text-[12px] text-(--text-muted)">reviewed {formatDate(nowUpdated)}</span>}
-                >
+                <Split id="now" title="Now" size="small" aside={`Reviewed ${formatDate(nowUpdated)}`}>
                     <ul className="now-list">
                         {nowItems.map((item) => (
                             <li key={item.text}>
@@ -158,15 +121,15 @@ export default async function SystemPage() {
                             </li>
                         ))}
                     </ul>
-                    <p className="mt-6 text-[13px] text-(--text-muted)">
+                    <p className="mt-6 text-[14px] text-(--text-muted)">
                         Pull requests and commit dates are synced from GitHub daily (last on {formatDate(nowSyncedAt)}); the rest is written by
                         hand.
                     </p>
-                </Section>
+                </Split>
 
-                <Section id="activity" n={2} title="Recent public activity" aside={<span className="font-mono text-[12px] text-(--text-muted)">live</span>}>
+                <Split id="activity" title="Recent public activity" size="small" aside="Live from GitHub">
                     <ActivityFeed items={activity} />
-                </Section>
+                </Split>
             </div>
         </div>
     );

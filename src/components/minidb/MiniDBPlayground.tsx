@@ -121,7 +121,7 @@ export function MiniDBPlayground() {
 
     return (
         <div className="space-y-8">
-            <section aria-label="Query" className="rounded-lg border border-(--border-default) bg-(--bg-surface-1) p-4 md:p-5 space-y-4">
+            <section aria-label="Query" className=" border border-(--border-default) bg-(--bg-surface-1) p-4 md:p-5 space-y-4">
                 <div className="flex flex-wrap gap-2">
                     {PRESETS.map((p) => (
                         <button
@@ -131,7 +131,7 @@ export function MiniDBPlayground() {
                                 setSql(p.sql);
                                 run(p.sql);
                             }}
-                            className="rounded-md border border-(--border-default) px-2.5 py-1 text-[13px] text-(--text-secondary) transition-colors hover:border-(--border-hover) hover:text-foreground focus-ring"
+                            className=" border border-(--border-default) px-2.5 py-1 text-[14px] text-(--text-secondary) transition-colors hover:border-(--border-hover) hover:text-foreground focus-ring"
                         >
                             {p.label}
                         </button>
@@ -150,7 +150,7 @@ export function MiniDBPlayground() {
                         }}
                         rows={3}
                         spellCheck={false}
-                        className="w-full resize-y rounded-md border border-(--border-default) bg-(--bg-primary) p-3 font-mono text-[14px] leading-relaxed text-foreground focus:border-(--accent-primary) focus:outline-none"
+                        className="w-full resize-y border border-(--border-default) bg-(--bg-primary) p-3 font-code text-[14px] leading-relaxed text-foreground focus:border-(--accent-primary) focus:outline-none"
                     />
                 </label>
                 <div className="flex flex-wrap items-center gap-3">
@@ -158,19 +158,19 @@ export function MiniDBPlayground() {
                         type="button"
                         onClick={() => run(sql)}
                         disabled={status.phase !== "ready" || running}
-                        className="inline-flex items-center gap-2 rounded-md bg-(--accent-primary) px-4 py-2 text-[14px] font-medium text-(--bg-primary) transition-opacity disabled:opacity-50 focus-ring"
+                        className="inline-flex items-center gap-2 bg-(--accent-primary) px-4 py-2 text-[14px] font-medium text-(--bg-primary) transition-opacity disabled:opacity-50 focus-ring"
                     >
                         <Play size={15} aria-hidden />
                         {running ? "Running…" : "Run"}
                     </button>
-                    <span className="text-[13px] text-(--text-muted)">Ctrl + Enter</span>
-                    <div className="ml-auto flex items-center gap-2 text-[13px] text-(--text-secondary)">
+                    <span className="text-[14px] text-(--text-muted)">Ctrl + Enter</span>
+                    <div className="ml-auto flex flex-wrap items-center gap-2 text-[14px] text-(--text-secondary)">
                         <label htmlFor="pool-size">Buffer pool</label>
                         <select
                             id="pool-size"
                             value={poolSize}
                             onChange={(e) => reset(Number(e.target.value))}
-                            className="rounded-md border border-(--border-default) bg-(--bg-primary) px-2 py-1 text-foreground focus-ring"
+                            className=" border border-(--border-default) bg-(--bg-primary) px-2 py-1 text-foreground focus-ring"
                         >
                             {POOL_SIZES.map((n) => (
                                 <option key={n} value={n}>
@@ -181,7 +181,7 @@ export function MiniDBPlayground() {
                         <button
                             type="button"
                             onClick={() => reset(poolSize)}
-                            className="inline-flex items-center gap-1.5 rounded-md border border-(--border-default) px-2.5 py-1 hover:border-(--border-hover) hover:text-foreground focus-ring"
+                            className="inline-flex items-center gap-1.5 border border-(--border-default) px-2.5 py-1 hover:border-(--border-hover) hover:text-foreground focus-ring"
                         >
                             <RotateCcw size={13} aria-hidden /> Reset data
                         </button>
@@ -190,7 +190,7 @@ export function MiniDBPlayground() {
                 <StatusLine status={status} />
             </section>
 
-            {notice && <p className="rounded-md border border-(--warning) px-4 py-3 text-[14px] text-(--text-secondary)">{notice}</p>}
+            {notice && <p className=" border border-(--warning) px-4 py-3 text-[14px] text-(--text-secondary)">{notice}</p>}
 
             {result && <ResultPanel result={result} />}
 
@@ -218,7 +218,7 @@ export function MiniDBPlayground() {
                         note={`${engine.frames.length} frames over ${engine.pages} pages. LRU-K (K = 2) chooses which page to evict when every frame is full.`}
                     >
                         <BufferPool frames={engine.frames} touched={touched} />
-                        <p className="mt-4 text-[13px] text-(--text-secondary)">
+                        <p className="mt-4 text-[14px] text-(--text-secondary)">
                             Since reset, including the seed inserts: {engine.stats.hits.toLocaleString()} hits, {engine.stats.misses.toLocaleString()} misses,{" "}
                             {engine.stats.evictions.toLocaleString()} evictions, hit ratio {(engine.stats.hitRatio * 100).toFixed(1)}%.
                         </p>
@@ -226,9 +226,9 @@ export function MiniDBPlayground() {
                     <Panel title="Tables">
                         <ul className="grid gap-3 md:grid-cols-2">
                             {engine.tables.map((t) => (
-                                <li key={t.name} className="rounded-md border border-(--border-default) p-3 text-[13px]">
-                                    <p className="font-mono text-foreground">{t.name}</p>
-                                    <p className="mt-1 font-mono text-(--text-secondary)">
+                                <li key={t.name} className=" border border-(--border-default) p-3 text-[14px]">
+                                    <p className="font-code text-foreground">{t.name}</p>
+                                    <p className="mt-1 font-code text-(--text-secondary)">
                                         ({t.columns.map((c) => `${c.name} ${c.type}`).join(", ")})
                                     </p>
                                     <p className="mt-1 text-(--text-muted)">
@@ -246,11 +246,11 @@ export function MiniDBPlayground() {
 }
 
 function StatusLine({ status }: { status: Status }) {
-    if (status.phase === "loading") return <p className="text-[13px] text-(--text-muted)">Loading the engine and seeding 5,000 rows…</p>;
-    if (status.phase === "fatal") return <p className="text-[13px] text-(--danger)">The engine could not start: {status.message}</p>;
+    if (status.phase === "loading") return <p className="text-[14px] text-(--text-muted)">Loading the engine and seeding 5,000 rows…</p>;
+    if (status.phase === "fatal") return <p className="text-[14px] text-(--danger)">The engine could not start: {status.message}</p>;
     const r = status.ready;
     return (
-        <p className="text-[13px] text-(--text-muted)">
+        <p className="text-[14px] text-(--text-muted)">
             Engine loaded in {Math.round(r.loadMs)} ms; 5,000 rows inserted and analysed in {Math.round(r.seedMs)} ms, all in this tab.
         </p>
     );
@@ -261,7 +261,7 @@ function Panel({ title, note, children }: { title: string; note?: string; childr
         <section className="space-y-3">
             <div>
                 <h2 className="text-[17px] font-semibold text-foreground">{title}</h2>
-                {note && <p className="mt-1 text-[13px] text-(--text-muted)">{note}</p>}
+                {note && <p className="mt-1 text-[14px] text-(--text-muted)">{note}</p>}
             </div>
             {children}
         </section>
@@ -275,8 +275,8 @@ function Muted({ children }: { children: React.ReactNode }) {
 function ResultPanel({ result }: { result: QueryResult }) {
     if (!result.ok) {
         return (
-            <section className="rounded-md border border-(--danger) px-4 py-3">
-                <p className="font-mono text-[13px] text-(--text-muted)">{result.sql}</p>
+            <section className=" border border-(--danger) px-4 py-3">
+                <p className="font-code text-[14px] text-(--text-muted)">{result.sql}</p>
                 <p className="mt-1 text-[14px] text-foreground">{result.error}</p>
             </section>
         );
@@ -286,18 +286,18 @@ function ResultPanel({ result }: { result: QueryResult }) {
     const isText = cols.length === 1 && rows.length === 1 && typeof rows[0]?.[0] === "string" && String(rows[0]?.[0]).includes("\n");
     return (
         <section className="space-y-2">
-            <p className="text-[13px] text-(--text-secondary)">
+            <p className="text-[14px] text-(--text-secondary)">
                 <span className="metric-value">{(result.rowCount ?? 0).toLocaleString()}</span> {result.rowCount === 1 ? "row" : "rows"} in{" "}
                 <span className="metric-value">{(result.ms ?? 0).toFixed(1)} ms</span>
                 {(result.rowCount ?? 0) > SHOWN_ROWS && ` · showing the first ${SHOWN_ROWS}`}
             </p>
             {isText ? (
-                <pre className="overflow-x-auto rounded-md border border-(--border-default) bg-(--bg-surface-1) p-3 font-mono text-[13px] text-foreground">
+                <pre className="overflow-x-auto border border-(--border-default) bg-(--bg-surface-1) p-3 font-code text-[14px] text-foreground">
                     {String(rows[0]![0])}
                 </pre>
             ) : (
-                <div className="max-h-[22rem] overflow-auto rounded-md border border-(--border-default)">
-                    <table className="w-full border-collapse font-mono text-[13px]">
+                <div className="max-h-[22rem] overflow-auto border border-(--border-default)">
+                    <table className="w-full border-collapse font-code text-[14px]">
                         <thead className="sticky top-0 bg-(--bg-surface-2)">
                             <tr>
                                 {cols.map((c, i) => (
@@ -331,9 +331,9 @@ function PlanTree({ node, depth = 0 }: { node: PlanInfo; depth?: number }) {
         <div className={depth ? "ml-4 border-l border-(--border-default) pl-3" : ""}>
             <div className="py-1.5">
                 <p className="text-[14px] text-foreground">
-                    {node.label} {node.detail && <span className="font-mono text-[12.5px] text-(--text-secondary)">{node.detail}</span>}
+                    {node.label} {node.detail && <span className="font-code text-[14px] text-(--text-secondary)">{node.detail}</span>}
                 </p>
-                <p className="font-mono text-[12px] text-(--text-muted)">
+                <p className="font-code text-[14px] text-(--text-muted)">
                     est ~{node.estRows.toLocaleString()} rows, cost {node.estCost.toFixed(1)}
                     {node.actualRows !== undefined && (
                         <span className={off ? "text-(--warning)" : undefined}>
@@ -377,7 +377,7 @@ function PageTrace({ events, truncated }: { events: PageEvent[]; truncated: bool
     const shown = reads.slice(0, 120);
     return (
         <div className="space-y-3">
-            <p className="text-[13px] text-(--text-secondary)">
+            <p className="text-[14px] text-(--text-secondary)">
                 {count(reads.length, "page request")}: <span className="text-(--success)">{count(hits, "hit")}</span>,{" "}
                 <span className="text-(--warning)">{count(misses, "miss", "misses")}</span>
                 {created > 0 && `, ${count(created, "new page")}`}
@@ -385,7 +385,7 @@ function PageTrace({ events, truncated }: { events: PageEvent[]; truncated: bool
                 {flushed > 0 && `, ${count(flushed, "dirty page")} written back`}
                 {truncated && " (trace cut at 4,000 events)"}.
             </p>
-            <p className="text-[12.5px] text-(--text-muted)">
+            <p className="text-[14px] text-(--text-muted)">
                 {[...byKind.entries()].map(([k, n]) => `${n.toLocaleString()} ${KIND_LABEL[k]}`).join(" · ")}
             </p>
             <ol className="flex flex-wrap gap-1.5" aria-label="Page requests in order">
@@ -393,7 +393,7 @@ function PageTrace({ events, truncated }: { events: PageEvent[]; truncated: bool
                     <li
                         key={i}
                         title={`page ${e.pageId}, ${KIND_LABEL[e.kind]}, ${e.type}, frame ${e.frame}`}
-                        className="rounded border px-1.5 py-0.5 font-mono text-[11.5px]"
+                        className="rounded border px-1.5 py-0.5 font-code text-[14px]"
                         style={{
                             borderColor: e.type === "hit" ? "var(--border-default)" : "var(--warning)",
                             boxShadow: `inset 3px 0 0 ${KIND_COLOR[e.kind]}`,
@@ -404,7 +404,7 @@ function PageTrace({ events, truncated }: { events: PageEvent[]; truncated: bool
                     </li>
                 ))}
                 {reads.length > shown.length && (
-                    <li className="px-1 text-[12px] text-(--text-muted)">+{(reads.length - shown.length).toLocaleString()} more</li>
+                    <li className="px-1 text-[14px] text-(--text-muted)">+{(reads.length - shown.length).toLocaleString()} more</li>
                 )}
             </ol>
             <Legend />
@@ -418,15 +418,15 @@ function count(n: number, one: string, many = `${one}s`) {
 
 function Legend() {
     return (
-        <ul className="flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-(--text-muted)">
+        <ul className="flex flex-wrap gap-x-4 gap-y-1 text-[14px] text-(--text-muted)">
             {(["btree-internal", "btree-leaf", "heap", "fsm"] as PageKind[]).map((k) => (
                 <li key={k} className="inline-flex items-center gap-1.5">
-                    <span aria-hidden className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: KIND_COLOR[k] }} />
+                    <span aria-hidden className="inline-block h-2.5 w-2.5" style={{ background: KIND_COLOR[k] }} />
                     {KIND_LABEL[k]}
                 </li>
             ))}
             <li className="inline-flex items-center gap-1.5">
-                <span aria-hidden className="inline-block h-2.5 w-2.5 rounded-sm border border-(--warning)" />
+                <span aria-hidden className="inline-block h-2.5 w-2.5 border border-(--warning)" />
                 miss (read from disk)
             </li>
         </ul>
@@ -449,7 +449,7 @@ function Trees({ trees, touched, plan }: { trees: TreeShape[]; touched: Map<numb
                         role="tab"
                         aria-selected={t.index === current.index}
                         onClick={() => setPicked(t.index)}
-                        className={`rounded-md border px-2.5 py-1 font-mono text-[12.5px] focus-ring ${
+                        className={` border px-2.5 py-1 font-code text-[14px] focus-ring ${
                             t.index === current.index
                                 ? "border-(--accent-teal) text-foreground"
                                 : "border-(--border-default) text-(--text-secondary) hover:border-(--border-hover)"
@@ -460,7 +460,7 @@ function Trees({ trees, touched, plan }: { trees: TreeShape[]; touched: Map<numb
                     </button>
                 ))}
             </div>
-            <p className="text-[13px] text-(--text-secondary)">
+            <p className="text-[14px] text-(--text-secondary)">
                 {current.index} on {current.table}({current.column}): height {current.height}, {current.nodes.length} pages,{" "}
                 {current.nodes.filter((n) => n.isLeaf).reduce((s, n) => s + n.keys.length, 0).toLocaleString()} keys.
             </p>
@@ -472,7 +472,7 @@ function Trees({ trees, touched, plan }: { trees: TreeShape[]; touched: Map<numb
                             return (
                                 <div
                                     key={n.pageId}
-                                    className="relative min-w-[5.5rem] rounded-md border px-2 py-1.5 text-center font-mono text-[11.5px] transition-colors"
+                                    className="relative min-w-[5.5rem] border px-2 py-1.5 text-center font-code text-[14px] transition-colors"
                                     style={{
                                         borderColor: v ? (v.hit ? "var(--accent-teal)" : "var(--warning)") : "var(--border-default)",
                                         background: v ? "var(--bg-surface-2)" : "var(--bg-surface-1)",
@@ -480,7 +480,7 @@ function Trees({ trees, touched, plan }: { trees: TreeShape[]; touched: Map<numb
                                     title={`page ${n.pageId}${v ? `, visited #${v.order} (${v.hit ? "hit" : "miss"})` : ""}`}
                                 >
                                     {v && (
-                                        <span className="absolute -right-1.5 -top-2 rounded-full bg-(--accent-teal) px-1.5 text-[10.5px] text-(--bg-primary)">
+                                        <span className="absolute -right-1.5 -top-2 bg-(--accent-teal) px-1.5 text-[14px] text-(--bg-primary)">
                                             {v.order}
                                         </span>
                                     )}
@@ -492,7 +492,7 @@ function Trees({ trees, touched, plan }: { trees: TreeShape[]; touched: Map<numb
                     </div>
                 ))}
             </div>
-            <p className="text-[12px] text-(--text-muted)">
+            <p className="text-[14px] text-(--text-muted)">
                 Internal pages show their separator keys; leaves show the range of keys they hold and link left to right.
             </p>
         </div>
@@ -550,7 +550,7 @@ function BufferPool({ frames, touched }: { frames: Frame[]; touched: Map<number,
                 return (
                     <li
                         key={f.frame}
-                        className="rounded-md border px-2 py-1.5 font-mono text-[11.5px]"
+                        className=" border px-2 py-1.5 font-code text-[14px]"
                         style={{
                             borderColor: v ? (v.hit ? "var(--accent-teal)" : "var(--warning)") : "var(--border-default)",
                             boxShadow: f.pageId >= 0 ? `inset 0 3px 0 ${KIND_COLOR[f.kind]}` : undefined,
@@ -559,7 +559,7 @@ function BufferPool({ frames, touched }: { frames: Frame[]; touched: Map<number,
                     >
                         <span className="block text-(--text-muted)">f{f.frame}</span>
                         <span className="block text-foreground">{f.pageId >= 0 ? `p${f.pageId}` : "·"}</span>
-                        <span className="block text-[10.5px] text-(--text-muted)">
+                        <span className="block text-[14px] text-(--text-muted)">
                             {f.dirty ? "dirty" : f.pageId >= 0 ? "clean" : "empty"}
                             {v ? (v.hit ? " · hit" : " · miss") : ""}
                         </span>

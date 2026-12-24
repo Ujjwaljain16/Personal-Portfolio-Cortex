@@ -100,7 +100,7 @@ function WaitingNotice({ onGiveUp }: { onGiveUp: () => void }) {
               : "Taking longer than usual. You can keep waiting.";
 
     return (
-        <div role="status" className="flex items-center gap-2 text-(--text-secondary) text-[13px] font-mono">
+        <div role="status" className="flex items-center gap-2 text-(--text-secondary) text-[14px] font-mono">
             <Loader2 className="w-3 h-3 motion-safe:animate-spin" aria-hidden="true" />
             <span>{message}</span>
             <span aria-hidden="true" className="text-(--text-muted)">
@@ -181,7 +181,7 @@ export function AskInterface({ allowedLinks }: { allowedLinks: string[] }) {
     );
 
     return (
-        <div className="max-w-[46rem] flex flex-col h-full min-h-0">
+        <div className="flex flex-col h-full min-h-0">
             {/* Messages area */}
             <div
                 role="log"
@@ -195,18 +195,18 @@ export function AskInterface({ allowedLinks }: { allowedLinks: string[] }) {
                     messages.map((msg) =>
                         msg.role === "user" ? (
                             <div key={msg.id} className="flex justify-end">
-                                <div className="max-w-[85%] rounded-2xl rounded-br-md border border-(--border-default) bg-(--bg-surface-1) px-4 py-3 text-[15px] leading-relaxed text-foreground">
+                                <div className="max-w-[min(85%,40rem)] border border-(--border-default) bg-(--bg-surface-1) px-4 py-3 text-[15px] leading-relaxed text-foreground">
                                     <span className="sr-only">You: </span>
                                     {getMessageText(msg)}
                                 </div>
                             </div>
                         ) : (
                             <div key={msg.id}>
-                                <p className="mb-2 font-mono text-[11px] uppercase tracking-[0.14em] text-(--text-muted)" aria-hidden="true">
+                                <p className="mb-2 font-mono text-[14px] text-(--text-muted)" aria-hidden="true">
                                     Digital Ujjwal
                                 </p>
                                 <span className="sr-only">Digital Ujjwal: </span>
-                                <div className="text-[15.5px] leading-[1.7] text-(--text-secondary)">
+                                <div className="max-w-[44rem] text-[17px] leading-[1.6] text-(--text-secondary)">
                                     <Markdown variant="chat" allowedLinks={linkSet}>
                                         {linkBarePaths(getMessageText(msg), linkSet)}
                                     </Markdown>
@@ -232,7 +232,7 @@ export function AskInterface({ allowedLinks }: { allowedLinks: string[] }) {
             {askError && (
                 <div
                     role="alert"
-                    className="shrink-0 mb-3 flex flex-wrap items-center gap-3 rounded-xl border border-(--danger)/30 bg-(--danger)/5 px-4 py-3 text-[13.5px] text-foreground"
+                    className="shrink-0 mb-3 flex flex-wrap items-center gap-3 border border-(--danger)/30 bg-(--danger)/5 px-4 py-3 text-[13.5px] text-foreground"
                 >
                     <AlertTriangle className="w-4 h-4 text-(--danger) shrink-0" aria-hidden="true" />
                     <span className="flex-1 min-w-48">{askError.message}</span>
@@ -243,7 +243,7 @@ export function AskInterface({ allowedLinks }: { allowedLinks: string[] }) {
                                 setTimedOut(false);
                                 regenerate();
                             }}
-                            className="inline-flex items-center gap-1.5 rounded-full border border-(--border-hover) px-3 py-1.5 font-mono text-[12px] hover:border-(--text-muted) transition-colors"
+                            className="inline-flex items-center gap-1.5 border border-(--border-hover) px-3 py-1.5 font-mono text-[14px] hover:border-(--text-muted) transition-colors"
                         >
                             <RotateCcw className="w-3 h-3" aria-hidden="true" />
                             Retry
@@ -252,7 +252,7 @@ export function AskInterface({ allowedLinks }: { allowedLinks: string[] }) {
                     <button
                         type="button"
                         onClick={handleNewConversation}
-                        className="rounded-full border border-(--border-hover) px-3 py-1.5 font-mono text-[12px] hover:border-(--text-muted) transition-colors"
+                        className="border border-(--border-hover) px-3 py-1.5 font-mono text-[14px] hover:border-(--text-muted) transition-colors"
                     >
                         New conversation
                     </button>
@@ -277,7 +277,7 @@ export function AskInterface({ allowedLinks }: { allowedLinks: string[] }) {
                         aria-describedby={hintId}
                         disabled={isProcessing}
                         className={cn(
-                            "w-full resize-none rounded-2xl border border-(--border-default) bg-(--bg-surface-1) px-5 py-4 pr-16",
+                            "w-full resize-none border border-(--border-default) bg-(--bg-surface-1) px-5 py-4 pr-16",
                             "text-[15px] leading-relaxed text-foreground placeholder:text-(--text-muted)",
                             "focus-visible:outline-none focus-visible:border-(--border-hover) focus-visible:shadow-[0_0_0_4px_rgba(var(--glow-primary-rgb),0.12)] transition-[border-color,box-shadow]",
                             "disabled:opacity-60"
@@ -288,7 +288,7 @@ export function AskInterface({ allowedLinks }: { allowedLinks: string[] }) {
                         aria-label="Send question"
                         disabled={isProcessing || !input.trim()}
                         className={cn(
-                            "absolute right-3 bottom-3.5 grid h-9 w-9 place-items-center rounded-full transition-colors",
+                            "absolute right-3 bottom-3.5 grid h-9 w-9 place-items-center transition-colors",
                             input.trim() && !isProcessing
                                 ? "bg-(--text-primary) text-(--bg-primary) hover:opacity-90"
                                 : "bg-(--bg-surface-2) text-(--text-muted) cursor-not-allowed"
@@ -298,14 +298,14 @@ export function AskInterface({ allowedLinks }: { allowedLinks: string[] }) {
                     </button>
                 </form>
                 <div className="flex items-center justify-between mt-2 px-1 gap-3">
-                    <span id={hintId} className="text-[12px] text-(--text-muted) font-mono">
-                        Enter to send · Shift+Enter for newline · {input.length}/{MAX_QUESTION_CHARS}
+                    <span id={hintId} className="text-[14px] text-(--text-muted) font-mono">
+                        Enter sends, Shift+Enter adds a line. {input.length}/{MAX_QUESTION_CHARS}
                     </span>
                     {messages.length > 0 && (
                         <button
                             type="button"
                             onClick={handleNewConversation}
-                            className="text-[12px] text-(--text-secondary) font-mono hover:text-foreground underline decoration-(--border-hover) underline-offset-4"
+                            className="text-[14px] text-(--text-secondary) font-mono hover:text-foreground underline decoration-(--border-hover) underline-offset-4"
                         >
                             New conversation
                         </button>
@@ -336,7 +336,7 @@ function EmptyState({ onSelect }: { onSelect: (prompt: string) => void }) {
                         aria-selected={m.id === mode}
                         onClick={() => setMode(m.id)}
                         className={cn(
-                            "inline-flex min-h-9 items-center rounded-full border px-3.5 text-[13px] transition-colors",
+                            "inline-flex min-h-10 items-center border px-3.5 text-[14px] transition-colors",
                             m.id === mode
                                 ? "border-(--text-primary) bg-(--text-primary) text-(--bg-primary)"
                                 : "border-(--border-default) text-(--text-secondary) hover:border-(--border-hover) hover:text-foreground",
@@ -353,7 +353,7 @@ function EmptyState({ onSelect }: { onSelect: (prompt: string) => void }) {
                         type="button"
                         onClick={() => onSelect(prompt)}
                         className={cn(
-                            "group flex items-start justify-between gap-3 rounded-2xl border border-(--border-default) bg-(--bg-surface-1) px-4 py-3.5 text-left",
+                            "group flex items-start justify-between gap-3 border border-(--border-default) bg-(--bg-surface-1) px-4 py-3.5 text-left",
                             "text-[14px] leading-relaxed text-(--text-secondary) transition-colors hover:border-(--border-hover) hover:text-foreground",
                         )}
                     >
@@ -363,7 +363,7 @@ function EmptyState({ onSelect }: { onSelect: (prompt: string) => void }) {
                 ))}
             </div>
             {mode === "build" && (
-                <p className="mt-4 text-[13px] text-(--text-muted)">
+                <p className="mt-4 text-[14px] text-(--text-muted)">
                     These are problems I may not have solved. The answer says when it is reasoning rather than describing something I built.
                 </p>
             )}

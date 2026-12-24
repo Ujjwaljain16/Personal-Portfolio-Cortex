@@ -24,9 +24,8 @@ export default function InvestigationsPage() {
 
     return (
         <div className="pb-16">
-            <div className="max-w-[62rem] space-y-14">
+            <div className="page-stack">
                 <RecordsHeader
-                    kicker="Investigations"
                     title="Investigations"
                     facts={[
                         { label: "Investigations", value: investigations.length, note: `across ${projectCount} projects` },
@@ -35,7 +34,7 @@ export default function InvestigationsPage() {
                         {
                             label: "Rejected or inconclusive",
                             value: negative.length,
-                            note: `${rejected} rejected · ${negative.length - rejected} inconclusive`,
+                            note: `${rejected} rejected, ${negative.length - rejected} inconclusive`,
                         },
                     ]}
                 >

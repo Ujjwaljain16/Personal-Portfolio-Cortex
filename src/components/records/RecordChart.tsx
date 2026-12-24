@@ -34,7 +34,7 @@ function RefLines({ refs, max }: { refs?: { value: number }[]; max: number }) {
 function Legend({ refs }: { refs?: { value: number; label: string }[] }) {
     if (!refs?.length) return null;
     return (
-        <ul className="flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-(--text-secondary)">
+        <ul className="flex flex-wrap gap-x-4 gap-y-1 text-[14px] text-(--text-secondary)">
             {refs.map((r) => (
                 <li key={r.value} className="flex items-center gap-2">
                     <span aria-hidden="true" className="inline-block h-3 border-l border-dashed border-(--text-muted)" />
@@ -50,7 +50,7 @@ function Axis({ max, unit }: { max: number; unit: string }) {
     return (
         <div aria-hidden="true" className="grid sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-4">
             <span className="hidden sm:block" />
-            <div className="flex justify-between text-[11px] font-mono text-(--text-muted) border-t border-(--border-default) pt-1">
+            <div className="flex justify-between text-[14px] font-mono text-(--text-muted) border-t border-(--border-default) pt-1">
                 <span>0</span>
                 <span>
                     {max}
@@ -66,7 +66,7 @@ function Bars({ chart }: { chart: BarsChart }) {
         <ul className="space-y-3">
             {chart.rows.map((row) => (
                 <li key={row.label} className="grid gap-1 sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-4 sm:items-center">
-                    <span className="text-[13px] text-foreground">{row.label}</span>
+                    <span className="text-[14px] text-foreground">{row.label}</span>
                     <div className="space-y-1 min-w-0">
                         <div className="relative h-5 rounded bg-(--bg-surface-3)">
                             <span
@@ -76,7 +76,7 @@ function Bars({ chart }: { chart: BarsChart }) {
                             />
                             <RefLines refs={chart.refs} max={chart.max} />
                         </div>
-                        <div className="text-[12px] font-mono text-(--text-secondary) [overflow-wrap:anywhere]">
+                        <div className="text-[14px] font-mono text-(--text-secondary) [overflow-wrap:anywhere]">
                             <span className="text-foreground">{row.display}</span>
                             {row.tag && <span> · {row.tag}</span>}
                         </div>
@@ -92,7 +92,7 @@ function Ranges({ chart }: { chart: RangesChart }) {
         <ul className="space-y-3">
             {chart.rows.map((row) => (
                 <li key={row.label} className="grid gap-1 sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-4 sm:items-center">
-                    <span className="text-[13px] text-foreground">{row.label}</span>
+                    <span className="text-[14px] text-foreground">{row.label}</span>
                     <div className="space-y-1 min-w-0">
                         <div className="relative h-5 rounded bg-(--bg-surface-3)">
                             {chart.band && (
@@ -120,7 +120,7 @@ function Ranges({ chart }: { chart: RangesChart }) {
                                 />
                             ))}
                         </div>
-                        <div className="text-[12px] font-mono text-foreground">
+                        <div className="text-[14px] font-mono text-foreground">
                             {row.min.toFixed(2)}
                             {chart.unit} to {row.max.toFixed(2)}
                             {chart.unit}
@@ -132,22 +132,22 @@ function Ranges({ chart }: { chart: RangesChart }) {
     );
 }
 
-export function RecordChart({ chart, id }: { chart: Chart; id: string }) {
+export function RecordChart({ chart, id, heading: Heading = "h4" }: { chart: Chart; id: string; heading?: "h3" | "h4" }) {
     const legend = chart.kind === "ranges" && chart.band ? [{ value: -1, label: `Shaded band: ${chart.band.label}.` }] : [];
     const refs = [...(chart.refs ?? [])];
     return (
-        <figure aria-labelledby={`${id}-title`} className="space-y-3 rounded-lg border border-(--border-default) bg-(--bg-surface-1) p-4">
+        <figure aria-labelledby={`${id}-title`} className="space-y-3 border border-(--border-default) bg-(--bg-surface-1) p-4">
             <div>
-                <h4 id={`${id}-title`} className="text-[14px] font-medium text-foreground">
+                <Heading id={`${id}-title`} className="text-[14px] font-medium text-foreground">
                     {chart.title}
-                </h4>
-                <p className="mt-1 text-[13px] leading-relaxed text-(--text-secondary)">{chart.caption}</p>
+                </Heading>
+                <p className="mt-1 text-[14px] leading-relaxed text-(--text-secondary)">{chart.caption}</p>
             </div>
             {chart.kind === "bars" ? <Bars chart={chart} /> : <Ranges chart={chart} />}
             <Axis max={chart.max} unit={chart.unit} />
             <Legend refs={refs} />
-            {legend.length > 0 && <p className="text-[12px] text-(--text-secondary)">{legend[0].label}</p>}
-            <figcaption className="text-[11px] font-mono leading-relaxed text-(--text-muted)">Source: {chart.source}</figcaption>
+            {legend.length > 0 && <p className="text-[14px] text-(--text-secondary)">{legend[0].label}</p>}
+            <figcaption className="text-[14px] font-mono leading-relaxed text-(--text-muted)">Source: {chart.source}</figcaption>
         </figure>
     );
 }

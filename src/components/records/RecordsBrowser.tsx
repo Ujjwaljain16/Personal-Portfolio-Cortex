@@ -20,14 +20,14 @@ function FilterSelect({
     const id = useId();
     return (
         <div className="flex items-center gap-2">
-            <label htmlFor={id} className="font-mono text-[11px] uppercase tracking-[0.12em] text-(--text-muted)">
+            <label htmlFor={id} className="font-mono text-[14px] text-(--text-muted)">
                 {label}
             </label>
             <select
                 id={id}
                 value={value}
                 onChange={(e) => onChange(e.target.value)}
-                className="min-h-9 max-w-[14rem] rounded-full border border-(--border-default) bg-(--bg-primary) px-3 text-[13px] text-foreground hover:border-(--border-hover) transition-colors"
+                className="min-h-10 max-w-[14rem] border border-(--border-default) bg-(--bg-primary) px-3 text-[14px] text-foreground hover:border-(--border-hover) transition-colors"
             >
                 <option value={ALL}>All</option>
                 {options.map((o) => (
@@ -47,7 +47,7 @@ function Chip({ pressed, onClick, children }: { pressed: boolean; onClick: () =>
             aria-pressed={pressed}
             onClick={onClick}
             className={cn(
-                "inline-flex min-h-9 items-center gap-2 rounded-full border px-3.5 text-[13px] transition-colors",
+                "inline-flex min-h-10 items-center gap-2 border px-3.5 text-[14px] transition-colors",
                 pressed
                     ? "border-(--text-primary) bg-(--text-primary) text-(--bg-primary)"
                     : "border-(--border-default) text-(--text-secondary) hover:border-(--border-hover) hover:text-foreground",
@@ -112,8 +112,8 @@ export function RecordsBrowser({ records }: { records: RecordListItem[] }) {
     };
 
     return (
-        <div className="space-y-8">
-            <form role="search" aria-label="Filter records" className="space-y-4" onSubmit={(e) => e.preventDefault()}>
+        <div className="split is-small">
+            <form role="search" aria-label="Filter records" className="split-label space-y-5" onSubmit={(e) => e.preventDefault()}>
                 <div className="flex flex-wrap gap-2" role="group" aria-label="Outcome">
                     <Chip
                         pressed={outcome === ALL && !featuredOnly}
@@ -122,14 +122,14 @@ export function RecordsBrowser({ records }: { records: RecordListItem[] }) {
                             setFeaturedOnly(false);
                         }}
                     >
-                        All <span className="font-mono text-[11px] opacity-70">{records.length}</span>
+                        All <span className="font-mono text-[14px] opacity-90">{records.length}</span>
                     </Chip>
                     <Chip pressed={featuredOnly} onClick={() => setFeaturedOnly((v) => !v)}>
-                        Featured <span className="font-mono text-[11px] opacity-70">{options.featured}</span>
+                        Featured <span className="font-mono text-[14px] opacity-90">{options.featured}</span>
                     </Chip>
                     {options.outcomes.map((o) => (
                         <Chip key={o.value} pressed={outcome === o.value} onClick={() => setOutcome(outcome === o.value ? ALL : o.value)}>
-                            {cap(o.value)} <span className="font-mono text-[11px] opacity-70">{o.count}</span>
+                            {cap(o.value)} <span className="font-mono text-[14px] opacity-90">{o.count}</span>
                         </Chip>
                     ))}
                 </div>
@@ -147,13 +147,14 @@ export function RecordsBrowser({ records }: { records: RecordListItem[] }) {
                 </div>
             </form>
 
+            <div className="split-body">
             <div className="flex items-center justify-between gap-4 border-b border-(--border-default) pb-3">
-                <p role="status" className="font-mono text-[12px] text-(--text-muted)">
+                <p role="status" className="font-mono text-[14px] text-(--text-muted)">
                     Showing {visible.length} of {records.length}
-                    {!filtered && " · featured first, then newest"}
+                    {!filtered && ", featured first, then newest"}
                 </p>
                 {filtered && (
-                    <button type="button" onClick={reset} className="font-mono text-[12px] text-(--accent-primary) hover:underline">
+                    <button type="button" onClick={reset} className="font-mono text-[14px] text-(--accent-primary) hover:underline">
                         Clear filters
                     </button>
                 )}
@@ -168,6 +169,7 @@ export function RecordsBrowser({ records }: { records: RecordListItem[] }) {
                     ))}
                 </ol>
             )}
+            </div>
         </div>
     );
 }

@@ -13,14 +13,14 @@ import { charts } from "@/data/charts";
  * `className` (coloured text) is kept for the few places that still print the label alone.
  */
 export const OUTCOME: Record<string, { label: string; className: string; dot: string }> = {
-    adopted: { label: "ADOPTED", className: "text-(--success)", dot: "bg-(--accent-teal)" },
-    partial: { label: "PARTIAL", className: "text-(--warning)", dot: "bg-(--warning)" },
-    superseded: { label: "SUPERSEDED", className: "text-(--accent-primary)", dot: "bg-(--accent-primary)" },
-    reverted: { label: "REVERTED", className: "text-(--danger)", dot: "bg-(--danger)" },
-    abandoned: { label: "ABANDONED", className: "text-(--danger)", dot: "bg-(--danger)" },
-    rejected: { label: "REJECTED", className: "text-(--danger)", dot: "bg-(--danger)" },
-    confirmed: { label: "CONFIRMED", className: "text-(--success)", dot: "bg-(--accent-teal)" },
-    inconclusive: { label: "INCONCLUSIVE", className: "text-(--warning)", dot: "bg-(--warning)" },
+    adopted: { label: "Adopted", className: "text-(--success)", dot: "bg-(--accent-teal)" },
+    partial: { label: "Partial", className: "text-(--warning)", dot: "bg-(--warning)" },
+    superseded: { label: "Superseded", className: "text-(--accent-primary)", dot: "bg-(--accent-primary)" },
+    reverted: { label: "Reverted", className: "text-(--danger)", dot: "bg-(--danger)" },
+    abandoned: { label: "Abandoned", className: "text-(--danger)", dot: "bg-(--danger)" },
+    rejected: { label: "Rejected", className: "text-(--danger)", dot: "bg-(--danger)" },
+    confirmed: { label: "Confirmed", className: "text-(--success)", dot: "bg-(--accent-teal)" },
+    inconclusive: { label: "Inconclusive", className: "text-(--warning)", dot: "bg-(--warning)" },
 };
 
 export function outcomeOf(record: EngineeringRecord) {
@@ -31,8 +31,8 @@ export function outcomeOf(record: EngineeringRecord) {
 export function OutcomeLabel({ record, className }: { record: EngineeringRecord; className?: string }) {
     const outcome = outcomeOf(record);
     return (
-        <span className={cn("inline-flex items-center gap-2 font-mono text-[11px] tracking-[0.12em] text-(--text-secondary)", className)}>
-            <span className={cn("h-1.5 w-1.5 rounded-full", outcome.dot)} aria-hidden="true" />
+        <span className={cn("inline-flex items-center gap-2 font-mono text-[14px] text-(--text-secondary)", className)}>
+            <span className={cn("h-2 w-2", outcome.dot)} aria-hidden="true" />
             {outcome.label}
         </span>
     );
@@ -82,7 +82,7 @@ export function RecordCard({ record }: { record: EngineeringRecord }) {
             <details className="record-details group/record">
                 <summary className="record-summary">
                     <div className="min-w-0 space-y-1.5">
-                        <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-[11.5px] text-(--text-muted)">
+                        <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-[14px] text-(--text-muted)">
                             <span>{record.project}</span>
                             <span aria-hidden="true">·</span>
                             <time dateTime={record.date}>{formatDate(record.date)}</time>
@@ -137,7 +137,7 @@ export function RecordCard({ record }: { record: EngineeringRecord }) {
                                             <div key={n.label}>
                                                 <dt>
                                                     {n.label}
-                                                    <span className="mt-0.5 block font-mono text-[11px] text-(--text-muted) break-all">{n.source}</span>
+                                                    <span className="mt-0.5 block font-mono text-[14px] text-(--text-muted) break-all">{n.source}</span>
                                                 </dt>
                                                 <dd>{n.value}</dd>
                                             </div>
@@ -170,7 +170,7 @@ export function RecordCard({ record }: { record: EngineeringRecord }) {
                                 return (
                                     <li key={`${e.type}-${e.label}-${e.note.slice(0, 20)}`} className="space-y-1.5">
                                         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                                            <span className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-(--text-muted)">
+                                            <span className="font-mono text-[14px] text-(--text-muted)">
                                                 {EVIDENCE_LABEL[e.type]}
                                             </span>
                                             {e.href ? (
@@ -179,7 +179,7 @@ export function RecordCard({ record }: { record: EngineeringRecord }) {
                                                     <span className="min-w-0 break-all">{e.label}</span>
                                                 </a>
                                             ) : (
-                                                <span className="font-mono text-[12px] text-foreground break-all">{e.label}</span>
+                                                <span className="font-mono text-[14px] text-foreground break-all">{e.label}</span>
                                             )}
                                         </div>
                                         <p className="text-[14px] leading-relaxed">{e.note}</p>
@@ -191,13 +191,13 @@ export function RecordCard({ record }: { record: EngineeringRecord }) {
 
                     <Field label="How it was checked">
                         <p>{record.verification}</p>
-                        <p className="mt-2 font-mono text-[11.5px] leading-relaxed text-(--text-muted)">
+                        <p className="mt-2 font-mono text-[14px] leading-relaxed text-(--text-muted)">
                             {record.provenance === "recorded"
                                 ? "Recorded at the time (a document or commit message states it)"
                                 : "Reconstructed from code and history"}
-                            {" · "}
+                            {"; "}
                             {record.rationaleSource === "stated" ? "reasons are stated in the repository" : "reasons are inferred"}
-                            {" · "}
+                            {". "}
                             {record.dateSource}
                         </p>
                     </Field>

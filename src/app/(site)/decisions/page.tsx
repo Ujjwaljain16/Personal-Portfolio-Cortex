@@ -25,9 +25,8 @@ export default function DecisionsPage() {
 
     return (
         <div className="pb-16">
-            <div className="max-w-[62rem] space-y-14">
+            <div className="page-stack">
                 <RecordsHeader
-                    kicker="Decisions"
                     title="Decisions"
                     facts={[
                         { label: "Decisions", value: decisions.length, note: `across ${projectCount} projects` },
@@ -35,7 +34,7 @@ export default function DecisionsPage() {
                         {
                             label: "Not simply adopted",
                             value: notAdopted.length,
-                            note: [...byStatus.entries()].map(([s, n]) => `${n} ${s}`).join(" · "),
+                            note: [...byStatus.entries()].map(([s, n]) => `${n} ${s}`).join(", "),
                         },
                         { label: "Recorded at the time", value: recorded, note: `${decisions.length - recorded} reconstructed from history` },
                     ]}

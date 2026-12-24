@@ -11,10 +11,10 @@ export function ActivityFeed({ items }: { items: ActivityItem[] | null }) {
                 <ul className="activity-list">
                     {items.map((item) => (
                         <li key={item.id}>
-                            <time dateTime={item.date} className="font-mono text-[12px] text-(--text-muted)">
+                            <time dateTime={item.date} className="font-mono text-[14px] text-(--text-muted)">
                                 {formatDate(item.date)}
                             </time>
-                            <span className="min-w-0 truncate font-mono text-[12.5px] text-(--text-secondary)">{item.repo}</span>
+                            <span className="min-w-0 truncate font-mono text-[14px] text-(--text-secondary)">{item.repo}</span>
                             <a
                                 href={item.url}
                                 target="_blank"
@@ -23,7 +23,7 @@ export function ActivityFeed({ items }: { items: ActivityItem[] | null }) {
                             >
                                 {item.text}
                                 {item.count && item.count > 1 && (
-                                    <span className="ml-2 font-mono text-[12px] text-(--text-muted)" aria-label={`${item.count} times`}>
+                                    <span className="ml-2 font-mono text-[14px] text-(--text-muted)" aria-label={`${item.count} times`}>
                                         ×{item.count}
                                     </span>
                                 )}
@@ -33,7 +33,7 @@ export function ActivityFeed({ items }: { items: ActivityItem[] | null }) {
                 </ul>
             )}
 
-            <p className="mt-6 text-[13px] text-(--text-muted)">
+            <p className="mt-6 text-[14px] text-(--text-muted)">
                 From GitHub&apos;s public events for{" "}
                 <a
                     href="https://github.com/Ujjwaljain16"

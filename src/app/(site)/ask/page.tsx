@@ -29,17 +29,16 @@ export default function AskPage() {
     ];
 
     return (
-        <div className="h-full min-h-0 grid gap-10 xl:grid-cols-[minmax(0,46rem)_18rem] xl:gap-14">
+        <div className="h-full min-h-0 grid gap-10 xl:grid-cols-[minmax(0,1fr)_19rem] xl:gap-20">
             <div className="flex h-full min-h-0 flex-col">
                 <header className="mb-6 shrink-0 space-y-3 pt-2">
-                    <p className="font-mono text-[12px] uppercase tracking-[0.14em] text-(--text-muted)">Ask · Digital Ujjwal</p>
-                    <h1 className="text-[2rem] leading-[1.1] md:text-[2.5rem] font-semibold tracking-[-0.03em] text-foreground">Ask me anything</h1>
-                    <p className="text-[15.5px] md:text-[16.5px] leading-[1.6] text-(--text-secondary)">
+                    <h1 className="page-title">Ask me anything</h1>
+                    <p className="max-w-[42em] text-[18px] leading-[1.55] text-(--text-secondary)">
                         Talk to an AI version of me, built from my checked engineering record: what I&apos;ve built, why I made the calls I
                         made, what went wrong, and how I&apos;d approach problems I haven&apos;t solved yet.
                     </p>
                     {/* The side panel carries the full disclosure on wide screens; this is its short form everywhere else. */}
-                    <p className="font-mono text-[11.5px] text-(--text-muted) xl:hidden">An AI version of me, not me · it can be wrong</p>
+                    <p className="text-[15px] text-(--text-muted) xl:hidden">An AI version of me, not me. It can be wrong.</p>
                 </header>
                 <div className="flex-1 min-h-0">
                     <AskInterface allowedLinks={validLinkPaths()} />
@@ -47,22 +46,22 @@ export default function AskPage() {
             </div>
 
             <aside aria-label="About Digital Ujjwal" className="hidden xl:block pt-2">
-                <div className="space-y-8 rounded-3xl bg-(--bg-surface-1) p-7">
+                <div className="space-y-8 border-l border-(--border-default) pl-8">
                     <section className="space-y-2.5">
-                        <h2 className="font-mono text-[11px] uppercase tracking-[0.14em] text-(--text-muted)">What this is</h2>
-                        <p className="text-[14px] leading-relaxed text-(--text-secondary)">
+                        <h2 className="text-[15px] text-(--text-muted)">What this is</h2>
+                        <p className="text-[15px] leading-relaxed text-(--text-secondary)">
                             An AI version of me, built from this site&apos;s checked record. It speaks as me, but it isn&apos;t me, and it
                             can be wrong.
                         </p>
                     </section>
 
                     <section className="space-y-4">
-                        <h2 className="font-mono text-[11px] uppercase tracking-[0.14em] text-(--text-muted)">What it knows</h2>
+                        <h2 className="text-[15px] text-(--text-muted)">What it knows</h2>
                         <dl className="grid grid-cols-2 gap-x-4 gap-y-5">
                             {knows.map((k) => (
                                 <div key={k.label} className="flex flex-col">
                                     {/* Label first in the markup, number shown first. */}
-                                    <dt className="order-2 mt-1.5 text-[12.5px] leading-snug text-(--text-muted)">
+                                    <dt className="order-2 mt-1.5 text-[15px] leading-snug text-(--text-muted)">
                                         <Link href={k.href} className="hover:text-foreground transition-colors">
                                             {k.label}
                                         </Link>
@@ -74,11 +73,11 @@ export default function AskPage() {
                     </section>
 
                     <section className="space-y-3">
-                        <h2 className="font-mono text-[11px] uppercase tracking-[0.14em] text-(--text-muted)">Reading an answer</h2>
+                        <h2 className="text-[15px] text-(--text-muted)">Reading an answer</h2>
                         <ul className="space-y-2.5">
                             {KINDS.map((k) => (
-                                <li key={k.label} className="flex items-start gap-2.5 text-[13px] leading-snug text-(--text-secondary)">
-                                    <span className={`mt-[6px] h-1.5 w-1.5 shrink-0 rounded-full ${k.dot}`} aria-hidden="true" />
+                                <li key={k.label} className="flex items-start gap-2.5 text-[15px] leading-snug text-(--text-secondary)">
+                                    <span className={`mt-[6px] h-2 w-2 shrink-0 ${k.dot}`} aria-hidden="true" />
                                     <span>
                                         <span className="text-foreground">{k.label}</span> {k.text}
                                     </span>
@@ -89,7 +88,7 @@ export default function AskPage() {
 
                     <a
                         href="mailto:jainujjwal1609@gmail.com"
-                        className="inline-flex text-[13.5px] text-foreground underline decoration-(--border-hover) underline-offset-4 hover:decoration-(--accent-primary)"
+                        className="inline-flex text-[15px] text-foreground underline decoration-(--border-hover) underline-offset-4 hover:decoration-(--accent-primary)"
                     >
                         Talk to the real me
                     </a>

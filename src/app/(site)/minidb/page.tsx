@@ -17,9 +17,8 @@ export default function MiniDBPage() {
     const commitUrl = `https://github.com/Ujjwaljain16/MiniDB/commit/${MINIDB_ENGINE.commit}`;
     return (
         <div className="pb-16">
-            <div className="max-w-[62rem] space-y-12">
+            <div className="page-stack">
                 <RecordsHeader
-                    kicker="Live demo"
                     title="MiniDB in your browser"
                     facts={[
                         {
@@ -54,15 +53,15 @@ export default function MiniDBPage() {
                     <h2 className="text-[17px] font-semibold text-foreground">What it supports</h2>
                     <ul className="list-disc space-y-1.5 pl-5">
                         <li>
-                            <code className="font-mono text-foreground">CREATE TABLE</code>, <code className="font-mono text-foreground">CREATE INDEX</code>,{" "}
-                            <code className="font-mono text-foreground">INSERT</code>, <code className="font-mono text-foreground">DELETE</code>,{" "}
-                            <code className="font-mono text-foreground">ANALYZE</code>, <code className="font-mono text-foreground">EXPLAIN [ANALYZE]</code>{" "}
-                            and <code className="font-mono text-foreground">SHOW BUFFER_POOL</code> / <code className="font-mono text-foreground">WAL</code>.
+                            <code className="font-code text-foreground">CREATE TABLE</code>, <code className="font-code text-foreground">CREATE INDEX</code>,{" "}
+                            <code className="font-code text-foreground">INSERT</code>, <code className="font-code text-foreground">DELETE</code>,{" "}
+                            <code className="font-code text-foreground">ANALYZE</code>, <code className="font-code text-foreground">EXPLAIN [ANALYZE]</code>{" "}
+                            and <code className="font-code text-foreground">SHOW BUFFER_POOL</code> / <code className="font-code text-foreground">WAL</code>.
                         </li>
                         <li>
-                            <code className="font-mono text-foreground">SELECT</code> with column lists, <code className="font-mono text-foreground">WHERE</code>{" "}
-                            (comparisons with AND / OR), inner <code className="font-mono text-foreground">JOIN … ON</code> and{" "}
-                            <code className="font-mono text-foreground">LIMIT</code>. Column types: INT, BIGINT, FLOAT, BOOL, VARCHAR.
+                            <code className="font-code text-foreground">SELECT</code> with column lists, <code className="font-code text-foreground">WHERE</code>{" "}
+                            (comparisons with AND / OR), inner <code className="font-code text-foreground">JOIN … ON</code> and{" "}
+                            <code className="font-code text-foreground">LIMIT</code>. Column types: INT, BIGINT, FLOAT, BOOL, VARCHAR.
                         </li>
                         <li>
                             Not supported, and rejected with an error rather than ignored: ORDER BY, GROUP BY, aggregates, DISTINCT, OFFSET, UPDATE, outer
