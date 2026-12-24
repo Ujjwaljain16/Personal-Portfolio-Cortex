@@ -388,7 +388,7 @@ export const records: EngineeringRecord[] = [
                 "note": "Line 77: after ERROR the server half-closes, then reads and discards for at most one second and 64 KiB."
             }
         ],
-        "verification": "Checked by reading server.go, SPEC.md section 9 and the tests; go test -count=1 ./internal/server passes. On attribution: all 41 commits are authored by Ujjwaljain16 and none carries a Co-Authored-By trailer. The repository can't show whether the specification and docs were AI-assisted."
+        "verification": "Checked by reading server.go, SPEC.md section 9 and the tests; go test -count=1 ./internal/server passes. On attribution: I used an AI assistant for the code, the specification and the docs. All 41 commits are authored by Ujjwaljain16, and none carries a Co-Authored-By trailer."
     },
     {
         "id": "superset-catalog-self-reference-fail-closed",
@@ -2469,7 +2469,7 @@ export const records: EngineeringRecord[] = [
                 "note": "Lines 68 and 90: ERROR rather than a clean end of stream after the RESPONSE; size taken from the open file."
             }
         ],
-        "verification": "Checked by reading fault_test.go, SPEC.md 5.7 and 11.4 and docs/ARCHITECTURE.md; go test -count=1 ./internal/server passes. On attribution: all 41 commits are authored by Ujjwaljain16 and none carries a Co-Authored-By trailer. The repository can't show whether the specification and docs were AI-assisted."
+        "verification": "Checked by reading fault_test.go, SPEC.md 5.7 and 11.4 and docs/ARCHITECTURE.md; go test -count=1 ./internal/server passes. On attribution: I used an AI assistant for the code, the specification and the docs. All 41 commits are authored by Ujjwaljain16, and none carries a Co-Authored-By trailer."
     },
     {
         "id": "superset-async-cache-key-hash-normalisation-closed",
