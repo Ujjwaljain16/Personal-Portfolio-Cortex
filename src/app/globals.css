@@ -1,113 +1,125 @@
 @import "tailwindcss";
 
 /* ============================================
-   CORTEX SYSTEM - DESIGN TOKENS
+   DESIGN TOKENS
+   Light is the main edition; html.dark is the night one.
    ============================================ */
 
 :root {
-  /* Core Backgrounds */
-  --bg-primary: #090D12;
-  --bg-surface-1: #111923;
-  --bg-surface-2: #16202B;
-  --bg-surface-3: #1C2733;
+  color-scheme: light;
 
-  /* Accents */
-  --accent-primary: #63A5FF;
-  --accent-secondary: #8BE9FD;
+  --bg-primary: #F8F7F3;
+  --bg-surface-1: #FFFFFF;
+  --bg-surface-2: #EFEEE8;
+  --bg-surface-3: #E5E4DC;
+
+  --text-primary: #181918;
+  --text-secondary: #4E4F4B;
+  --text-muted: #60615D;
+  /* Decorative only; not for readable text. */
+  --text-disabled: #93948E;
+
+  --border-default: #DCDDD5;
+  --border-hover: #B4B5AC;
+  --border-active: #8B8C85;
+  --border-strong: #8B8C85;
+
+  --accent-primary: #343FC4;
+  --accent-secondary: #343FC4;
   --accent: var(--accent-primary);
-  /* Second accent: measured numbers and "verified" signals. */
-  --accent-teal: #2DD4BF;
-  --glow-teal-rgb: 45, 212, 191;
-  --danger: #FF6B6B;
-  --success: #50FA7B;
-  --warning: #FFB86C;
+  /* Measured and confirmed. */
+  --accent-teal: #176451;
+  --danger: #A8372A;
+  --success: #176451;
+  --warning: #855E0B;
+  --glow-primary-rgb: 52, 63, 196;
 
-  /* Borders */
-  --border-default: #222D39;
-  --border-hover: #2E3B49;
-  --border-active: #3A4450;
-  --border-strong: #3A4450;
+  /* Project identities: the colour, and the text that sits on it. */
+  --c-fuze: #343FC4;
+  --c-campussync: #D9856D;
+  --c-campusslot: #D9A52E;
+  --c-warrant: #176451;
+  --c-sse-observatory: #CF819C;
+  --c-minidb: #561E33;
+  --on-dark: #FFFFFF;
+  --on-light: #181918;
+  --wash: 13%;
 
-  /* Text */
-  --text-primary: #E8EDF4;
-  --text-secondary: #A3ADBB;
-  /* >= 5.3:1 on every dark surface (was #6B7280 at 3.3:1). */
-  --text-muted: #8B95A5;
-  /* Disabled/decorative only; not for readable text. */
-  --text-disabled: #6B7280;
-
-  /* Spacing (8px grid) */
+  /* Layout: one outer margin for everything, wide enough to hold the thinnest band beside the text. */
+  --gutter: max(22px, 6vw, calc((100vw - 1600px) / 2));
+  /* Width of the title column. Content everywhere starts just after it. */
+  --rail: calc((100vw - 2 * var(--gutter)) * 0.29);
   --space-1: 8px;
   --space-2: 16px;
   --space-3: 24px;
   --space-4: 32px;
   --space-5: 40px;
   --space-6: 48px;
+  --header: 64px;
+  --section: clamp(80px, 10vw, 160px);
 
-  /* Fonts */
-  --font-sans: var(--font-geist-sans), system-ui, sans-serif;
-  --font-mono: var(--font-jetbrains-mono), ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  /* Corners are square; Tailwind's radius utilities read these. */
+  --radius-md: 2px;
+  --radius-lg: 2px;
+  --radius-xl: 2px;
+  --radius-2xl: 2px;
+  --radius-3xl: 2px;
 
-  /* Motion */
-  --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
-  --transition-base: 200ms cubic-bezier(0.4, 0, 0.2, 1);
-  --transition-smooth: 300ms cubic-bezier(0.16, 1, 0.3, 1);
-
-  /* Glow colors */
-  --glow-primary-rgb: 99, 165, 255;
-  --glow-success-rgb: 80, 250, 123;
-  --glow-accent-rgb: 139, 233, 253;
-
-  /* Layout */
-  --sidebar-width: 240px;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --transition-fast: 130ms var(--ease);
+  --transition-base: 200ms var(--ease);
+  --transition-smooth: 350ms var(--ease);
 }
 
-/* ── Light Theme ─────────────────────────── */
-html.light {
-  --bg-primary: #F8F9FB;
-  --bg-surface-1: #FFFFFF;
-  --bg-surface-2: #F0F1F4;
-  --bg-surface-3: #E5E7EB;
+html.dark {
+  color-scheme: dark;
 
-  /* Darkened so accent text reaches >= 4.6:1 on every light surface. */
-  --accent-primary: #3462BF;
-  --accent-secondary: #1E6F77;
-  --accent-teal: #0F766E;
-  --glow-teal-rgb: 15, 118, 110;
-  --danger: #B43838;
-  --success: #187637;
-  --warning: #8C5A07;
+  --bg-primary: #181916;
+  --bg-surface-1: #21221E;
+  --bg-surface-2: #2A2B27;
+  --bg-surface-3: #34352F;
 
-  --border-default: #D1D5DB;
-  --border-hover: #B0B8C4;
-  --border-active: #9CA3AF;
-  --border-strong: #9CA3AF;
+  --text-primary: #EDEBE3;
+  --text-secondary: #C1C0B7;
+  --text-muted: #A09F96;
+  --text-disabled: #6F6F68;
 
-  --text-primary: #111827;
-  --text-secondary: #4B5563;
-  --text-muted: #566070;
-  --text-disabled: #8A93A3;
+  --border-default: #383933;
+  --border-hover: #55564E;
+  --border-active: #74756C;
+  --border-strong: #74756C;
 
-  --glow-primary-rgb: 59, 111, 217;
-  --glow-success-rgb: 34, 169, 78;
-  --glow-accent-rgb: 45, 168, 181;
+  --accent-primary: #A9B0FF;
+  --accent-secondary: #A9B0FF;
+  --accent-teal: #74C4AC;
+  --danger: #F09A8A;
+  --success: #74C4AC;
+  --warning: #E3B95A;
+  --glow-primary-rgb: 169, 176, 255;
+
+  --c-fuze: #5560DB;
+  --c-campussync: #D68B75;
+  --c-campusslot: #D3A540;
+  --c-warrant: #237963;
+  --c-sse-observatory: #CC87A0;
+  --c-minidb: #6B2A42;
+  --wash: 22%;
 }
 
 @theme inline {
   --color-background: var(--bg-primary);
   --color-foreground: var(--text-primary);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-jetbrains-mono);
+  --font-sans: var(--font-archivo);
+  --font-mono: var(--font-archivo);
 }
 
-/* next/font puts its font variables on <body>, so the tokens built from them are declared there too. At :root they
-   would refer to variables that do not exist yet, resolve to nothing, and every var(--font-mono) would fall back to
-   the sans default. */
+/* next/font puts its variables on <body>, so the stacks built from them are declared there too. Labels and numbers use
+   the main typeface; --font-code is only for code. */
 body {
-  --font-sans: var(--font-geist-sans), system-ui, sans-serif;
-  --font-mono: var(--font-jetbrains-mono), ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --font-sans: var(--font-archivo), system-ui, sans-serif;
+  --font-mono: var(--font-archivo), system-ui, sans-serif;
+  --font-code: var(--font-jetbrains-mono), ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 }
-
 /* ============================================
    BASE STYLES
    ============================================ */
@@ -131,78 +143,13 @@ body {
   background: var(--bg-primary);
   color: var(--text-primary);
   font-family: var(--font-sans);
-  font-size: 14px;
-  line-height: 1.5;
-}
-
-/* Subtle noise texture overlay */
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
-  opacity: 0.02;
-  pointer-events: none;
-  z-index: 9999;
-}
-
-/* ============================================
-   TYPOGRAPHY SYSTEM
-   ============================================ */
-
-.text-header {
-  font-size: 20px;
-  font-weight: 500;
-  letter-spacing: -0.02em;
-}
-
-.text-label {
-  font-size: 12px;
-  font-weight: 500;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--text-muted);
-}
-
-.text-body {
-  font-size: 14px;
-  font-weight: 400;
-}
-
-.text-mono {
-  font-family: var(--font-mono);
+  font-size: 17px;
+  line-height: 1.55;
 }
 
 /* ============================================
    SURFACE COMPONENTS
    ============================================ */
-
-.surface-1 {
-  background: var(--bg-surface-1);
-  border: 1px solid var(--border-default);
-  border-radius: 12px;
-}
-
-.surface-2 {
-  background: var(--bg-surface-2);
-  border: 1px solid var(--border-default);
-  border-radius: 12px;
-}
-
-.surface-3 {
-  background: var(--bg-surface-3);
-  border: 1px solid var(--border-default);
-  border-radius: 12px;
-}
-
-/* Glow effect for active states */
-.glow-primary {
-  box-shadow: 0 0 20px rgba(79, 140, 255, 0.15);
-}
-
-.glow-success {
-  box-shadow: 0 0 20px rgba(80, 250, 123, 0.15);
-}
 
 /* Focus ring utility */
 .focus-ring:focus-visible {
@@ -210,47 +157,13 @@ body::before {
   outline-offset: 2px;
 }
 
-.surface-interactive {
-  transition: border-color var(--transition-fast), transform var(--transition-fast);
-}
-
-.surface-interactive:hover {
-  border-color: var(--border-hover);
-}
-
 /* ============================================
    LAYOUT UTILITIES
    ============================================ */
 
-.app-grid {
-  display: grid;
-  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
-  min-height: 100vh;
-  min-height: 100dvh;
-}
-
-.sidebar {
-  background: var(--bg-primary);
-  border-right: 1px solid var(--border-default);
-  position: sticky;
-  top: 0;
-  align-self: start;
-  height: 100vh;
-  height: 100dvh;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-}
-
 .main-panel {
   min-width: 0;
   padding: var(--space-4);
-}
-
-/* Keep page content readable on very wide screens. */
-.main-panel > * {
-  max-width: 72rem;
-  margin-inline: auto;
 }
 
 /* Custom scrollbar */
@@ -272,118 +185,6 @@ body::before {
 }
 
 /* ============================================
-   BADGE SYSTEM
-   ============================================ */
-
-.badge {
-  font-size: 10px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  padding: 2px 8px;
-  border-radius: 4px;
-}
-
-.badge-success {
-  background: rgba(80, 250, 123, 0.15);
-  color: var(--success);
-}
-
-.badge-danger {
-  background: rgba(255, 107, 107, 0.15);
-  color: var(--danger);
-}
-
-.badge-info {
-  background: rgba(79, 140, 255, 0.15);
-  color: var(--accent-primary);
-}
-
-.badge-warning {
-  background: rgba(255, 184, 108, 0.15);
-  color: var(--warning);
-}
-
-/* ============================================
-   NAVIGATION STYLES (sidebar and mobile menu)
-   ============================================ */
-
-/* Sidebar and mobile menu links: mono paths, muted until hovered; the current page gets a quiet surface and a thin
-   accent rule (see the active ::before below), not a coloured fill. */
-.nav-item {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  min-height: 2.5rem;
-  padding: 0 0.85rem;
-  margin: 0 0.75rem;
-  border-radius: 10px;
-  color: var(--text-muted);
-  font-family: var(--font-mono);
-  font-size: 13px;
-  transition: color var(--transition-fast), background var(--transition-fast);
-  text-decoration: none;
-}
-
-.nav-item svg {
-  color: var(--text-muted);
-  transition: color var(--transition-fast);
-}
-
-.nav-item:hover {
-  color: var(--text-primary);
-}
-
-.nav-item:hover svg {
-  color: var(--text-secondary);
-}
-
-.nav-item.active {
-  background: var(--bg-surface-1);
-  color: var(--text-primary);
-}
-
-.nav-item.active svg {
-  color: var(--accent-primary);
-}
-
-/* ============================================
-   LOG CONSOLE STYLES
-   ============================================ */
-
-.log-entry {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  padding: 4px 0;
-  display: flex;
-  gap: var(--space-2);
-}
-
-.log-timestamp {
-  color: var(--text-muted);
-  min-width: 80px;
-}
-
-.log-level-info { color: var(--accent-primary); }
-.log-level-warn { color: var(--warning); }
-.log-level-error { color: var(--danger); }
-.log-level-success { color: var(--success); }
-
-/* Log fade mask */
-.log-fade-mask {
-  mask-image: linear-gradient(to bottom, transparent 0%, black 15%, black 100%);
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 15%, black 100%);
-}
-
-/* ============================================
-   MOBILE TOP BAR
-   ============================================ */
-
-.mobile-topbar {
-  display: none;
-}
-
-/* ============================================
    RESPONSIVE
    The mobile top bar is the FIRST child of .app-grid, so it lands in the
    first (auto) row and sticks while the document scrolls under it.
@@ -392,31 +193,7 @@ body::before {
 @media (max-width: 768px) {
   /* Keeps in-page anchors from landing under the sticky top bar. */
   html {
-    scroll-padding-top: 4rem;
-  }
-
-  .app-grid {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto 1fr;
-  }
-
-  .sidebar {
-    display: none;
-  }
-
-  .mobile-topbar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 4px 8px 4px 16px;
-    padding-top: max(4px, env(safe-area-inset-top));
-    padding-left: max(16px, env(safe-area-inset-left));
-    padding-right: max(8px, env(safe-area-inset-right));
-    background: var(--bg-surface-1);
-    border-bottom: 1px solid var(--border-default);
-    position: sticky;
-    top: 0;
-    z-index: 50;
+    scroll-padding-top: 5rem;
   }
 
   .main-panel {
@@ -468,87 +245,6 @@ textarea:focus-visible {
 }
 
 /* ============================================
-   MICRO-INTERACTIONS — Tech Tag Hover Elevation
-   ============================================ */
-
-.tech-tag {
-  transition:
-    background var(--transition-fast),
-    color var(--transition-fast);
-  cursor: default;
-}
-
-.tech-tag:hover {
-  background: rgba(var(--glow-primary-rgb), 0.12);
-  color: var(--accent-primary);
-}
-
-/* ============================================
-   MICRO-INTERACTIONS — Metric Card Glow
-   ============================================ */
-
-.surface-interactive {
-  transition:
-    border-color var(--transition-fast),
-    box-shadow var(--transition-smooth);
-}
-
-.surface-interactive:hover {
-  border-color: var(--border-hover);
-}
-
-/* ============================================
-   MICRO-INTERACTIONS — Badge Pulse on Hover
-   ============================================ */
-
-.badge {
-  transition: box-shadow var(--transition-fast);
-}
-
-.badge:hover {
-}
-
-.badge-success:hover {
-  box-shadow: 0 0 10px rgba(var(--glow-success-rgb), 0.2);
-}
-
-.badge-info:hover {
-  box-shadow: 0 0 10px rgba(var(--glow-primary-rgb), 0.2);
-}
-
-/* ============================================
-   MICRO-INTERACTIONS — Nav Item Active Glow
-   ============================================ */
-
-.nav-item.active {
-  position: relative;
-}
-
-.nav-item.active::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 25%;
-  bottom: 25%;
-  width: 2px;
-  border-radius: 1px;
-  background: var(--accent-primary);
-}
-
-/* ============================================
-   MICRO-INTERACTIONS — Log Entry Hover
-   ============================================ */
-
-.log-entry-interactive {
-  transition: background var(--transition-fast);
-  border-radius: 4px;
-}
-
-.log-entry-interactive:hover {
-  background: rgba(var(--glow-primary-rgb), 0.04);
-}
-
-/* ============================================
    UTILITY — Reduced Motion
    ============================================ */
 
@@ -560,21 +256,8 @@ textarea:focus-visible {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
-
-  .tech-tag:hover {
-    transform: none;
-  }
 }
 
-/* Blinking cursor for typewriter */
-@keyframes blink {
-  0%, 50% { opacity: 1; }
-  51%, 100% { opacity: 0; }
-}
-
-.animate-blink {
-  animation: blink 0.7s step-end infinite;
-}
 
 /* ============================================
    ACCESSIBILITY
@@ -607,217 +290,6 @@ main:focus {
    VISUAL LAYER (home page): hero backdrop, proof metrics, section labels, timeline, reveal
    ============================================ */
 
-/* Full-bleed: spans the viewport whatever the container width, and fades out on every side so it has no edges. */
-.hero-backdrop {
-  position: absolute;
-  top: -12rem;
-  bottom: -6rem;
-  left: 50%;
-  width: 100vw;
-  transform: translateX(-50%);
-  z-index: -1;
-  pointer-events: none;
-  background:
-    radial-gradient(32% 42% at 72% 46%, rgba(var(--glow-primary-rgb), 0.10), transparent 72%),
-    radial-gradient(28% 36% at 18% 30%, rgba(var(--glow-primary-rgb), 0.05), transparent 70%);
-}
-
-.hero-kicker {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.6rem;
-  font-family: var(--font-mono);
-  font-size: 12px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
-
-.hero-pulse {
-  position: relative;
-  width: 6px;
-  height: 6px;
-  border-radius: 999px;
-  background: var(--accent-teal);
-}
-
-.hero-cta {
-  color: #06101c;
-  background: var(--text-primary);
-  transition: background var(--transition-smooth), transform var(--transition-fast);
-}
-.hero-cta:hover {
-  background: #fff;
-  transform: translateY(-1px);
-}
-html.light .hero-cta {
-  color: #fff;
-  background: var(--text-primary);
-}
-html.light .hero-cta:hover {
-  background: #000;
-}
-
-/* --- CORTEX graph (hero) --- */
-.cx-orbit {
-  fill: none;
-  stroke: var(--border-default);
-  stroke-width: 1;
-  stroke-dasharray: 1 7;
-  stroke-linecap: round;
-}
-.cx-ring {
-  stroke: var(--border-hover);
-  stroke-width: 1;
-}
-.cx-ring-faint {
-  stroke-dasharray: 3 5;
-  opacity: 0.6;
-}
-.cx-spoke {
-  stroke: var(--border-default);
-  stroke-width: 1;
-  transition: stroke 300ms ease;
-}
-.cx-spoke.is-on {
-  stroke: rgba(var(--glow-primary-rgb), 0.55);
-}
-.cx-edge {
-  stroke: rgba(var(--glow-primary-rgb), 0.5);
-  stroke-width: 1.4;
-  stroke-linecap: round;
-  stroke-dasharray: 12 188;
-}
-.cx-core-ring {
-  fill: var(--bg-primary);
-  stroke: rgba(var(--glow-primary-rgb), 0.5);
-  stroke-width: 1;
-}
-.cx-core-dot {
-  fill: var(--accent-primary);
-}
-.cx-core-label {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.32em;
-  fill: var(--text-muted);
-}
-.cx-node {
-  cursor: pointer;
-  outline: none;
-}
-.cx-node-hit {
-  fill: transparent;
-}
-.cx-node-halo {
-  fill: var(--bg-primary);
-  stroke: var(--border-hover);
-  stroke-width: 1;
-  transition: stroke 250ms ease, filter 250ms ease;
-}
-.cx-node-dot {
-  fill: var(--text-muted);
-  transition: fill 250ms ease;
-}
-.cx-label {
-  font-family: var(--font-sans);
-  font-size: 14px;
-  font-weight: 500;
-  fill: var(--text-secondary);
-  transition: fill 250ms ease, opacity 250ms ease;
-}
-.cx-node-minor .cx-label {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  opacity: 0;
-}
-.cx-node.is-on .cx-node-halo,
-.cx-node:focus-visible .cx-node-halo {
-  stroke: var(--accent-primary);
-  filter: drop-shadow(0 0 10px rgba(var(--glow-primary-rgb), 0.55));
-}
-.cx-node.is-on .cx-node-dot {
-  fill: var(--accent-primary);
-}
-.cx-node.is-on .cx-label,
-.cx-node:focus-visible .cx-label {
-  fill: var(--text-primary);
-  opacity: 1;
-}
-.cx-node:focus-visible .cx-node-halo {
-  stroke-width: 2;
-}
-
-.cx-panel {
-  border: 1px solid var(--border-default);
-  border-radius: 14px;
-  padding: 0.95rem 1.1rem;
-  background: color-mix(in srgb, var(--bg-surface-1) 80%, transparent);
-  backdrop-filter: blur(8px);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .cx-edge {
-    animation: cx-flow 5s linear infinite;
-  }
-  .cx-core-glow {
-    transform-box: fill-box;
-    transform-origin: center;
-    animation: cx-breathe 6s ease-in-out infinite;
-  }
-  .hero-pulse::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    background: var(--accent-teal);
-    animation: hero-ping 2.4s cubic-bezier(0, 0, 0.2, 1) infinite;
-  }
-}
-@keyframes cx-flow {
-  to {
-    stroke-dashoffset: -200;
-  }
-}
-@keyframes cx-breathe {
-  0%, 100% { transform: scale(0.94); opacity: 0.7; }
-  50% { transform: scale(1.04); opacity: 1; }
-}
-@keyframes hero-ping {
-  75%, 100% { transform: scale(2.6); opacity: 0; }
-}
-
-/* --- Metrics under the hero: no boxes, hairline dividers, room to breathe --- */
-.metrics-strip {
-  border-top: 1px solid var(--border-default);
-}
-@media (min-width: 768px) {
-  .metrics-strip > li + li {
-    border-left: 1px solid var(--border-default);
-  }
-}
-@media (max-width: 767px) {
-  .metrics-strip > li + li {
-    border-top: 1px solid var(--border-default);
-  }
-}
-.metric-cell {
-  display: block;
-  height: 100%;
-  padding: 1.75rem 0.25rem;
-}
-@media (min-width: 768px) {
-  .metric-cell {
-    padding: 2.25rem 2rem;
-  }
-  .metrics-strip > li:first-child .metric-cell {
-    padding-left: 0;
-  }
-}
-
-.hero-name {
-  color: var(--text-primary);
-}
 
 /* Large measured numbers stay in the sans face (with tabular figures): mono at this size reads heavy. */
 .metric-value {
@@ -828,111 +300,6 @@ html.light .hero-cta:hover {
   font-variant-numeric: tabular-nums;
 }
 
-.section-kicker {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
-
-.section-kicker::after {
-  content: "";
-  display: inline-block;
-  vertical-align: middle;
-  width: 2.5rem;
-  height: 1px;
-  margin-left: 0.75rem;
-  background: linear-gradient(to right, var(--border-hover), transparent);
-}
-
-/* Sections fade in as they scroll into view where the browser supports scroll-driven animation; elsewhere, and for
-   anyone who prefers reduced motion, they are simply there. */
-@media (prefers-reduced-motion: no-preference) {
-  @supports (animation-timeline: view()) {
-    .reveal {
-      animation: reveal-in linear both;
-      animation-timeline: view();
-      animation-range: entry 0% entry 30%;
-    }
-  }
-}
-
-@keyframes reveal-in {
-  from {
-    opacity: 0;
-    transform: translateY(14px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-/* --- Editorial project cards (home) --- */
-.feature-card {
-  border: 1px solid var(--border-default);
-  border-radius: 20px;
-  background: var(--bg-surface-1);
-  transition: border-color var(--transition-smooth), box-shadow var(--transition-smooth);
-}
-.feature-card:hover,
-.feature-card:focus-within {
-  border-color: var(--border-hover);
-  box-shadow: 0 24px 60px -32px rgba(var(--glow-primary-rgb), 0.35);
-}
-.feature-visual {
-  background:
-    radial-gradient(70% 80% at 50% 40%, rgba(var(--glow-primary-rgb), 0.07), transparent 70%),
-    var(--bg-primary);
-  border-bottom: 1px solid var(--border-default);
-}
-@media (min-width: 1024px) {
-  .feature-visual {
-    border-bottom: 0;
-    border-right: 1px solid var(--border-default);
-  }
-  .feature-visual.lg\:order-2 {
-    border-right: 0;
-    border-left: 1px solid var(--border-default);
-  }
-}
-.feature-dt {
-  margin-bottom: 0.2rem;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
-.pipeline::before {
-  content: "";
-  position: absolute;
-  left: 15px;
-  top: 16px;
-  bottom: 16px;
-  width: 1px;
-  background: linear-gradient(var(--border-hover), rgba(var(--glow-primary-rgb), 0.5), var(--border-hover));
-}
-.pipeline-node {
-  position: relative;
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 31px;
-  height: 31px;
-  border-radius: 999px;
-  border: 1px solid var(--border-hover);
-  background: var(--bg-surface-1);
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  color: var(--text-muted);
-  transition: border-color var(--transition-smooth), color var(--transition-smooth);
-}
-.feature-card:hover .pipeline-node {
-  border-color: rgba(var(--glow-primary-rgb), 0.55);
-  color: var(--text-primary);
-}
 
 /* Open-source project logos: the organisation's own avatar, kept small and framed so light and dark logos both sit well. */
 .oss-logo {
@@ -942,180 +309,27 @@ html.light .hero-cta:hover {
   background: var(--bg-surface-1);
 }
 
-/* "Show N more" under each open-source project: a native <details>, so it works without JavaScript and by keyboard. */
-.oss-more {
-  border-top: 1px solid color-mix(in srgb, var(--border-default) 60%, transparent);
-}
-.oss-more > summary {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  min-height: 2.75rem;
-  padding: 0 1.25rem;
-  cursor: pointer;
-  list-style: none;
-  font-family: var(--font-mono);
-  font-size: 12px;
-  color: var(--text-muted);
-  transition: color var(--transition-base), background var(--transition-base);
-}
-.oss-more > summary::-webkit-details-marker {
-  display: none;
-}
-.oss-more > summary:hover,
-.oss-more > summary:focus-visible {
-  color: var(--accent-primary);
-  background: var(--bg-surface-2);
-}
-.oss-more-open,
-.oss-more[open] .oss-more-closed {
-  display: none;
-}
-.oss-more[open] .oss-more-open {
-  display: inline;
-}
-.oss-more-icon {
-  transition: transform var(--transition-base);
-}
-.oss-more[open] .oss-more-icon {
-  transform: rotate(180deg);
-}
-.oss-more[open] > summary {
-  border-bottom: 1px solid color-mix(in srgb, var(--border-default) 60%, transparent);
-}
-
 /* ============================================
    PROJECT PAGES: the projects list and each project's page
    Same language as the home page: hairlines, neutral numbers, mono labels, one accent.
    ============================================ */
 
-/* Hero facts: result, period, last commit. Hairline dividers, no boxes. On phones the result spans the row and the
-   period and last commit sit side by side under it; from 640px all three share one row. */
-.project-facts {
-  border-top: 1px solid var(--border-default);
-  border-bottom: 1px solid var(--border-default);
-}
-.project-facts > div {
-  padding: 1.25rem 0;
-}
-.project-facts dt {
-  margin-bottom: 0.6rem;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
-.project-facts > .fact-result {
-  grid-column: 1 / -1;
-  border-bottom: 1px solid var(--border-default);
-}
-.project-facts > .fact-period {
-  padding-right: 1rem;
-}
-.project-facts > .fact-commit {
-  padding-left: 1rem;
-  border-left: 1px solid var(--border-default);
-}
-@media (min-width: 640px) {
-  .project-facts > div,
-  .project-facts > .fact-period,
-  .project-facts > .fact-commit {
-    padding: 1.6rem 1.75rem;
-  }
-  .project-facts > div:first-child {
-    padding-left: 0;
-  }
-  .project-facts > div + div {
-    border-left: 1px solid var(--border-default);
-  }
-  .project-facts > .fact-result {
-    grid-column: auto;
-    border-bottom: 0;
-  }
-}
-
-/* Reading lists: a short rule as the marker, generous line height, a comfortable measure set by the column. */
-.prose-list {
-  display: grid;
-  gap: 1.1rem;
-  font-size: 16px;
-  line-height: 1.7;
-  color: var(--text-secondary);
-}
-.prose-list > li {
-  position: relative;
-  padding-left: 1.5rem;
-}
-.prose-list > li::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 0.82em;
-  width: 0.7rem;
-  height: 1px;
-  background: var(--text-muted);
-}
-.prose-list-tight {
-  gap: 0.8rem;
-  font-size: 15px;
-}
-
-/* Rows on /projects: the second tier, scannable as a list rather than a grid of equal boxes. */
-.project-rows > li {
-  padding: 1.35rem 0.25rem;
-  border-bottom: 1px solid var(--border-default);
-  transition: background var(--transition-base);
-}
-.project-rows > li:hover,
-.project-rows > li:focus-within {
-  background: linear-gradient(to right, transparent, var(--bg-surface-1) 12%, var(--bg-surface-1) 88%, transparent);
-}
-
 /* Evidence: numbered claims, each with its source file as a chip underneath. */
-.evidence-list {
-  display: grid;
-}
-.evidence-list > li {
-  display: grid;
-  grid-template-columns: 2.25rem minmax(0, 1fr);
-  gap: 0.5rem;
-  padding: 1.25rem 0;
-  font-size: 16px;
-  line-height: 1.7;
-  color: var(--text-secondary);
-}
-.evidence-list > li + li {
-  border-top: 1px solid var(--border-default);
-}
-.evidence-list > li:first-child {
-  padding-top: 0;
-}
-.evidence-index {
-  padding-top: 0.3rem;
-  font-family: var(--font-mono);
-  font-size: 12px;
-  color: var(--text-muted);
-}
 .source-chip {
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
   max-width: 100%;
-  padding: 0.3rem 0.65rem;
-  border: 1px solid var(--border-default);
-  border-radius: 8px;
-  background: var(--bg-surface-1);
-  font-family: var(--font-mono);
-  font-size: 12px;
+  min-height: 28px;
+  font-size: 16px;
   line-height: 1.4;
   color: var(--text-secondary);
-  transition: border-color var(--transition-base), color var(--transition-base);
+  text-decoration: underline 1px var(--border-hover);
+  text-underline-offset: 0.26em;
 }
-.source-chip:hover,
-.source-chip:focus-visible {
-  border-color: var(--border-hover);
-  color: var(--accent-primary);
+.source-chip:hover {
+  color: var(--text-primary);
+  text-decoration-color: currentColor;
 }
 
 /* ============================================
@@ -1143,14 +357,13 @@ html.light .hero-cta:hover {
 .facts-strip dt {
   margin-bottom: 0.6rem;
   font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  font-size: 14px;
   color: var(--text-muted);
 }
 @media (min-width: 1024px) {
   .facts-strip > div,
-  .facts-strip > div:nth-child(odd) {
+  .facts-strip > div:nth-child(odd),
+  .facts-strip > div:nth-child(n + 3) {
     padding: 1.6rem 1.5rem;
     border-top: 0;
     border-left: 1px solid var(--border-default);
@@ -1184,9 +397,7 @@ html.light .hero-cta:hover {
 .now-status {
   padding-top: 0.2rem;
   font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  font-size: 14px;
   color: var(--text-muted);
 }
 .now-link {
@@ -1194,7 +405,7 @@ html.light .hero-cta:hover {
   align-items: center;
   gap: 0.35rem;
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 14px;
   color: var(--accent-primary);
 }
 .now-link:hover {
@@ -1243,7 +454,7 @@ html.light .hero-cta:hover {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
-  padding: 1.35rem 0.25rem;
+  padding: 1.35rem 0;
   cursor: pointer;
   border-radius: 12px;
   transition: background var(--transition-base);
@@ -1264,13 +475,20 @@ html.light .hero-cta:hover {
   transition: color var(--transition-base);
 }
 /* Open: the record laid out as labelled fields in a reading column. */
+.record-details {
+  overflow-x: clip;
+  overflow-wrap: anywhere;
+}
 .record-body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
   gap: 1.6rem;
   padding: 0.5rem 0.25rem 2rem;
 }
 .record-field {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.45rem;
   font-size: 15.5px;
   line-height: 1.7;
@@ -1280,10 +498,8 @@ html.light .hero-cta:hover {
 .record-field > h4 {
   padding-top: 0.25rem;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 400;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
   color: var(--text-muted);
 }
 @media (min-width: 768px) {
@@ -1294,7 +510,7 @@ html.light .hero-cta:hover {
 }
 .record-numbers > div {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) fit-content(45%);
   gap: 1.5rem;
   align-items: baseline;
   padding: 0.65rem 0;
@@ -1306,7 +522,7 @@ html.light .hero-cta:hover {
 }
 .record-numbers dd {
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: 14px;
   color: var(--text-primary);
   text-align: right;
 }
@@ -1319,38 +535,12 @@ html.light .hero-cta:hover {
   padding-top: 1.1rem;
   border-top: 1px solid var(--border-default);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 14px;
   color: var(--text-muted);
 }
 @media (min-width: 768px) {
   .record-footer {
     margin-left: 11.5rem;
-  }
-}
-
-/* A project's own logo beside its name on its page. App icons fill the tile, and the rounded corners crop any stray
-   edge pixels; transparent marks sit inset on a quiet surface so they read on both themes. */
-.project-logo {
-  width: 44px;
-  height: 44px;
-  flex: none;
-  border-radius: 12px;
-  object-fit: cover;
-  box-shadow: 0 0 0 1px var(--border-default);
-}
-.project-logo.is-mark {
-  padding: 8px;
-  object-fit: contain;
-  background: var(--bg-surface-1);
-}
-@media (min-width: 768px) {
-  .project-logo {
-    width: 52px;
-    height: 52px;
-    border-radius: 14px;
-  }
-  .project-logo.is-mark {
-    padding: 10px;
   }
 }
 
