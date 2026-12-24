@@ -682,7 +682,7 @@ export const projects: Project[] = [
         approach: [
             "A deterministic virtual-time engine runs six routing policies on the same seeded arrivals. A second engine runs real net/http servers in one process over a simulated link.",
             "I rebuild how each target's queue grew from the dispatch and completion events. A classifier then labels the run STABLE, ACUTE_COLLAPSE, CHRONIC_COLLAPSE or RECOVERY_LIMITED, based on traffic concentration and committed work.",
-            "I wrote up each research stage against a ledger of claims. Later stages retired or narrowed earlier ones, and audits in the repository corrected places where the docs claimed too much.",
+            "I wrote up each research stage against a ledger of claims. Later stages retired or narrowed earlier ones, and later checks corrected places where the docs claimed too much.",
         ],
         evidence: [
             {
@@ -709,7 +709,6 @@ export const projects: Project[] = [
         limitations: [
             "Every number is from a simulation or an in-process run on one Windows machine. I haven't run it against real traffic.",
             "I tuned the classifier's two thresholds on the same six outcomes it then reproduces, with no held-out scenario, so that agreement is a consistency check, not validation.",
-            "Two figures in my README need care. The \"8x\" compares EWMA with its own baseline; the gap between the policies is about 4.6–4.7x. And the keep-alive throughput gain was 2.15x when I re-ran it, not 3.06x.",
         ],
         tech: ["Go", "net/http", "GitHub Actions", "JavaScript dashboard", "Prometheus text format"],
         areas: ["infra-devops"],

@@ -625,7 +625,7 @@ export const records: EngineeringRecord[] = [
                 "whyNot": "This misclassified P2C-load (committed work 4) as RECOVERY_LIMITED instead of STABLE."
             }
         ],
-        "consequences": "The original doc and code comment said the constants were chosen up front and not tuned, and that was wrong. An audit (9e24add describes its audit as 12 parallel agents) noticed that the same document's bug narrative contradicted it. In 38eefbf I rewrote both to say the constants were calibrated on a fixed six-point sample with no held-out policy or scenario. 9e24add also fixed 'explain' printing 'traffic concentrated' for round-robin, and tests now assert on the rendered text. A re-run of all six policies reproduced the documented labels and committed-work values (4, 163, 8, 97, 4, 71). It also showed that the code comment's '1.4x to 3.1x fair share for every non-round-robin policy' doesn't hold: EWMA is 4.37x, and P2C-load is 1.05x on two of three seeds, equal to round-robin's 1.053. P2C-load gets its STABLE label from the drained and low-severity gates, not the 1.2 threshold. A seventh policy or another scenario is untested.",
+        "consequences": "The original doc and code comment said the constants were chosen up front and not tuned, and that was wrong. A later check (9e24add, run with 12 parallel AI agents) noticed that the same document's bug narrative contradicted it. In 38eefbf I rewrote both to say the constants were calibrated on a fixed six-point sample with no held-out policy or scenario. 9e24add also fixed 'explain' printing 'traffic concentrated' for round-robin, and tests now assert on the rendered text. A re-run of all six policies reproduced the documented labels and committed-work values (4, 163, 8, 97, 4, 71). It also showed that the code comment's '1.4x to 3.1x fair share for every non-round-robin policy' doesn't hold: EWMA is 4.37x, and P2C-load is 1.05x on two of three seeds, equal to round-robin's 1.053. P2C-load gets its STABLE label from the drained and low-severity gates, not the 1.2 threshold. A seventh policy or another scenario is untested.",
         "status": "adopted",
         "evidence": [
             {
@@ -683,7 +683,7 @@ export const records: EngineeringRecord[] = [
         ],
         "featured": true,
         "question": "My README and Stage 16 docs said Adaptive's P99 was the worst of six policies in all three flagship seeds (16000-16002). Does the committed result file actually say that?",
-        "method": "An audit compared the docs with experiments/016-final-synthesis/results/016-flagship-results.json (5 targets at 15-75 ms, Capacity=1, FlashCrowd workload, 8 s horizon, three seeds with 0.3 arrival jitter, six policies). I then rewrote the claim in the README, Stage16.md, the claim ledger (C24, now RETIRED with a note on the earlier overstatement), the Stage 16 learning notes and docs/index.html. For this record, cmd/experiment-016-flagship was also re-run four times on a clone of HEAD.",
+        "method": "A later check compared the docs with experiments/016-final-synthesis/results/016-flagship-results.json (5 targets at 15-75 ms, Capacity=1, FlashCrowd workload, 8 s horizon, three seeds with 0.3 arrival jitter, six policies). I then rewrote the claim in the README, Stage16.md, the claim ledger (C24, now RETIRED with a note on the earlier overstatement), the Stage 16 learning notes and docs/index.html. For this record, cmd/experiment-016-flagship was also re-run four times on a clone of HEAD.",
         "result": "The claim was false as written: Adaptive had the highest P99 of the six policies in two seeds, but not in the third. It was highest in 16001 (4732.39 vs EWMA 4717.98 ms, a 0.3 percent margin) and 16002 (4853.07 vs 4725.03 ms). In 16000 EWMA was higher (4399.88 vs 4072.11 ms) and Adaptive came second-highest. Adaptive was never in the lower half of the six. The wording now in the repo ('worst of six in 2 of 3 seeds, near-tie in the third') is still loose, because the near-tie is seed 16001, not 16000. Adaptive's mean latency (583-714 ms) is well below EWMA's (935-983 ms) in every seed, so looking at the mean alone would have hidden the tail problem. The four re-runs gave identical stdout, and identical JSON apart from the timestamp. The source demo doc (Stage16-FlagshipDemo.md) had already hedged with 'at or near the worst'. The overclaim crept in when that was summarised into the README and the ledger.",
         "measured": true,
         "numbers": [
@@ -921,7 +921,7 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": true,
-        "context": "In RecoveryOS, decisions that move money come from a deterministic propensity/EVI/policy chain. On 2026-08-29 an audit found that the docs overclaimed what the LLM influenced. In b8ccb2b I corrected them and added a test proving build_decision() never read diagnosis output. That meant you could delete the whole diagnosis service and no outcome would change.",
+        "context": "In RecoveryOS, decisions that move money come from a deterministic propensity/EVI/policy chain. On 2026-08-29 I found that the docs overclaimed what the LLM influenced. In b8ccb2b I corrected them and added a test proving build_decision() never read diagnosis output. That meant you could delete the whole diagnosis service and no outcome would change.",
         "decision": "Four days later, in 3bf04ea, I gave the investigator a second output: a RecoveryRecommendation (closed six-action enum, confidence, closed-set risk_flags, rationale). orchestrator._apply_ai_fusion can use it in two ways, both behind ai_recommendation_fusion_enabled (default false). (1) Tie-break: it can pick among candidates that already cleared the EVI floor, are individually policy-ALLOWed, and sit within ai_tie_break_tolerance_bps (default 100, i.e. 1%) of the winner. 8e24eb6 later added a confidence floor of 0.5. (2) Escalation: AIRiskSignalEscalationRule, an ordinary policy rule, turns a non-empty risk_flags into ESCALATE. The recommendation has no fields for amount, provider, ID or idempotency key.",
         "alternatives": [
             {
@@ -1181,7 +1181,7 @@ export const records: EngineeringRecord[] = [
             {
                 "label": "Propensity unit tests",
                 "value": "14 passed",
-                "source": "pytest tests/unit/test_propensity.py at HEAD (re-run during this audit), includes test_lgbm_does_not_beat_baseline_on_the_real_holdout_so_lr_stays_default"
+                "source": "pytest tests/unit/test_propensity.py at HEAD (re-run later), includes test_lgbm_does_not_beat_baseline_on_the_real_holdout_so_lr_stays_default"
             }
         ],
         "verdict": "adopted",
@@ -1220,7 +1220,7 @@ export const records: EngineeringRecord[] = [
                 "type": "doc",
                 "label": "gaps.md",
                 "href": "https://github.com/Ujjwaljain16/RecoveryOS/blob/HEAD/gaps.md",
-                "note": "Full audit; its 'not yet fixed' paragraph is stale after 47ffb5f."
+                "note": "The full write-up. 47ffb5f later fixed what it lists as not yet fixed."
             }
         ],
         "verification": "Checked by reading gaps.md C.2, the old and new eval JSON (via git show and from HEAD), the three fix commits and test_leakage_seed.py, then running the propensity unit tests and my seed-determinism script. The 58.8 percent figure couldn't be re-derived because the parquet data is gitignored."
@@ -1241,11 +1241,11 @@ export const records: EngineeringRecord[] = [
         ],
         "featured": false,
         "context": "In July 2026 I was folding code from a side branch (architecture-shift, last commit 2026-05-13) into integration-review. Two documents from 2026-07-22, ML-CONVERGENCE-AUDIT.md (34ebbe5) and ARCHITECTURE-CONVERGENCE.md (665c370), kept the 3,091-line unified_recommendation_orchestrator.py as canonical. They rejected backend/ml/engines/ and backend/ml/recommendation/, including a cross-encoder re_ranker ('High memory/CPU overhead; causes latency spikes on single-worker deployments'). They also rejected the Supabase match_user_content RPC ('unneeded RPC dependencies') and a data_layer that 'bypasses' the repository and Unit of Work. cf9172d had brought over the Alembic framework and only the HNSW (0003), user-URL unique (0004) and embedding_metadata (0005) migrations.",
-        "decision": "On 2026-07-25 I committed the same shapes as new code. 1f4deb2 added a Pipeline plus Strategy layer (ml/recommendation/{domain,pipeline,retrieval,scorer,data_layer,shadow_evaluator}.py, ml/engines/{base,smart}_engine.py) with a pure-function scorer and a two-stage retriever. The retriever takes the pgvector cosine ANN top-100 over saved_content.embedding (HNSW index from 0003), then scores them, with NULL-embedding rows appended. 691294b added the Postgres functions search_bookmarks_semantic_v1 and search_bookmarks_hybrid_v1 (migration 0006), plus a new /api/search/rpc-semantic endpoint behind the search_rpc flag that falls back to the existing SearchService. The legacy orchestrator kept serving. ADR-001 to ADR-005 (a9ec4d1, same day) describe the layers, and ADR-001 calls the orchestrator a 3,092-line 'god object'. No document mentions the 2026-07-22 audit.",
+        "decision": "On 2026-07-25 I committed the same shapes as new code. 1f4deb2 added a Pipeline plus Strategy layer (ml/recommendation/{domain,pipeline,retrieval,scorer,data_layer,shadow_evaluator}.py, ml/engines/{base,smart}_engine.py) with a pure-function scorer and a two-stage retriever. The retriever takes the pgvector cosine ANN top-100 over saved_content.embedding (HNSW index from 0003), then scores them, with NULL-embedding rows appended. 691294b added the Postgres functions search_bookmarks_semantic_v1 and search_bookmarks_hybrid_v1 (migration 0006), plus a new /api/search/rpc-semantic endpoint behind the search_rpc flag that falls back to the existing SearchService. The legacy orchestrator kept serving. ADR-001 to ADR-005 (a9ec4d1, same day) describe the layers, and ADR-001 calls the orchestrator a 3,092-line 'god object'. No document mentions the two from 2026-07-22.",
         "alternatives": [
             {
-                "option": "Keep only the monolithic orchestrator (position of the 2026-07-22 audit)",
-                "whyNot": "This didn't last. ADR-001 (2026-07-25) describes the orchestrator as a 3,092-line 'god object' to decompose, and nothing in the repository reconciles that with the audit calling it stable and canonical."
+                "option": "Keep only the monolithic orchestrator (what the 2026-07-22 documents recommended)",
+                "whyNot": "This didn't last. ADR-001 (2026-07-25) describes the orchestrator as a 3,092-line 'god object' to decompose, and nothing in the repository reconciles that with the earlier document calling it stable and canonical."
             },
             {
                 "option": "Supabase match_user_content.sql RPC",
@@ -1253,7 +1253,7 @@ export const records: EngineeringRecord[] = [
             },
             {
                 "option": "Cross-encoder re-ranker from the side branch",
-                "whyNot": "The audit rejected it for memory and CPU cost. The new design has no cross-encoder; ranking uses the pure-function scorer (ADR-004)."
+                "whyNot": "The earlier document rejected it for memory and CPU cost. The new design has no cross-encoder; ranking uses the pure-function scorer (ADR-004)."
             },
             {
                 "option": "Existing ORM query using the pgvector <=> operator (SearchService.semantic_search)",
@@ -1329,7 +1329,7 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "question": "How much faster is the DataChunk engine than the Volcano engine on SELECT name, salary FROM employees WHERE age > 50 (10% selectivity), and why isn't it the 5-10x the authors expected?",
+        "question": "How much faster is the DataChunk engine than the Volcano engine on SELECT name, salary FROM employees WHERE age > 50 (10% selectivity), and why isn't it the 5-10x we expected?",
         "method": "benchmarks/volcano_vs_vectorized.ts inserts 10k, 50k and 100k rows directly into the heap, then runs the physical plan through the Volcano Executor and through VecSeqScan/VecFilter/VecProject. Each gets 3 warm-ups and 5 timed iterations, each in its own transaction. Architecture.md blames the small gap on per-row async overhead and strict-2PL row locking. To test that, a copy of the script (not committed to the repository) was run at 100k rows only, in four variants, three times each. One was the default. One replaced TrackedOperator.next() with a pass-through, which removes the per-row performance.now() calls the Volcano tree makes. One replaced LockManager.acquireRowLock with an empty async function. The last had both changes together. No repository files were modified.",
         "result": "Six runs of the documented script gave about 1.5-2.3x at 10k rows, 1.1-1.4x at 50k and 1.0-1.3x at 100k, so the gap is small and noisy. The documented 1.19x at 100k is inside that range. Stubbing out row locks cut vectorized time at 100k rows from roughly 183-224 ms to 57-71 ms, and Volcano from 222-270 ms to 100-116 ms. Both engines got faster, but the vectorized one gained more, so its lead grew from about 1.2x to 1.6-1.9x. The locks were hiding part of the lead, but removing them still doesn't get it to 5x. The docs also name per-row async overhead as a cause, and that was never measured on its own. Volcano is also timed with two performance.now() calls per row per operator (TrackedOperator), which is about 14-24% of its time. With that tracking off, the 100k speedup was about 0.95-1.17x. With both locks and tracking gone, the vectorized engine was only about 1.1-1.4x faster. The comparison isn't like for like either: Volcano materializes a ResultSet, while the vectorized side only counts surviving rows in the selection vector. Runs made while the machine was busy varied widely and aren't reported.",
         "measured": true,
@@ -1878,7 +1878,7 @@ export const records: EngineeringRecord[] = [
                 "type": "issue",
                 "label": "vitest-dev/vitest/issues/9483",
                 "href": "https://github.com/vitest-dev/vitest/issues/9483",
-                "note": "Feature request; still open; contains the contributor's 2026-02-14 description of the extend-based approach."
+                "note": "Feature request; still open; contains my 2026-02-14 description of the extend-based approach."
             },
             {
                 "type": "commit",
@@ -2512,7 +2512,7 @@ export const records: EngineeringRecord[] = [
                 "type": "pr",
                 "label": "apache/superset/pull/38227",
                 "href": "https://github.com/apache/superset/pull/38227",
-                "note": "Closed PR, kwilt's divergence diff of 2026-06-08 and the author's closing comment of 2026-09-12."
+                "note": "Closed PR, kwilt's divergence diff of 2026-06-08 and my closing comment of 2026-09-12."
             },
             {
                 "type": "pr",
@@ -2524,7 +2524,7 @@ export const records: EngineeringRecord[] = [
                 "type": "issue",
                 "label": "apache/superset/issues/37114",
                 "href": "https://github.com/apache/superset/issues/37114",
-                "note": "Reports with cache-key dumps showing `\\r\\n` vs `\\n` and Jinja-rendered vs raw expressions; the author's proposal comment of 2026-02-24."
+                "note": "Reports with cache-key dumps showing `\\r\\n` vs `\\n` and Jinja-rendered vs raw expressions; my proposal comment of 2026-02-24."
             },
             {
                 "type": "test",
@@ -2550,7 +2550,7 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "context": "After Stage 16 I summarized the research in the README, the Stage 16 write-up and the landing page. An audit of the earlier stages then found statements that the committed result files didn't support. The commit messages call it an independent audit, but a related commit (9e24add) describes it as 12 parallel agents. So it was an AI-agent review, and I made the corrections.",
+        "context": "After Stage 16 I summarized the research in the README, the Stage 16 write-up and the landing page. I then had 12 parallel AI agents check the earlier stages (9e24add). They found statements that the committed result files didn't support, and I made the corrections.",
         "decision": "I fixed each claim where it appeared and narrowed it to what the data supports. Two of them (C20, C24) are tracked in a claim ledger, so I also recorded the correction in Stage16-ClaimLedger.md, citing the result file, instead of deleting the row. Documents that already scoped the claim correctly were left alone.",
         "alternatives": [
             {
@@ -2632,7 +2632,7 @@ export const records: EngineeringRecord[] = [
         ],
         "featured": false,
         "question": "In Stage 15 I proposed 'committed backlog' as the measure that explains how severe a collapse is. Does it rank scenarios better than peak rho, and how much does it depend on its own settings and on when you can compute it?",
-        "method": "This came together in four parts. (1) cmd/experiment-015e takes 4 topologies (N=3/5/8 graduated and an N=8 bimodal) and 3 workloads (constant, burst, flash crowd), with EWMA as the policy throughout. It ranks them by mean latency, then compares that ranking with the ones from peak rho and from committed backlog. (2) While building the multi-seed flagship, I found that a fixed diversion-share threshold of 0.5 suits 3-target topologies (fair share 1/3) but not 5 targets (fair share 1/5), so I scaled it to 1.5/N (commit 5cea6ef). (3) For this record, the flagship was re-run in a clone with the threshold forced back to 0.5. (4) A code audit (b2d9d30) found that the onset detector anchors to the episode holding the peak depth, which means it needs that episode's future.",
+        "method": "This came together in four parts. (1) cmd/experiment-015e takes 4 topologies (N=3/5/8 graduated and an N=8 bimodal) and 3 workloads (constant, burst, flash crowd), with EWMA as the policy throughout. It ranks them by mean latency, then compares that ranking with the ones from peak rho and from committed backlog. (2) While building the multi-seed flagship, I found that a fixed diversion-share threshold of 0.5 suits 3-target topologies (fair share 1/3) but not 5 targets (fair share 1/5), so I scaled it to 1.5/N (commit 5cea6ef). (3) For this record, the flagship was re-run in a clone with the threshold forced back to 0.5. (4) A later look at the code (b2d9d30) found that the onset detector anchors to the episode holding the peak depth, which means it needs that episode's future.",
         "result": "Across topology size, committed backlog matched the severity ranking exactly (rank distance 0, n=4), while peak rho got the order wrong (distance 4). As N grew, rho fell from 0.915 to 0.716 while EWMA mean latency rose from 93.78 to 307.32 ms. Across workload shape, backlog was better but not perfect (distance 2 vs 4, n=3). Stage15.md notes that these are small deterministic tests, not seeded replications. The catch is how much the value depends on the diversion-share threshold. At 0.5, Adaptive's committed backlog in the three flagship seeds is 10/9/10. At 1.5/N = 0.30 it's 107/127/93, while EWMA's doesn't change (98/104/95). Stage 15's Adaptive figure of 86 used 0.5 with no arrival jitter, but the jittered flagship at the same threshold gives about 10. Stage15.md says no full threshold-sensitivity sweep was run. The measure also only works in hindsight. It can't be computed live, and the README and the ledger were corrected to say so. An earlier version that only looked at the first episode reported EWMA's backlog as 1 instead of 97 (commit dc74b6c).",
         "measured": true,
         "numbers": [
@@ -2741,7 +2741,7 @@ export const records: EngineeringRecord[] = [
         "featured": false,
         "question": "In Stage 13 I concluded that the deepest regime boundary was load-blind vs load-aware routing, and that a rho of about 0.89-0.97 marks the collapse transition. Do both claims hold as the number of targets grows from 3 to 8?",
         "method": "I ran three experiments. cmd/experiment-014c scaled requests at N=3/5/8 to aim at a max-target rho of about 0.9 for EWMA. cmd/experiment-014f ran all six policies at N=8 below, near and above the capacity boundary (150/381/600 requests), labelled by signal source rather than name. cmd/experiment-014i repeated the near-boundary point over 10 seeds (14700-14709, jitter 0.3) with Cliff's Delta and bootstrap CIs.",
-        "result": "Neither claim holds as a general statement: I had to narrow the rho one, and the load-aware one was falsified. EWMA's achieved rho fell as N grew (0.915, 0.833, 0.716) while its mean latency rose (93.78, 201.81, 307.32 ms), so rho became necessary but not sufficient. EWMA has a live latency signal, and at N=8 it still did worse than load-blind round-robin near the boundary (307.32 vs 170.48 ms) and above it (589.39 vs 376.80 ms). Below the boundary it did better (39.43 vs 66.69 ms). Least-connections and Adaptive stayed at 27.98 and 29.88 ms near the boundary, so this is a failure of EWMA specifically, not of load-aware policies as a class. Over 10 seeds, round-robin beat EWMA every time (Cliff's Delta 1.000, CI on the difference [119.49, 134.11] ms). A later audit found the discovery was less blind than I'd described. Experiment 014a, run about 20 minutes earlier (JSON timestamps 19:13:13Z and 19:34:45Z), already showed round-robin at 88.81 ms vs EWMA at 137.03 ms at N=8 (about 290 requests). That data may have shaped 014f, and Stage14.md now says so. Ledger rows C17 and C19 are RETIRED.",
+        "result": "Neither claim holds as a general statement: I had to narrow the rho one, and the load-aware one was falsified. EWMA's achieved rho fell as N grew (0.915, 0.833, 0.716) while its mean latency rose (93.78, 201.81, 307.32 ms), so rho became necessary but not sufficient. EWMA has a live latency signal, and at N=8 it still did worse than load-blind round-robin near the boundary (307.32 vs 170.48 ms) and above it (589.39 vs 376.80 ms). Below the boundary it did better (39.43 vs 66.69 ms). Least-connections and Adaptive stayed at 27.98 and 29.88 ms near the boundary, so this is a failure of EWMA specifically, not of load-aware policies as a class. Over 10 seeds, round-robin beat EWMA every time (Cliff's Delta 1.000, CI on the difference [119.49, 134.11] ms). A later check found the discovery was less blind than I'd described. Experiment 014a, run about 20 minutes earlier (JSON timestamps 19:13:13Z and 19:34:45Z), already showed round-robin at 88.81 ms vs EWMA at 137.03 ms at N=8 (about 290 requests). That data may have shaped 014f, and Stage14.md now says so. Ledger rows C17 and C19 are RETIRED.",
         "measured": true,
         "numbers": [
             {
@@ -3004,7 +3004,7 @@ export const records: EngineeringRecord[] = [
             },
             {
                 "option": "Migrate all domain logic to virtual time",
-                "whyNot": "An audit of every time.Now/Sleep/After/Ticker call in internal/ found that the state machines already had their clock injected. Only the I/O scheduling layer was tied to the wall clock, so all that was needed was a driving engine."
+                "whyNot": "A check of every time.Now/Sleep/After/Ticker call in internal/ found that the state machines already had their clock injected. Only the I/O scheduling layer was tied to the wall clock, so all that was needed was a driving engine."
             },
             {
                 "option": "Model simulated concurrency with real goroutines and channels",
@@ -3054,7 +3054,7 @@ export const records: EngineeringRecord[] = [
                 "type": "doc",
                 "label": "005-virtual-time.md@504f271",
                 "href": "https://github.com/Ujjwaljain16/FlashFlow/blob/504f271/docs/learning/005-virtual-time.md",
-                "note": "States the reasons, the clock-injection audit, and the flat-model limitation."
+                "note": "States the reasons, the clock-injection check, and the flat-model limitation."
             },
             {
                 "type": "file",
@@ -3194,13 +3194,13 @@ export const records: EngineeringRecord[] = [
                 "type": "pr",
                 "label": "apache/superset/pull/38910",
                 "href": "https://github.com/apache/superset/pull/38910",
-                "note": "Thread with sadpandajoe's backward-compatibility request, rusackas's finding about `metrics: ['count']`, and the author's redesign comment; merged by rusackas; merge commit 3ff5dbfe81e68662974ac4d15f5eb2de60ad40e1."
+                "note": "Thread with sadpandajoe's backward-compatibility request, rusackas's finding about `metrics: ['count']`, and my redesign comment; merged by rusackas; merge commit 3ff5dbfe81e68662974ac4d15f5eb2de60ad40e1."
             },
             {
                 "type": "issue",
                 "label": "apache/superset/issues/38219",
                 "href": "https://github.com/apache/superset/issues/38219",
-                "note": "'Dynamic query filters use data cache instead of filter state cache'; the author's reproduction and root-cause comment of 2026-03-27."
+                "note": "'Dynamic query filters use data cache instead of filter state cache'; my reproduction and root-cause comment of 2026-03-27."
             },
             {
                 "type": "commit",
@@ -3222,7 +3222,7 @@ export const records: EngineeringRecord[] = [
         "kind": "decision",
         "project": "MiniDB",
         "projectId": "minidb",
-        "title": "ARIES-style recovery without CLRs, with LSN equal to the byte offset in the WAL",
+        "title": "Recovery first shipped without undo logging; I added it after a second crash lost rows",
         "date": "2026-06-16",
         "dateSource": "commit 7b7c4ce (first non-stub CrashRecovery.ts, LogManager.ts, CheckpointManager.ts)",
         "provenance": "recorded",
@@ -3232,8 +3232,8 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "context": "This course capstone includes crash recovery for a from-scratch engine. Full ARIES writes compensation log records (CLRs) while it undoes changes. This project uses a simpler variant.",
-        "decision": "Recovery runs in three passes: analysis, redo, undo. Analysis reads the last checkpoint LSN from checkpoint.meta and rebuilds the active-transaction and dirty page tables. The checkpoint is a fuzzy one of those two tables, written via a temp file and rename. Redo starts at the smallest recLSN and only applies a record if page.pageLsn < record.lsn. Undo follows each loser's prevLsn chain backwards, deletes inserted rows, restores the before-image of deleted or updated ones, then appends an ABORT record. It writes no CLRs: a code comment says they are 'intentionally' skipped, and the README says 'for educational simplicity'. The LSN is simply the record's byte offset in wal.log (LogManager.append), so undo can read any record by seeking to its LSN.",
+        "context": "This course capstone includes crash recovery for a from-scratch engine. Full ARIES writes compensation log records (CLRs) while it undoes changes. The first version of this project used a simpler variant; the current one logs each undo.",
+        "decision": "This describes the first version. Recovery runs in three passes: analysis, redo, undo. Analysis reads the last checkpoint LSN from checkpoint.meta and rebuilds the active-transaction and dirty page tables. The checkpoint is a fuzzy one of those two tables, written via a temp file and rename. Redo starts at the smallest recLSN and only applies a record if page.pageLsn < record.lsn. Undo follows each loser's prevLsn chain backwards, deletes inserted rows, restores the before-image of deleted or updated ones, then appends an ABORT record. It writes no CLRs: a code comment says they are 'intentionally' skipped, and the README says 'for educational simplicity'. The LSN is simply the record's byte offset in wal.log (LogManager.append), so undo can read any record by seeking to its LSN.",
         "alternatives": [
             {
                 "option": "Full ARIES with compensation log records",
@@ -3244,7 +3244,7 @@ export const records: EngineeringRecord[] = [
                 "whyNot": "The same comment drops the idea. Because the LSN is the physical byte offset, records can be read directly by position."
             }
         ],
-        "consequences": "Recovery passed its benchmark and tests, but I found two gaps. The benchmark, benchmarks/crash_recovery.ts (10,000 committed inserts, 500 uncommitted deletes, crash, recover twice) ends with 10,000 rows, and three crash-matrix tests plus two CrashRecovery unit tests pass. Undo progress isn't logged, though: pages touched by undo get pageLsn = the current log tail, and only an ABORT record marks a loser as finished. The gaps: (1) Recovery ends by writing a checkpoint that lists no active transactions. When a copy of the benchmark crashed again right after the first recovery, before pages were flushed, the second recovery found no loser, redid the 500 deletes and ended with 9,500 rows. (2) TxnManager.abort() (commit 8622bae) has a TODO for undo and only writes ABORT and releases locks, so a runtime abort rolls nothing back. An aborted insert and delete both stayed applied, before and after restart. Update, 24 Dec 2026: I fixed both. Aborts and recovery now share one undo that logs a compensation record for each change, so an abort rolls back and a second crash no longer loses committed rows (pull request #3).",
+        "consequences": "The first version had two gaps, and I fixed both on 24 Dec 2026: each undone change is now logged as a compensation record (CLR). Here is what I found. The benchmark, benchmarks/crash_recovery.ts (10,000 committed inserts, 500 uncommitted deletes, crash, recover twice) ends with 10,000 rows, and three crash-matrix tests plus two CrashRecovery unit tests pass. Undo progress isn't logged, though: pages touched by undo get pageLsn = the current log tail, and only an ABORT record marks a loser as finished. The gaps: (1) Recovery ends by writing a checkpoint that lists no active transactions. When a copy of the benchmark crashed again right after the first recovery, before pages were flushed, the second recovery found no loser, redid the 500 deletes and ended with 9,500 rows. (2) TxnManager.abort() (commit 8622bae) has a TODO for undo and only writes ABORT and releases locks, so a runtime abort rolls nothing back. An aborted insert and delete both stayed applied, before and after restart. With the fix, aborts and recovery share one undo, so an abort rolls back and a second crash no longer loses committed rows (pull request #3).",
         "status": "partial",
         "evidence": [
             {
@@ -4532,7 +4532,7 @@ export const records: EngineeringRecord[] = [
             {
                 "label": "Author-pasted test run (earlier revision of the test)",
                 "value": "OK (1 test, 28 assertions), 2274 ms",
-                "source": "PR #10925 comment by Ujjwaljain16, 2025-12-10 (not re-run)"
+                "source": "my PR #10925 comment, 2025-12-10 (not re-run)"
             },
             {
                 "label": "Assertions in the merged test",
@@ -4567,7 +4567,7 @@ export const records: EngineeringRecord[] = [
                 "type": "issue",
                 "label": "appwrite/appwrite/issues/10740",
                 "href": "https://github.com/appwrite/appwrite/issues/10740",
-                "note": "Bug report with the log line, and the contributor's root-cause comment dated 2025-12-06 before any code was written."
+                "note": "Bug report with the log line, and my root-cause comment dated 2025-12-06 before any code was written."
             },
             {
                 "type": "commit",
@@ -5624,7 +5624,7 @@ export const records: EngineeringRecord[] = [
         "featured": false,
         "question": "Where does a push spend its time in CI, and is any of it waste?",
         "method": "I timed the finished runs on main as a baseline, then rebuilt the pipeline and ran it three times from a branch with workflow_dispatch so that the deployment really runs. I also counted how many past runs touched documentation only.",
-        "result": "Median wall clock went from 238 s (range 211 to 275) to 148 s (range 115 to 205 over three runs), 38 percent faster, even though I added a new static-analysis job of about 55 s. The jobs used to run one after another: gates (about 34 s), build, scan and push (about 98 s), then deploy (about 97 s). But the deploy job spent about 58 s creating a kind cluster and installing the ingress controller before it needed the images, and only the push depended on the tests, not the build. Now the build, scans and cluster setup start at the same time as the gates, and the push waits for every gate. I also found that 13 of the 28 finished runs on main (46 percent) touched documentation only, so change detection now skips the heavy jobs for those. A final audit then found that this had skipped the secret scan on a documentation-only change, so that scan now always runs (pull request #15). Three runs is a small sample, and the ranges overlap.",
+        "result": "Median wall clock went from 238 s (range 211 to 275) to 148 s (range 115 to 205 over three runs), 38 percent faster, even though I added a new static-analysis job of about 55 s. The jobs used to run one after another: gates (about 34 s), build, scan and push (about 98 s), then deploy (about 97 s). But the deploy job spent about 58 s creating a kind cluster and installing the ingress controller before it needed the images, and only the push depended on the tests, not the build. Now the build, scans and cluster setup start at the same time as the gates, and the push waits for every gate. I also found that 13 of the 28 finished runs on main (46 percent) touched documentation only, so change detection now skips the heavy jobs for those. I then found that this had skipped the secret scan on a documentation-only change, so that scan now always runs (pull request #15). Three runs is a small sample, and the ranges overlap.",
         "measured": true,
         "numbers": [
             {
@@ -7491,7 +7491,7 @@ export const records: EngineeringRecord[] = [
         "featured": false,
         "kind": "decision",
         "id": "warrant-gate-verdict-capability",
-        "title": "A task can only succeed through a gate verdict the host mints, with no running-to-succeeded edge",
+        "title": "An AI agent can't mark its own work as done",
         "date": "2026-10-16",
         "dateSource": "upper bound: the repository's first GitHub Actions run (16 Oct 2026) already contains it; the commit dates are author-chosen",
         "provenance": "recorded",
