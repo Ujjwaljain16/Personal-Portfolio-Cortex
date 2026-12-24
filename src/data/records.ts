@@ -534,7 +534,7 @@ export const records: EngineeringRecord[] = [
         "project": "Fuze",
         "projectId": "fuze",
         "title": "Under load, my login check started logging out valid users",
-        "summary": "At 75 users, about 38% of requests were told their login had been revoked. The check ran out of Redis connections and assumed the worst.",
+        "summary": "At 75 simulated users, about 38% of requests were told their login had been revoked. The check ran out of Redis connections and assumed the worst.",
         "date": "2026-09-15",
         "dateSource": "commit 764e2c6",
         "provenance": "recorded",
@@ -3608,7 +3608,7 @@ export const records: EngineeringRecord[] = [
         "kind": "investigation",
         "project": "NevUpAI",
         "title": "My load test said 5 ms because it used one user",
-        "summary": "With 100 real users at once, the slow requests took about 28 ms, not 5.",
+        "summary": "With 100 simulated users at once, the slow requests took about 28 ms, not 5.",
         "date": "2026-04-27",
         "dateSource": "commit 9d73342 (script change and new results.json / docs/k6_report.html)",
         "provenance": "recorded",
@@ -3620,7 +3620,7 @@ export const records: EngineeringRecord[] = [
         "featured": false,
         "question": "Does POST /trades meet the p95 < 150 ms target under load, and what does the reported 27.84 ms actually represent?",
         "method": "I ran nevup-backend/k6/trade-write-smoke.js against the local docker-compose stack twice. Run 1 (report at 9c441bb) used constant-arrival-rate at 200/s for 60 s, with one fixed user, preAllocatedVUs 100 and maxVUs 500. Run 2 (9d73342) used constant-vus 100 for 60 s, where each VU is a distinct user/session with its own JWT and sleeps between iterations with sleep(0.5) (target 200 req/s). Each request writes a new random tradeId, half open and half closed. The thresholds were p(95)<150 and failure rate <1%. These numbers are from the original runs. I haven't repeated them.",
-        "result": "Run 1 only hit the target on paper: responses were so fast that k6 needed at most 1 VU, so it never tested concurrency (p95 5.38 ms). I changed the script to 100 real concurrent users, and the second run gave p95 27.84 ms, avg 18.16 ms, median 6.41 ms, 0% failed and 11,787/11,787 checks passing. It actually reached 188.86 req/s, not the '~200 requests/sec' the README states. Both runs also have one ~16.3 s maximum latency that neither the README nor DECISIONS.md explains. Other caveats: this covers the write path only, on one machine, with a closed-loop model and 0.5 s think time, and it's 11,787 requests over 62.4 s.",
+        "result": "Run 1 only hit the target on paper: responses were so fast that k6 needed at most 1 VU, so it never tested concurrency (p95 5.38 ms). I changed the script to 100 concurrent virtual users, and the second run gave p95 27.84 ms, avg 18.16 ms, median 6.41 ms, 0% failed and 11,787/11,787 checks passing. It actually reached 188.86 req/s, not the '~200 requests/sec' the README states. Both runs also have one ~16.3 s maximum latency that neither the README nor DECISIONS.md explains. Other caveats: this covers the write path only, on one machine, with a closed-loop model and 0.5 s think time, and it's 11,787 requests over 62.4 s.",
         "measured": true,
         "numbers": [
             {
