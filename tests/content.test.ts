@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { SITE_URL } from "@/lib/site";
 import { projects, featuredProjects, alsoBuilt, getProject } from "@/data/projects";
 import { records, decisions, investigations, getRecord } from "@/data/records";
 import { deployments } from "@/data/deployments";
@@ -173,7 +174,7 @@ describe("sitemap", () => {
     it("does not list a post that redirects away to Medium", async () => {
         const { default: sitemap } = await import("@/app/sitemap");
         const urls = sitemap().map((e) => e.url);
-        for (const p of BLOG_POSTS.filter((p) => p.migratedTo)) expect(urls, p.slug).not.toContain(`https://ujjwaljain.vercel.app/blogs/${p.slug}`);
-        for (const p of BLOG_POSTS.filter((p) => !p.migratedTo)) expect(urls, p.slug).toContain(`https://ujjwaljain.vercel.app/blogs/${p.slug}`);
+        for (const p of BLOG_POSTS.filter((p) => p.migratedTo)) expect(urls, p.slug).not.toContain(`${SITE_URL}/blogs/${p.slug}`);
+        for (const p of BLOG_POSTS.filter((p) => !p.migratedTo)) expect(urls, p.slug).toContain(`${SITE_URL}/blogs/${p.slug}`);
     });
 });

@@ -70,7 +70,7 @@ are claims a person checked and stay manual; the weekly link check is what notic
 | `GOOGLE_GENERATIVE_AI_API_KEY` | `/api/ask` | Server only |
 | `DEVIN_API_KEY` | `/api/ask` | Server only; optional. Repository notes for code-level questions. Without it, answers come from the checked portfolio alone |
 | `GITHUB_TOKEN` | `/system` | Optional; a token with no permissions, only to raise the rate limit |
-| `NEXT_PUBLIC_SITE_URL` | canonical URL, sitemap, share images | Optional, public by design. An https origin with no path, for example `https://ujjwaljain16.me`. Unset or invalid falls back to the Vercel URL. Read at build time, so redeploy after changing it |
+| `NEXT_PUBLIC_SITE_URL` | canonical URL, sitemap, share images | Optional, public by design. An https origin with no path, for example `https://www.ujjwaljain16.me`, which is also what it falls back to when unset or invalid. Read at build time, so redeploy after changing it |
 
 The only `NEXT_PUBLIC_` variable is the public site URL, so no secret can reach the client bundle.
 

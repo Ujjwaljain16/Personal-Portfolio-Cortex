@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { resolveSiteUrl, SITE_HOST, SITE_URL } from "@/lib/site";
 
-const DEFAULT = "https://ujjwaljain.vercel.app";
+const DEFAULT = "https://www.ujjwaljain16.me";
 
 describe("resolveSiteUrl", () => {
     it("falls back to the default when the setting is missing or blank", () => {
