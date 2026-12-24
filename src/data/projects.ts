@@ -433,8 +433,9 @@ export const projects: Project[] = [
             mp4: "/projects/fuze/demo.mp4",
             webm: "/projects/fuze/demo.webm",
             poster: "/projects/fuze/demo-poster.jpg",
+            size: [1600, 1000],
             caption:
-                "Recorded on the live app on 17 Nov 2026 with my own library. Cut from 3.5 minutes to 44 seconds; the waits for search and recommendations are sped up 3×.",
+                "Recorded on the live app on 24 Dec 2026 with my own library. The waits for search, answers and recommendations are sped up 3×.",
         },
         name: "Fuze",
         tier: "flagship",
