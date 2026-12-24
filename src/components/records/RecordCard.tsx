@@ -18,9 +18,9 @@ export const OUTCOME: Record<string, { label: string; className: string; dot: st
     superseded: { label: "Superseded", className: "text-(--accent-primary)", dot: "bg-(--accent-primary)" },
     reverted: { label: "Reverted", className: "text-(--danger)", dot: "bg-(--danger)" },
     abandoned: { label: "Abandoned", className: "text-(--danger)", dot: "bg-(--danger)" },
-    rejected: { label: "Rejected", className: "text-(--danger)", dot: "bg-(--danger)" },
+    rejected: { label: "Didn't hold up", className: "text-(--danger)", dot: "bg-(--danger)" },
     confirmed: { label: "Confirmed", className: "text-(--success)", dot: "bg-(--accent-teal)" },
-    inconclusive: { label: "Inconclusive", className: "text-(--warning)", dot: "bg-(--warning)" },
+    inconclusive: { label: "Not settled", className: "text-(--warning)", dot: "bg-(--warning)" },
 };
 
 export function outcomeOf(record: EngineeringRecord) {
@@ -88,7 +88,7 @@ export function RecordCard({ record }: { record: EngineeringRecord }) {
                             <time dateTime={record.date}>{formatDate(record.date)}</time>
                         </p>
                         <h2 className="text-[16.5px] md:text-[17px] font-semibold leading-snug tracking-[-0.01em] text-foreground">{record.title}</h2>
-                        <p className="text-[14.5px] leading-relaxed text-(--text-secondary) line-clamp-2 group-open/record:line-clamp-none">
+                        <p className="text-[14.5px] leading-relaxed text-(--text-secondary) line-clamp-2 group-open/record:hidden">
                             {takeaway(record)}
                         </p>
                     </div>
@@ -137,11 +137,6 @@ export function RecordCard({ record }: { record: EngineeringRecord }) {
                                             </div>
                                         ))}
                                     </dl>
-                                </Field>
-                            )}
-                            {!record.measured && (
-                                <Field label="Note">
-                                    <span className="text-(--warning)">Not a measurement: this is a reproduced analysis, not a benchmark.</span>
                                 </Field>
                             )}
                         </>
