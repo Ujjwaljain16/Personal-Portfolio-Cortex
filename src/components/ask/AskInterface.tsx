@@ -68,7 +68,7 @@ export function linkBarePaths(text: string, allowed: Set<string>): string {
     return text
         .replace(/`(\[[^\]`]+\]\(\/[^)\s`]+\))`/g, "$1")
         .replace(/\]\((\/[^\]\s()]*)\]/g, (match, path: string) => (allowed.has(path) ? `](${path})` : match))
-        .replace(/`?\[(\/?[a-z][^\]\s()]*)\](?!\()`?/g, (match, target: string) => {
+        .replace(/`?\[(\/#?[a-z][^\]\s()]*|[a-z][^\]\s()]*)\](?!\()`?/g, (match, target: string) => {
             const path = target.startsWith("/") ? target : `/${target}`;
             return allowed.has(path) ? `[source](${path})` : match;
         });
@@ -101,7 +101,7 @@ function WaitingNotice({ onGiveUp }: { onGiveUp: () => void }) {
     // The wording changes only at thresholds, so a screen reader is not read a new sentence every second.
     const message =
         seconds < 8
-            ? "Searching the engineering record…"
+            ? "Searching my projects and notes…"
             : seconds < 40
               ? "Still searching. Answers usually take 15 to 30 seconds."
               : "Taking longer than usual. You can keep waiting.";

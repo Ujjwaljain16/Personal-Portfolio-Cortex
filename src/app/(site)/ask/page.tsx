@@ -9,7 +9,7 @@ import { mergedPRs } from "@/data/openSource";
 export const metadata = pageMetadata({
     title: "Ask: Digital Ujjwal",
     description:
-        "Talk to an AI version of me, built from my checked engineering record: what I've built, why, what went wrong, and how I'd approach problems I haven't solved yet.",
+        "Talk to an AI version of me, built from my projects and notes: what I've built, why, what went wrong, and how I'd approach problems I haven't solved yet.",
     path: "/ask",
 });
 
@@ -34,7 +34,7 @@ export default function AskPage() {
                 <header className="mb-6 shrink-0 space-y-3 pt-2">
                     <h1 className="page-title">Ask me anything</h1>
                     <p className="max-w-[42em] text-[18px] leading-[1.55] text-(--text-secondary)">
-                        Talk to an AI version of me, built from my checked engineering record: what I&apos;ve built, why I made the calls I
+                        Talk to an AI version of me, built from my projects and notes: what I&apos;ve built, why I made the calls I
                         made, what went wrong, and how I&apos;d approach problems I haven&apos;t solved yet.
                     </p>
                     {/* The side panel carries the full disclosure on wide screens; this is its short form everywhere else. */}
@@ -50,7 +50,7 @@ export default function AskPage() {
                     <section className="space-y-2.5">
                         <h2 className="text-[15px] text-(--text-muted)">What this is</h2>
                         <p className="text-[15px] leading-relaxed text-(--text-secondary)">
-                            An AI version of me, built from this site&apos;s checked record. It speaks as me, but it isn&apos;t me, and it
+                            An AI version of me, built from my projects and notes. It speaks as me, but it isn&apos;t me, and it
                             can be wrong.
                         </p>
                     </section>

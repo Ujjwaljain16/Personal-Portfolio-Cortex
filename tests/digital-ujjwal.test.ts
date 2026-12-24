@@ -77,7 +77,8 @@ describe("Digital Ujjwal: the instructions", () => {
 describe("Digital Ujjwal: citations in answers", () => {
     it("turns a bare bracketed path into a link only when it is a real page", async () => {
         const { linkBarePaths } = await import("@/components/ask/AskInterface");
-        const allowed = new Set(["/investigations#real-one", "/projects/minidb"]);
+        const allowed = new Set(["/investigations#real-one", "/projects/minidb", "/#open-source"]);
+        expect(linkBarePaths("19 merged pull requests [/#open-source].", allowed)).toBe("19 merged pull requests [source](/#open-source).");
         expect(linkBarePaths("see [/investigations#real-one].", allowed)).toBe("see [source](/investigations#real-one).");
         expect(linkBarePaths("see [/projects/made-up].", allowed)).toBe("see [/projects/made-up].");
         expect(linkBarePaths("see [the benchmark](/investigations#real-one].", allowed)).toBe("see [the benchmark](/investigations#real-one).");
