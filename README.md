@@ -1,8 +1,9 @@
-# CORTEX
+# ujjwaljain16.me
 
 The source of my engineering portfolio: <https://www.ujjwaljain16.me>
 
-It is built as a small "control plane" interface, but the content is the point. Every project claim, decision and
+The design idea is "engineering, drawn to scale": each measured result is a band whose full width is the original value and
+whose solid part is what remains. Every project claim, decision and
 measurement on the site was checked against the repository it came from, and where something is unfinished, unmeasured or
 was later found to be wrong, the site says so.
 
@@ -10,7 +11,7 @@ was later found to be wrong, the site says so.
 
 | Route | What it shows |
 | --- | --- |
-| `/` | Summary, lessons from projects that went wrong, open-source work |
+| `/` | Five results drawn to scale, one missed target, open-source work, writing, about |
 | `/projects`, `/projects/[id]` | Projects with the problem, approach, evidence (linked to files) and limitations |
 | `/decisions` | Decision records: context, alternatives, what happened, how each was checked |
 | `/investigations` | Benchmarks and root-cause analyses with method, result and the source of every number |
@@ -23,7 +24,7 @@ was later found to be wrong, the site says so.
 ## Stack
 
 Next.js 16 (App Router, React Server Components, React Compiler), React 19, TypeScript in strict mode, Tailwind CSS 4,
-framer-motion, `react-markdown`, the Vercel AI SDK with Gemini for `/api/ask`. There is no database: all content is typed
+`react-markdown`, the Vercel AI SDK with Gemini for `/api/ask`. There is no database: all content is typed
 data in `src/data`, validated at build time.
 
 ## Run it
