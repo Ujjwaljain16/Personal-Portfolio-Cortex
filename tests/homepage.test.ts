@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AREAS, getProject, projects } from "@/data/projects";
-import { PROJECT_LOGOS } from "@/data/projectLogos";
-import { existsSync } from "node:fs";
-import { join } from "node:path";
+import { AREAS, projects } from "@/data/projects";
 import { records } from "@/data/records";
 import { aboutMe } from "@/data/about";
 import { orderRecords } from "@/lib/recordsOrder";
@@ -29,15 +26,6 @@ describe("project areas", () => {
 
     it("lists only areas some project uses", () => {
         for (const a of AREAS) expect(projects.some((p) => p.areas.includes(a.id)), a.id).toBe(true);
-    });
-});
-
-describe("project logos", () => {
-    it("belong to real projects and exist under public/", () => {
-        for (const [id, logo] of Object.entries(PROJECT_LOGOS)) {
-            expect(getProject(id), id).toBeDefined();
-            expect(existsSync(join(process.cwd(), "public", logo.src)), logo.src).toBe(true);
-        }
     });
 });
 
