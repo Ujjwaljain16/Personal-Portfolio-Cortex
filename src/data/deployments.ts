@@ -117,7 +117,7 @@ export const deployments: Deployment[] = [
     {
         id: "deploy-004",
         repo: "AgentBrake",
-        summary: "MCP policy proxy, published to npm (2.0.1)",
+        summary: "MCP policy proxy, published to npm (2.1.0)",
         impact:
             "On npm as agentbrake. It sits in front of an MCP server and checks every tool call before it goes through.",
         category: "runtime",

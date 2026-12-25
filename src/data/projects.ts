@@ -123,8 +123,8 @@ const SPENTSMART_222 = "4f6fd16e8b9c400fd773081228fc77f0cc41c53f";
 /** RecoveryOS's main in Dec 2026. Evidence is pinned to it. */
 const RECOVERYOS_MAIN = "b35ca3972a6c7456e24e30970265ffe04068d4bf";
 
-/** AgentBrake 2.0.1, as published on npm (17 Nov 2026). Evidence is pinned to it. */
-const AGENTBRAKE_V201 = "91658edc7d9ea9f079b0b7c02203b653345109b9";
+/** AgentBrake 2.1.0, as published on npm (25 Dec 2026). Evidence is pinned to it. */
+const AGENTBRAKE_V210 = "53f0bcc71893cc50687d0b87c686afde3a44254d";
 
 /** VaultTabs v1.0.5 (16 Nov 2026), the commit its latest release points at. Evidence is pinned to it. */
 const VAULTTABS_V105 = "3c90ce21d7b89deaa76d3a842c176646b26c2ca0";
@@ -527,7 +527,7 @@ export const projects: Project[] = [
         tagline: "AI agents can read your files and call the internet. AgentBrake sits in the middle and checks every tool call before it goes through.",
         status: "shipped",
         origin: "Personal project",
-        period: "Feb 2026 – present · 2.0 on npm 17 Nov 2026",
+        period: "Feb 2026 – present · 2.1 on npm 25 Dec 2026",
         problem: "I wanted to limit what an agent can do without changing the agent itself. Allow-lists and regex rules miss encoded data, unusual IP spellings and ../ paths. They also can't see that something read in one call is being sent out in a later one.",
         approach: [
             "It starts your MCP server for you and sits in between. Every tool call goes through your rules first, then gets forwarded or refused.",
@@ -536,14 +536,14 @@ export const projects: Project[] = [
             "It remembers fingerprints of sensitive things the agent read. If they show up in something it's about to send, even in common encodings, the call is refused. You can also make it stricter once a session has both private data and untrusted content.",
         ],
         evidence: [
-            { text: "I sent 21 scripted attacks and 10 ordinary tasks through the real proxy. With everything allowed it blocked 0 attacks, with regex rules 2, and with AgentBrake 18. No setup blocked an ordinary task. I wrote both sides, so it shows what it covers, not how it would do in the wild.", links: [{ label: "See the results", source: `bench/results/gauntlet.md@${AGENTBRAKE_V201}` }] },
-            { text: "The three misses: a shell command that uploads a file, a reworded leak, and data dripped out 8 characters at a time. They stay in the test suite on purpose.", links: [{ label: "See the attacks", source: `bench/scenarios.ts@${AGENTBRAKE_V201}` }] },
-            { text: "A test splits a tool call at every possible byte and checks the rules still apply.", links: [{ label: "See the test", source: `tests/proxy.test.ts@${AGENTBRAKE_V201}` }] },
-            { text: "The checks add about 0.1 ms to a call carrying 1 KB of data, measured on one laptop without pipes or server time.", links: [{ label: "See the timings", source: `bench/results/latency.md@${AGENTBRAKE_V201}` }] },
+            { text: "I sent 21 scripted attacks and 10 ordinary tasks through the real proxy. With everything allowed it blocked 0 attacks, with regex rules 2, and with AgentBrake 18. No setup blocked an ordinary task. I wrote both sides, so it shows what it covers, not how it would do in the wild.", links: [{ label: "See the results", source: `bench/results/gauntlet.md@${AGENTBRAKE_V210}` }] },
+            { text: "The three misses: a shell command that uploads a file, a reworded leak, and data dripped out 8 characters at a time. They stay in the test suite on purpose.", links: [{ label: "See the attacks", source: `bench/scenarios.ts@${AGENTBRAKE_V210}` }] },
+            { text: "A test splits a tool call at every possible byte and checks the rules still apply.", links: [{ label: "See the test", source: `tests/proxy.test.ts@${AGENTBRAKE_V210}` }] },
+            { text: "The checks add about 0.1 ms to a call carrying 1 KB of data, measured on one laptop without pipes or server time.", links: [{ label: "See the timings", source: `bench/results/latency.md@${AGENTBRAKE_V210}` }] },
         ],
         limitations: [
             "It isn't a sandbox. It checks calls to tools over stdio, not what a tool does once it's allowed. Human approval isn't built yet, so a call that needs it is refused.",
-            "Use 2.0.0 or later. The first release let through messages it couldn't read.",
+            "Use 2.1.0 or later. Earlier versions miss some leaks and let some calls past the rules.",
         ],
         tech: ["TypeScript", "Node.js", "zod", "Jest", "Docker"],
         areas: ["security", "ai"],
