@@ -181,6 +181,8 @@ summary:hover .band-cut, summary:focus-visible .band-cut, .case-band .band-cut {
   .work-item, .fold { interpolate-size: allow-keywords; }
   .work-item::details-content, .fold::details-content { height: 0; overflow: clip; transition: height 380ms var(--ease), content-visibility 380ms allow-discrete; }
   .work-item[open]::details-content, .fold[open]::details-content { height: auto; }
+  /* A link to something inside a fold opens it at once: scrolling while it slides leaves the page at the footer. */
+  .fold:is(.is-linked, :has(:target))::details-content { transition: none; }
 }
 
 .preview { background: var(--tint); padding: clamp(28px, 2.6vw, 44px) var(--gutter); border-top: 1px solid color-mix(in oklab, var(--c) 45%, var(--tint)); }

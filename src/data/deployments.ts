@@ -155,6 +155,5 @@ export const deployments: Deployment[] = [
         liveUrl: "https://www.npmjs.com/package/@ujjwaljain16/migratedb",
         status: "published",
         tags: ["database", "package"],
-        relatedRecordIds: ["migratedb-dfs-depends-ordering", "migratedb-stale-lock-after-kill"],
     },
 ];

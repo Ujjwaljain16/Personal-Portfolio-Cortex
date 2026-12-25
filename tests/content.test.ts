@@ -48,13 +48,15 @@ describe("projects", () => {
         for (const r of related) expect(r.projectId, r.id).toBe("typeaheadx");
     });
 
-    it("Lexis AI moved to Also built, is not a project id, and its records no longer link to a page", () => {
+    it("Lexis AI moved to Also built and is not a project id", () => {
         expect(getProject("lexis-ai")).toBeUndefined();
         expect(projects.some((p) => p.name === "Lexis AI")).toBe(false);
         expect(alsoBuilt.some((a) => a.name === "Lexis AI")).toBe(true);
-        const related = records.filter((r) => r.project === "Lexis AI");
-        expect(related.length).toBeGreaterThan(0);
-        for (const r of related) expect(r.projectId, r.id).toBeUndefined();
+    });
+
+    it("the Also built projects keep their one line and have no records", () => {
+        const names = new Set(alsoBuilt.map((a) => a.name));
+        expect(records.filter((r) => names.has(r.project)).map((r) => r.id)).toEqual([]);
     });
 
     it("Fuze no longer describes the deleted two-stage pipeline or a paused backend as current", () => {
