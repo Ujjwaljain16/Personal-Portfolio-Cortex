@@ -16,7 +16,7 @@ import { playbook } from "@/data/playbook";
 import { profile } from "@/data/profile";
 import { getProject, projects } from "@/data/projects";
 import { decisions, getRecord, investigations, type EngineeringRecord } from "@/data/records";
-import { hue, homeMeasurements, previews, reduction, revisions } from "@/data/work";
+import { archive, hue, homeMeasurements, previews, reduction, revisions } from "@/data/work";
 import { jsonLd, personJsonLd } from "@/lib/seo";
 import { formatDate } from "@/lib/utils";
 import { getWritingItems, type WritingItem } from "@/lib/writing";
@@ -27,7 +27,7 @@ export const revalidate = 3600;
 
 /** Records worth opening first, across different projects. */
 const FOUND = ["load-test-redis-pool-mass-logout", "typeaheadx-one-redis-node-down-took-the-api-down", "campusslot-rolling-updates-dropped-requests"];
-const DECIDED = ["campusslot-booking-rule-in-three-layers", "warrant-gate-verdict-capability", "sse-evidence-apart-from-deduction"];
+const DECIDED = ["ecommerce-server-side-pricing", "ab-circuit-breaker-and-approval-not-driveable", "warrant-gate-verdict-capability"];
 
 /** The contribution told in full, and the post about the question behind it. */
 const STORY_PR = "https://github.com/apache/superset/pull/47541";
@@ -65,7 +65,7 @@ function Work() {
                 return (
                     <details key={m.projectId} id={m.projectId} className={`work-item ${hue(m.projectId)}`}>
                         <summary>
-                            <Band name={project.name} m={m} index={i} morph />
+                            <Band name={project.name} is={archive[m.projectId].line} m={m} index={i} morph />
                             <span className="plus" aria-hidden="true" />
                         </summary>
                         <div className="preview">
@@ -344,16 +344,16 @@ export default async function HomePage() {
                                 <span>
                                     <b>Looking for SDE internships</b> in full-stack, backend, AI, and forward-deployed engineering roles.
                                 </span>
-                                <a href={`mailto:${EMAIL}`} className="text-link">
+                                <a href={`mailto:${EMAIL}`} className="button">
                                     Email me
                                 </a>
                             </p>
                         </div>
                     </div>
                 </div>
+                <OpenSource posts={posts} />
                 <Work />
                 <Miss />
-                <OpenSource posts={posts} />
                 <Writing posts={posts} />
                 <Record />
                 <About />

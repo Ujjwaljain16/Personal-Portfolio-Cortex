@@ -2806,7 +2806,7 @@ export const records: EngineeringRecord[] = [
         "kind": "decision",
         "id": "warrant-gate-verdict-capability",
         "title": "An AI agent can't mark its own work as done",
-        "summary": "It can say it's finished, but only Warrant's own check can make it count.",
+        "summary": "In my test, agents said \"done\" 136 times, and 77 of those were wrong. Only Warrant's own check can make a task count.",
         "date": "2026-10-16",
         "dateSource": "already in the repository's first GitHub Actions run (16 Oct 2026)",
         "provenance": "recorded",
