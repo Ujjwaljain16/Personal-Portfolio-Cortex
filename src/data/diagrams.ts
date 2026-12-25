@@ -40,13 +40,12 @@ export const diagrams: Record<string, Diagram> = {
         ],
     },
     warrant: {
-        caption: "A worker's report is an input, never a verdict. Only the host-side gate can mark a task succeeded, and every step is written to a log that can be re-audited without the engine.",
+        caption: "The agent does the work. It doesn't get to decide whether it's done.",
         steps: [
-            { title: "Spec", detail: "A DAG of tasks, each with requirements the author wrote." },
-            { title: "Worker", detail: "A subprocess, a model or a coding agent. Its result envelope is untrusted." },
-            { title: "Host-side gate", detail: "Checks the output against the requirements; hidden tests run in Docker for agents." },
-            { title: "Hash-chained log", detail: "Every state change, crash-recoverable; resume continues from it." },
-            { title: "Verify and sign", detail: "verify-log re-audits the chain; an Ed25519 signature catches a re-hashed forgery." },
+            { title: "Tasks", detail: "What to do, and what counts as done." },
+            { title: "Worker", detail: "A script or an AI agent does the work and reports back." },
+            { title: "Check", detail: "Warrant tests the result itself. For coding agents, it uses tests they never saw." },
+            { title: "Log", detail: "Every step is saved, so a crashed run can carry on." },
         ],
     },
     minidb: {

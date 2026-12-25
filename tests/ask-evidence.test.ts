@@ -35,7 +35,7 @@ const cases: { about: string; questions: string[]; facts: RegExp[] }[] = [
     {
         about: "Warrant's wrong claims",
         questions: ["How often do models wrongly claim to be done?", "how many false claims got past warrant"],
-        facts: [/77 wrong claims from real models over 180 episodes\. The gate let 3 through/],
+        facts: [/got through, out of 77/, /own tests missed 56 wrong claims\. The hidden ones missed 3/],
     },
     {
         about: "CampusSlot's deployment experiment",

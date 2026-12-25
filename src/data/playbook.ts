@@ -58,11 +58,6 @@ export const playbook: Principle[] = [
         recordIds: ["typeaheadx-one-redis-node-down-took-the-api-down", "typeaheadx-writes-at-most-once-reads-guarded"],
     },
     {
-        title: "Fix the method before seeing the results",
-        detail: "When an evaluation has a pre-registered method, I keep it after seeing the data and report a weak result as inconclusive rather than re-running it until it looks good.",
-        recordIds: ["warrant-decline-judge-amendment"],
-    },
-    {
         title: "Keep what was measured apart from what is deduced",
         detail: "If a check couldn't run, I say so instead of showing it as healthy.",
         recordIds: ["sse-evidence-apart-from-deduction"],

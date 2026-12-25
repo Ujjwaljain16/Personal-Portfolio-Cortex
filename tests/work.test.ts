@@ -85,7 +85,7 @@ describe("percentages", () => {
             campussync: "99.98% less lookup time",
             campusslot: "95% fewer failed requests",
             firebreak: "90% fewer tokens for the same score",
-            warrant: "96% fewer wrong claims accepted",
+            warrant: "95% fewer wrong claims accepted",
             "sse-observatory": "Approximately 95% lower timer delay",
         });
     });

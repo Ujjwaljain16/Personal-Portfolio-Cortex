@@ -333,7 +333,7 @@ function Warrant() {
             run="Check the claims again"
             ms={2600}
             said="Of 77 wrong claims, trusting the agent accepts 77, its own tests accept 56 and hidden tests accept 3."
-            note="Each square is one wrong claim of “done” from a real model. Filled squares were accepted. They are counts, so a square is not the same claim in all three."
+            note="Each square is one wrong claim of “done”. Filled ones got through. The squares are counts, so the same square isn't the same claim in each picture."
         >
             <div className="gates">
                 {gates.map((g, i) => (

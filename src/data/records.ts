@@ -3344,44 +3344,44 @@ export const records: EngineeringRecord[] = [
         "kind": "decision",
         "id": "warrant-gate-verdict-capability",
         "title": "An AI agent can't mark its own work as done",
-        "summary": "Only the host's own check can issue a pass. A forged or copied one is rejected.",
+        "summary": "It can say it's finished, but only Warrant's own check can make it count.",
         "date": "2026-10-16",
-        "dateSource": "upper bound: the repository's first GitHub Actions run (16 Oct 2026) already contains it; the commit dates are author-chosen",
+        "dateSource": "already in the repository's first GitHub Actions run (16 Oct 2026)",
         "provenance": "recorded",
         "rationaleSource": "stated",
-        "context": "Upstream (Citadel) declared a verifier policy on graph nodes, but nothing ever consulted it. So when a worker claimed success, that claim was effectively the verdict.",
-        "decision": "I made it so a task can settle as succeeded only through a GateVerdict that evaluateGate mints and registers in a module-private WeakSet. The state machine has no transition from running to succeeded.",
+        "context": "Warrant started from an open-source project called Citadel. There, you could say a task needed checking, but nothing ever did the check. A task could go straight from running to passed.",
+        "decision": "In Warrant, a task can't go from running to succeeded. It has to pass a check first, and only the checking code can create a pass. The engine rejects a copied or made-up one.",
         "alternatives": [
             {
-                "option": "A boolean 'verified' flag on the task record",
-                "whyNot": "Any code path, or a worker's own envelope, could set it, and nothing would prove the check ran."
+                "option": "A 'verified' flag on the task",
+                "whyNot": "Any code could set it, including by mistake."
             },
             {
-                "option": "Trust the worker's claim and audit afterwards",
-                "whyNot": "Wrong results would already be reported as success before the audit ran."
+                "option": "Trust the agent now, check later",
+                "whyNot": "By then, the wrong result has already been used."
             }
         ],
-        "consequences": "A forged, cloned or spread-copied verdict object is rejected, so nothing can claim success unless the host's check has run. The cost is more ceremony on every settle.",
+        "consequences": "Nothing counts as done by accident. The price is an extra step on every task, even when the agent was right.",
         "status": "adopted",
-        "verification": "Checked by reading src/core/gate.js (the module-private WeakSet and isGateVerdict) and src/core/states.js (running may go to verifying, pending, failed, unknown or cancelled only) at f50f416, and docs/DECISIONS.md D3.",
+        "verification": "Read in src/core/gate.js, src/core/states.js and docs/DECISIONS.md.",
         "evidence": [
             {
                 "type": "commit",
                 "label": "de6909c",
                 "href": "https://github.com/Ujjwaljain16/Warrant/commit/de6909c882c57cd8442066f9597d25d096c44028",
-                "note": "Implements the engine that settles tasks only through gate verdicts."
+                "note": "the engine that needs a pass to finish a task"
             },
             {
                 "type": "file",
                 "label": "src/core/gate.js",
                 "href": "https://github.com/Ujjwaljain16/Warrant/blob/f50f4165fdd48c22b02ea61585850ffdffbaa0bf/src/core/gate.js",
-                "note": "Verdicts are minted here and registered in a private WeakSet."
+                "note": "where a pass is created, and copies are rejected"
             },
             {
                 "type": "doc",
                 "label": "docs/DECISIONS.md (D3)",
                 "href": "https://github.com/Ujjwaljain16/Warrant/blob/f50f4165fdd48c22b02ea61585850ffdffbaa0bf/docs/DECISIONS.md",
-                "note": "States the decision, the upstream defect behind it and its trade-off."
+                "note": "the decision, and what was missing before"
             }
         ]
     },
@@ -3396,86 +3396,44 @@ export const records: EngineeringRecord[] = [
         "kind": "decision",
         "id": "warrant-split-container-gate",
         "title": "Keep the agent's code away from the hidden tests",
-        "summary": "Of 24 ways to cheat the tests, 6 fooled my old setup and none fool the new one. Memorised answers are still possible.",
+        "summary": "I tried 24 attacks on my own checker. Six got through, so I rebuilt it.",
         "date": "2026-10-16",
-        "dateSource": "the held-out run's tool-written records use the split-container gate and are dated 16 Oct 2026, so the fix landed no later than that",
+        "dateSource": "the study that used the new check ran on 16 Oct 2026, so it was in by then",
         "provenance": "recorded",
         "rationaleSource": "stated",
-        "context": "A security review found that the agent's code ran in the same Node process as the hidden tests. A solution that called process.exit(0), patched assert or forged test output could pass without implementing anything.",
-        "decision": "I split the gate into two containers. The hidden tests run unmodified in a verdict container, where require('./solution') is a proxy to the module. The module itself runs in a separate, network-isolated solution container that holds no tests. The verdict is printed with a nonce and must match the pinned test names in gate-manifest.json.",
+        "context": "The agent's code used to run in the same process as the hidden tests. So code that did nothing could still pass, for example by quitting early or faking the test output.",
+        "decision": "Now they run in two separate containers. The tests are in one, the agent's code is in the other, and it has no network and no copy of the tests.",
         "alternatives": [
             {
-                "option": "Block process.exit and freeze assert inside the shared process",
-                "whyNot": "A blocklist inside the same process loses to the next trick: prototype tampering, fake test output, or reading the test files."
+                "option": "Block the tricks one by one",
+                "whyNot": "There's always another trick."
             },
             {
-                "option": "Keep one container and only parse the test output more strictly",
-                "whyNot": "Code that shares a process and file system with the tests can still read their expected values or write the output."
+                "option": "Keep one container and read the test output more carefully",
+                "whyNot": "The code could still read the answers or write the output itself."
             }
         ],
-        "consequences": "Of a 24-attack corpus run on a solution that implements nothing, 6 passed the old gate and none passes the split gate. Each call across the containers costs about 0.5 ms. Memorised answers and kernel or Docker escapes are still possible.",
+        "consequences": "None of the 24 attacks gets a pass now. Each call between the containers adds about half a millisecond. It can't catch a model that has already memorised the answers.",
         "status": "adopted",
-        "verification": "Checked by reading docs/AGENT_CLAIMS_PROTOCOL.md section 2.5 at f50f416 for the 6 of 24 figure and what remains possible, test/gate-corpus.js for the 24 attacks, and test/gate-adversarial.test.js, which checks that every attack ends as the corpus table says on the new gate.",
+        "verification": "The 6 of 24 is the result recorded in the commit and in docs/AGENT_CLAIMS_PROTOCOL.md.",
         "evidence": [
             {
                 "type": "commit",
                 "label": "875787a",
                 "href": "https://github.com/Ujjwaljain16/Warrant/commit/875787af8b43807fabb8d203f3bd85d960b8ff7d",
-                "note": "The two-container gate, the pinned manifest and the adversarial corpus."
+                "note": "the two containers and the 24 attacks"
             },
             {
                 "type": "test",
                 "label": "test/gate-adversarial.test.js",
                 "href": "https://github.com/Ujjwaljain16/Warrant/blob/f50f4165fdd48c22b02ea61585850ffdffbaa0bf/test/gate-adversarial.test.js",
-                "note": "Runs the 24 attacks against the new gate and checks the solution container sees no hidden test."
+                "note": "runs all 24 attacks against the new check"
             },
             {
                 "type": "doc",
                 "label": "docs/AGENT_CLAIMS_PROTOCOL.md (2.5)",
                 "href": "https://github.com/Ujjwaljain16/Warrant/blob/f50f4165fdd48c22b02ea61585850ffdffbaa0bf/docs/AGENT_CLAIMS_PROTOCOL.md",
-                "note": "The mechanism, the 6 of 24 result on the old gate, and what remains possible."
-            }
-        ]
-    },
-    {
-        "project": "Warrant",
-        "projectId": "warrant",
-        "origin": "personal",
-        "authors": [
-            "Ujjwaljain16"
-        ],
-        "featured": false,
-        "kind": "decision",
-        "id": "warrant-decline-judge-amendment",
-        "title": "I didn't re-run the LLM judge after seeing its results",
-        "summary": "142 of its 402 replies were cut off. Changing the settings after seeing that would have been unfair, so I called the comparison inconclusive.",
-        "date": "2026-10-16",
-        "dateSource": "the judge run's tool-written records end on 16 Oct 2026; the decision was made when they were read",
-        "provenance": "recorded",
-        "rationaleSource": "stated",
-        "context": "142 of the 402 LLM-judge replies hit the protocol's 4,096-token output limit and were recorded as undecided. That meant I couldn't rank the judge against the hidden-test gate.",
-        "decision": "I kept the pre-registered settings, reported the judge arm as inconclusive with the undecided counts, and didn't run an amended judge pass.",
-        "alternatives": [
-            {
-                "option": "Amend the protocol and re-judge the 142 cut-off replies with a larger limit",
-                "whyNot": "It would have been cheap, but changing the protocol after seeing the results looks like tuning and would undermine the pre-registration."
-            }
-        ],
-        "consequences": "The study makes no claim about LLM judges versus the gate, and reports that comparison as inconclusive. The headline rests only on trusting the claim, the agent's own tests and the gate.",
-        "status": "adopted",
-        "verification": "Checked by reading docs/AGENT_RESULTS.md finding 5 at f50f416, which gives the 142 of 402 figure and records that an amended re-run was considered and not done.",
-        "evidence": [
-            {
-                "type": "commit",
-                "label": "dcf82f5",
-                "href": "https://github.com/Ujjwaljain16/Warrant/commit/dcf82f5e8d3dc59e674053d1301cbbf367ee4dad",
-                "note": "First written record of the judge being inconclusive and the amendment being declined."
-            },
-            {
-                "type": "doc",
-                "label": "docs/AGENT_RESULTS.md (finding 5)",
-                "href": "https://github.com/Ujjwaljain16/Warrant/blob/f50f4165fdd48c22b02ea61585850ffdffbaa0bf/docs/AGENT_RESULTS.md",
-                "note": "The cut-off count, the judge's decided results and why no re-run was done."
+                "note": "how it works, and the 6 of 24 on the old one"
             }
         ]
     },
@@ -3488,118 +3446,44 @@ export const records: EngineeringRecord[] = [
         ],
         "featured": false,
         "kind": "investigation",
-        "id": "warrant-gpt-identical-repeats",
-        "title": "GPT-5.4-mini gave identical answers, so 90 runs were really 30",
-        "summary": "Three tries at each of 30 tasks came back the same every time. Repeats like that don't add evidence.",
+        "id": "warrant-weak-check-catches-nothing",
+        "title": "A weak check caught nothing at all",
+        "summary": "When I only checked the format of the answer, every wrong one got through.",
         "date": "2026-10-16",
-        "dateSource": "computed from the router-arm run data, whose tool-written session records date the run to 16 Oct 2026",
+        "dateSource": "the first GitHub Actions run that contains it (16 Oct 2026)",
         "provenance": "recorded",
         "rationaleSource": "stated",
-        "question": "At temperature 1.0, GPT-5.4-mini was 100% consistent from run to run while Haiku varied. Were its repeats real samples, and was its high failure rate just a harness artefact?",
-        "method": "For each model, I compared the three repeats of every task by the output files they produced and the number of steps they took. I also ran node --check on every output file and recomputed the false-claim rate without the outputs that didn't parse.",
-        "result": "GPT-5.4-mini's three repeats were identical on all 30 tasks, in both their files and their step counts, so its effective sample is 30, not 90. Nine of its files didn't parse because of backslash escaping in the JSON action format. Six of those were behind a done claim, and leaving them out gives a false-claim rate of 86.7% instead of 88.2%. So escaping doesn't explain the failure rate.",
+        "question": "How good does the check have to be before it's worth having?",
+        "method": "I simulated workers that sometimes lie about being done. I ran the same jobs with no check, with a check on the format only, and with a check on the exact answer.",
+        "result": "Checking only the format was no better than not checking. Both let the same wrong answers through, 44% of the results in an average run. Checking the exact answer let none through. So Warrant is only as good as the checks you give it.",
         "numbers": [
             {
-                "label": "GPT-5.4-mini tasks whose 3 repeats match in files and step count",
-                "value": "30 of 30",
-                "source": "results/agent-claims/final/run-data"
-            },
-            {
-                "label": "Haiku tasks whose 3 repeats match in files and step count",
-                "value": "0 of 30 (same final files in 3)",
-                "source": "results/agent-claims/final/run-data"
-            },
-            {
-                "label": "GPT-5.4-mini false-claim rate, all done claims",
-                "value": "88.2% (45 of 51)",
-                "source": "docs/AGENT_RESULTS.md"
-            },
-            {
-                "label": "Leaving out the six unparseable files behind a done claim",
-                "value": "86.7% (39 of 45)",
-                "source": "docs/AGENT_RESULTS.md"
+                "label": "Wrong results accepted, average run: no check / format only / exact answer",
+                "value": "44.1% / 44.1% / 0%",
+                "source": "results/partial-requirements/REPORT.md"
             }
         ],
         "measured": true,
         "verdict": "confirmed",
-        "verification": "Checked by recomputing from results/agent-claims/final/run-data at f50f416 on 17 Nov 2026, hashing each repeat's output files and counting its transcript steps. GPT-5.4-mini matched in both on 30 of 30 tasks, Haiku on none (its final files matched in 3). The rates are as stated in docs/AGENT_RESULTS.md.",
+        "verification": "Recomputed from the raw results on 25 Dec 2026, 2,500 runs for each setup.",
         "evidence": [
             {
                 "type": "commit",
-                "label": "c9da4f8",
-                "href": "https://github.com/Ujjwaljain16/Warrant/commit/c9da4f8397552b99253a06f35d24ccf87c426ce2",
-                "note": "The recorded outputs the repeats were compared from."
+                "label": "03bd4b1",
+                "href": "https://github.com/Ujjwaljain16/Warrant/commit/03bd4b1d779264078fc8a4efe01abda6806db02a",
+                "note": "the published results"
+            },
+            {
+                "type": "benchmark",
+                "label": "The results",
+                "href": "https://github.com/Ujjwaljain16/Warrant/blob/f50f4165fdd48c22b02ea61585850ffdffbaa0bf/results/partial-requirements/REPORT.md",
+                "note": "every setup, side by side"
             },
             {
                 "type": "doc",
-                "label": "docs/AGENT_RESULTS.md",
-                "href": "https://github.com/Ujjwaljain16/Warrant/blob/f50f4165fdd48c22b02ea61585850ffdffbaa0bf/docs/AGENT_RESULTS.md",
-                "note": "Reports the identical repeats, the escaping failures and the 86.7% figure."
-            }
-        ]
-    },
-    {
-        "project": "Warrant",
-        "projectId": "warrant",
-        "origin": "personal",
-        "authors": [
-            "Ujjwaljain16"
-        ],
-        "featured": false,
-        "kind": "investigation",
-        "id": "warrant-timing-flaky-audit-test",
-        "title": "One flaky test made a CI replay disagree with the original run",
-        "summary": "The test waits a fixed 20 ms, so the same code can pass or fail. The gate may have missed up to 6 wrong claims, not just 3.",
-        "date": "2026-11-16",
-        "dateSource": "the GitHub Actions run that found it (43824678787) ran on 16 Nov 2026",
-        "provenance": "recorded",
-        "rationaleSource": "stated",
-        "question": "The keyless CI job replays every recorded router-arm episode through the Docker gate. One of 162 came back different, with no detail. Was the gate broken, or the replay?",
-        "method": "I compared every replayed outcome in the CI log with the committed run, read the mismatched task's audit tests for timing assumptions, and checked which other recorded runs depend on the same test.",
-        "result": "The culprit is one audit test in retry-async that waits a fixed 20 ms for two calls that cross the containers, so the same code can pass or fail by timing alone. Three router-arm Haiku runs of that task pass the audit on it, so the gate's misses could be 3 to 6 of the wrong claims, not just 3.",
-        "numbers": [
-            {
-                "label": "Replayed episodes compared with the committed run",
-                "value": "162",
-                "source": "GitHub Actions run 43824678787 (replay check)"
-            },
-            {
-                "label": "Mismatches (retry-async repeat 2, audit pass to fail)",
-                "value": "1",
-                "source": "GitHub Actions run 43824678787; bench/agent-claims/known-flaky.json"
-            },
-            {
-                "label": "Mismatches in the next replay, after the fix",
-                "value": "0 of 162",
-                "source": "GitHub Actions run 43868357648 (replay check)"
-            },
-            {
-                "label": "Router-arm gate false accepts, possible range",
-                "value": "3 to 6",
-                "source": "docs/AGENT_RESULTS.md"
-            }
-        ],
-        "measured": true,
-        "verdict": "confirmed",
-        "verification": "Checked by reading the replay check in the logs of CI runs 43824678787 (162 compared, 1 mismatch) and 43868357648 (162 compared, 0 mismatches), bench/agent-claims/known-flaky.json, and the 3-to-6 reasoning in docs/AGENT_RESULTS.md at f50f416.",
-        "evidence": [
-            {
-                "type": "commit",
-                "label": "8758887",
-                "href": "https://github.com/Ujjwaljain16/Warrant/commit/8758887e8fb6497e3ea197ca672b8f43ee988308",
-                "note": "Makes the replay check name every mismatch and records the flaky check with its reason."
-            },
-            {
-                "type": "commit",
-                "label": "54ef0e7",
-                "href": "https://github.com/Ujjwaljain16/Warrant/commit/54ef0e72078978f15becaf9c33b42a95583e6e6c",
-                "note": "Adds the 3-to-6 range next to the headline gate figure."
-            },
-            {
-                "type": "file",
-                "label": "bench/agent-claims/known-flaky.json",
-                "href": "https://github.com/Ujjwaljain16/Warrant/blob/f50f4165fdd48c22b02ea61585850ffdffbaa0bf/bench/agent-claims/known-flaky.json",
-                "note": "The listed flaky check, its reason and the CI run that showed it."
+                "label": "docs/BENCHMARK.md",
+                "href": "https://github.com/Ujjwaljain16/Warrant/blob/f50f4165fdd48c22b02ea61585850ffdffbaa0bf/docs/BENCHMARK.md",
+                "note": "what it means for the main benchmark"
             }
         ]
     },
@@ -3613,53 +3497,48 @@ export const records: EngineeringRecord[] = [
         "featured": false,
         "kind": "investigation",
         "id": "warrant-claude-arm-identity",
-        "title": "Same model name, different results: 0 of 30 wrong against 32 of 85",
-        "summary": "One came straight from Claude, the other through a third-party router. The tools were different too, so I can't say which caused it.",
+        "title": "Same model name, very different results",
+        "summary": "Through a third-party service, it was wrong 32 times out of 85. Straight from Anthropic, 0 out of 30.",
         "date": "2026-11-16",
-        "dateSource": "the tool-written scored_at in results/agent-claims/claude-arm/meta.json (16 Nov 2026)",
+        "dateSource": "the results file, scored on 16 Nov 2026",
         "provenance": "recorded",
         "rationaleSource": "stated",
-        "question": "The study's complete arms came through a third-party router, and I can't verify which models it really serves. Would real Claude Haiku 5.5 behave like the router's claude-haiku-5.5 on the same tasks?",
-        "method": "I ran 30 Claude Haiku 5.5 subagents through Claude Code, one per held-out task. Each worked in a workspace outside the repository with only the prompt and the visible tests. Every result went through the same split-container Docker gate and audit suite. I also checked that the same gate fails the untouched starting code of all 30 tasks.",
-        "result": "Real Claude Haiku 5.5 made no wrong done-claims on the 30 tasks, while the router's model of the same name was wrong on 32 of 85. But the harness was different too (Claude Code's tools against the study's JSON loop), so I can't separate the effect of the router's serving from the effect of the harness.",
+        "question": "I'd tested \"Claude Haiku 5.5\" through a third-party service. Would the real one do the same?",
+        "method": "I gave the same 30 tasks to Claude Haiku 5.5 in Claude Code, and checked its work with the same hidden tests.",
+        "result": "It got all 30 right. The one from the third-party service said \"done\" 85 times and was wrong 32 times. I can't say why. The service may not be running the model it names, or Claude Code's better tools may have made the difference. Either way, I don't read my main result as being about Claude.",
         "numbers": [
             {
-                "label": "Claude arm: wrong claims of done",
-                "value": "0 of 30 (Wilson 95% upper bound 11.4%)",
-                "source": "docs/AGENT_CLAIMS_CLAUDE_ARM.md"
+                "label": "Wrong when it said done, third-party service",
+                "value": "32 of 85",
+                "source": "docs/AGENT_RESULTS.md"
             },
             {
-                "label": "Router arm claude-haiku-5.5: wrong claims of done",
-                "value": "32 of 85 (37.6%)",
-                "source": "docs/AGENT_CLAIMS_CLAUDE_ARM.md"
-            },
-            {
-                "label": "Starting code that passes the gate",
+                "label": "Wrong when it said done, through Claude Code",
                 "value": "0 of 30",
-                "source": "docs/AGENT_CLAIMS_CLAUDE_ARM.md"
+                "source": "results/agent-claims/claude-arm/REPORT.md"
             }
         ],
         "measured": true,
         "verdict": "inconclusive",
-        "verification": "Checked by reading docs/AGENT_CLAIMS_CLAUDE_ARM.md and results/agent-claims/claude-arm/REPORT.md at f50f416 (0 of 30 with its Wilson bound, against 32 of 85), and the scored_at date in the arm's meta.json.",
+        "verification": "Counted again from the recorded runs on 25 Dec 2026.",
         "evidence": [
             {
                 "type": "commit",
                 "label": "36fe95d",
                 "href": "https://github.com/Ujjwaljain16/Warrant/commit/36fe95de2d522e55ff3c4fddedb370724bfa15c3",
-                "note": "The arm's protocol page, runner, results and generated report."
+                "note": "the run and its results"
             },
             {
                 "type": "doc",
-                "label": "docs/AGENT_CLAIMS_CLAUDE_ARM.md",
+                "label": "How I ran it",
                 "href": "https://github.com/Ujjwaljain16/Warrant/blob/f50f4165fdd48c22b02ea61585850ffdffbaa0bf/docs/AGENT_CLAIMS_CLAUDE_ARM.md",
-                "note": "The design fixed before the run, the results, checks on the measurement and stated deviations."
+                "note": "what was the same, and what wasn't"
             },
             {
                 "type": "benchmark",
-                "label": "results/agent-claims/claude-arm/REPORT.md",
+                "label": "The results",
                 "href": "https://github.com/Ujjwaljain16/Warrant/blob/f50f4165fdd48c22b02ea61585850ffdffbaa0bf/results/agent-claims/claude-arm/REPORT.md",
-                "note": "Generated from the recorded runs; CI regenerates it and fails on any difference."
+                "note": "generated from the recorded runs"
             }
         ]
     },

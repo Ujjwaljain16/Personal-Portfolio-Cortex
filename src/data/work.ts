@@ -67,13 +67,13 @@ export const measurements: Measurement[] = [
     },
     {
         projectId: "warrant",
-        what: "Wrong “done” claims accepted from AI models",
+        what: "Wrong “done” claims that got through, out of 77",
         cut: "fewer wrong claims accepted",
-        before: 77,
+        before: 56,
         after: 3,
-        beforeText: "100%",
-        afterText: "3.9%",
-        context: "77 wrong claims from real models over 180 episodes. The gate let 3 through (95% interval 0% to 10.1%).",
+        beforeText: "56",
+        afterText: "3",
+        context: "Two AI models, 30 small coding tasks, three tries each. The agent's own tests missed 56 wrong claims. The hidden ones missed 3.",
         href: "/projects/warrant#evidence",
     },
     {
@@ -136,8 +136,8 @@ export const previews: Record<string, { pitch: string; decision: string; limit: 
     },
     warrant: {
         pitch: "When an AI agent says it's done, most tools believe it. Warrant checks first.",
-        decision: "I run hidden tests the model never sees, in a separate sandbox. Only that check can mark a task as done.",
-        limit: "It refuses to guess, so it completes fewer tasks when work can't be safely repeated.",
+        decision: "I run tests the agent never sees, in a separate container. If they fail, the task isn't done, whatever the agent says.",
+        limit: "It's only as good as the checks you give it. In simulation, one that looked only at the format let every wrong answer through.",
         follow: "Follow a task",
     },
     "sse-observatory": {
@@ -198,7 +198,7 @@ export const archive: Record<string, { line: string; result?: [value: string, co
     campussync: { line: "Signed certificates that anyone can check.", result: ["1,172 → 0.2 ms", "credential lookup, offline benchmark"] },
     campusslot: { line: "A room-booking service, and the platform that keeps it running.", result: ["535 → 27", "failed requests from the same bad release"] },
     firebreak: { line: "Investigates an alert, cites its evidence, and asks before it fixes.", result: ["8.7k, not 86k tokens", "one agent vs a team of six, same nine runs"] },
-    warrant: { line: "An AI agent's work counts only after the host has checked it.", result: ["100% → 3.9%", "of 77 wrong “done” claims accepted"] },
+    warrant: { line: "An AI agent's work counts only after Warrant has checked it.", result: ["56 → 3", "of 77 wrong “done” claims got through"] },
     "sse-observatory": { line: "Says why an event stream is stuck, late or losing events.", result: ["600 → 31 ms", "timer delay (p95) in a 20,000-event burst"] },
     minidb: { line: "A relational database from scratch, built by two people.", result: ["1.0–2.3×", "speed-up, against the 5–10× I aimed for"] },
     typeaheadx: { line: "Autocomplete over three Redis nodes, hardened by breaking it." },

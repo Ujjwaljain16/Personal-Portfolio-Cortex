@@ -126,7 +126,7 @@ const AGENTBRAKE_V201 = "91658edc7d9ea9f079b0b7c02203b653345109b9";
 /** VaultTabs v1.0.5 (16 Nov 2026), the commit its latest release points at. Evidence is pinned to it. */
 const VAULTTABS_V105 = "3c90ce21d7b89deaa76d3a842c176646b26c2ca0";
 
-/** Warrant v0.2.0 (16 Nov 2026), "the current final state": the commit main points at. Evidence is pinned to it. */
+/** The Warrant commit that sets version 0.2.0. Evidence is pinned to it. */
 const WARRANT_020 = "f50f4165fdd48c22b02ea61585850ffdffbaa0bf";
 
 export const projects: Project[] = [
@@ -240,72 +240,37 @@ export const projects: Project[] = [
         },
         name: "Warrant",
         tier: "more",
-        tagline: "AI agents say \"done\" when they aren't. In my tests, 77 of 136 \"done\" claims were wrong. Warrant runs its own hidden tests before it believes them.",
+        tagline: "AI agents say \"done\" when they aren't. Warrant checks the work first, with tests the agent never sees.",
         status: "shipped",
         origin: "Personal project",
         period: "Oct 2026 – Nov 2026",
-        problem: "Most tools believe whatever a script or a model reports. But work crashes halfway, tools hang, messages arrive twice, and models are sometimes simply wrong. I wanted proof instead of a report.",
+        problem: "Most tools take an agent's word for it. But agents get things wrong, scripts crash halfway, and the same message can arrive twice. I wanted something that checks.",
         approach: [
-            "You describe the work as a graph of tasks. The engine hands each one to a worker (a subprocess, a model-driven agent or a command-line coding agent) and treats whatever comes back as untrusted. A task succeeds only after a gate on the host checks the output against requirements you wrote. If it can't evaluate a requirement, the verdict is unknown and names what went unverified.",
-            "Workers have deadlines, a limited number of retries and deduplicated delivery. Cancelling aborts work in flight, and an effect that can't be undone is reconciled, never retried on a guess.",
-            "Every state change goes into a hash-chained log that survives a crash. resume carries on after one, verify-log re-audits a finished log without the engine, and an Ed25519 signature over the head catches a log rewritten with every hash recomputed.",
-            "For coding agents, I run hidden tests the model never sees in a split-container Docker sandbox. A small MCP server lets a model run human-approved specs by name, and nothing else.",
-            "I tested it in two ways: a deterministic fault-injection benchmark (5 policies × 10 fault profiles × 5 workloads, bootstrap confidence intervals), and a study of real models whose claims I checked with hidden tests.",
+            "You describe the work as a set of tasks, and say what counts as done for each one. Warrant hands each task to a script or an AI agent, then checks the result itself. If it can't check something, it says so instead of passing it.",
+            "For coding agents, the check is a set of tests the agent never sees. Its code runs in one container and the tests in another, so it can't read them or tamper with them.",
+            "Every step goes into a log, so a run can pick up again after a crash. If a step isn't safe to repeat, like sending an email, and Warrant can't tell whether it already happened, it stops instead of trying again. The log design started from Citadel, an open-source project, and the repo lists what I reused.",
         ],
         evidence: [
-            {
-                text: "I gave real models 30 coding tasks I'd kept aside for the test, over 180 runs. They said \"done\" 136 times, and 77 of those claims were wrong. Trusting the agent accepts all 77, its own visible tests accept 56, and Warrant's hidden tests accept 3 (3.9%, 95% interval 0% to 10.1%).",
-                source: `docs/AGENT_RESULTS.md@${WARRANT_020}`,
-            },
-            {
-                text: "Across 125,000 simulated runs where workers sometimes lie, wrong results reported as success fell from 44.2% to 0%. The baseline had the same deadlines and retries, but no check and no deduplication.",
-                source: `docs/BENCHMARK.md@${WARRANT_020}`,
-            },
-            {
-                text: "It has a cost: +49 ms of simulated latency even with no faults, and 13.5 points fewer tasks completed when work can't be repeated safely, because it refuses to guess.",
-                source: `docs/BENCHMARK.md@${WARRANT_020}`,
-            },
-            {
-                text: "I also ran Claude Haiku 5.5 through Claude Code on the same tasks and gate. It made 0 wrong claims in 30, against 32 of 85 for the router's model of the same name. The harness is different, so I show the two side by side and don't compare them.",
-                source: `docs/AGENT_CLAIMS_CLAUDE_ARM.md@${WARRANT_020}`,
-            },
-            {
-                text: "A chaos test crashes the engine at every log boundary and checks that resume brings back a consistent run.",
-                source: `test/resume.test.js@${WARRANT_020}`,
-            },
-            {
-                text: "I forged a log by flipping one failed verdict to a pass and recomputing every later hash. It still passes the hash chain, but the signature check rejects it.",
-                source: `test/signing.test.js@${WARRANT_020}`,
-            },
-            {
-                text: "There are 453 tests at v0.2.0 (commit f50f416). On Windows with Node 22 on 17 Nov 2026, 406 passed, 0 failed and 47 were skipped, the ones that need Docker or a network. CI passes on ubuntu-latest and windows-latest.",
-            },
-            {
-                text: "The project's own checks report 94.4% line and 90.3% branch coverage. The fast suite also caught all 13 of 13 bugs planted by hand in the engine, scheduler and gate.",
-                source: `docs/FINAL_AUDIT.md@${WARRANT_020}`,
-            },
-            {
-                text: "It has zero npm dependencies: signing uses node:crypto and the tests use node:test.",
-                source: `package.json@${WARRANT_020}`,
-            },
+            { text: "Two AI models said \"done\" 136 times, and 77 of those were wrong. 56 of the 77 had passed the tests the agent could see. Only 3 got past the hidden ones.", links: [{ label: "See the results", source: `docs/AGENT_RESULTS.md@${WARRANT_020}` }] },
+            { text: "One test crashes Warrant before and after every log write, at more than 300 points, and checks that each run picks up again correctly.", links: [{ label: "See the test", source: `test/resume.test.js@${WARRANT_020}` }] },
+            { text: "Refusing to guess has a price. In simulation, when Warrant couldn't tell whether a step had already run, it finished 83% of tasks instead of 96.5%. The version that just tried again repeated 10% of the steps that should only happen once.", links: [{ label: "See the simulation", source: `docs/BENCHMARK.md@${WARRANT_020}` }] },
         ],
         limitations: [
-            "The benchmark's workers are simulated, with fault rates I assumed. My real-model study is small: 30 short JavaScript tasks, on models I reached through a third-party router and couldn't verify.",
-            "The wrong-claim rate depends heavily on the model: a partial direct Gemini run had 2 wrong in 36, against 37.6% and 88.2% for the two router models. The gate may also have missed up to 6 claims rather than 3, because one audit test is timing-sensitive.",
-            "The gate is only as strong as the requirements written for it, and command workers aren't sandboxed: they run as the user.",
-            "The canonical-JSON digest is a small, unmodified part of Citadel (MIT), and I rewrote the log from its journal design. The repository's provenance file lists what I took.",
+            "It was a small test: 30 short JavaScript tasks. I wrote the tasks, the hidden tests and the stricter tests that decided what was wrong. Those include the hidden ones, so the hidden tests were always going to do well. One test depends on timing, so the 3 could be as high as 6.",
+            "I reached both models through a third-party service, so I can't be sure they're the models it says they are.",
+            "Ordinary scripts aren't sandboxed. They run with your own permissions.",
         ],
-        tech: ["Node.js", "JavaScript", "Docker", "MCP", "Ed25519", "node:test"],
+        tech: ["Node.js", "JavaScript", "Docker", "MCP", "Ed25519"],
         areas: ["ai", "tools"],
         next: [
-            "Write gate v2: a second, independently written hidden-test suite, re-scored over every recorded solution.",
-            "Finish the pre-registered direct-API arm, so my headline rate no longer rests on an unverified router.",
+            "Write a second set of hidden tests and score the same answers again.",
+            "Run the full test on models I reach directly, with no service in between.",
         ],
         repo: "Ujjwaljain16/Warrant",
         links: [{ label: "Source on GitHub", href: gh("Ujjwaljain16/Warrant") }],
         headline: {
-            value: "100% → 3.9%",
-            label: "of 77 wrong \"done\" claims from real models accepted: trusting the agent vs Warrant's hidden-test gate",
+            value: "56 → 3",
+            label: "wrong \"done\" claims that got through, out of 77: the agent's own tests vs hidden ones",
         },
     },
     {
