@@ -30,9 +30,9 @@ export const changes: Record<string, Change> = {
     },
     recoveryos: {
         decision:
-            "My first comparison wasn't fair: the baseline got one attempt per payment. I gave it the same attempts and the same rules, then ran both on identical payments. RecoveryOS still recovered more, five times out of five.",
-        context: "This is my own simulator, not real payments, and the AI was switched off. A baseline that ignores the payment rules recovers more than both.",
-        href: "/investigations#compliance-aware-five-seed-campaign",
+            "LightGBM looked clearly better than plain logistic regression, so I checked before trusting it. More than half the rows I'd scored it on were copies of its training rows. On clean data its lead vanished, and I kept the simpler model.",
+        context: "Simulated payments. The scores are AUC, where 0.5 is guessing and 1 is perfect.",
+        href: "/investigations#lightgbm-lift-was-duplicate-rows",
     },
     flashflow: {
         decision:
@@ -69,16 +69,15 @@ export const outage = {
 export const gauntlet = { attacks: 21, ordinary: 10, through: { nothing: 21, regex: 19, agentbrake: 3 } } as const;
 
 /**
- * Per simulated run: failed payments, how many the baseline recovered, how many more RecoveryOS did, and the extra rupees.
- * RecoveryOS: tests/evaluation/artifacts/multi_seed_compliance_aware_aggregate.json.
+ * The rows the two models were scored on, and their AUC with and without copies of the training rows.
+ * RecoveryOS: gaps.md section C.2, and eval_val_random.json and eval_test_temporal.json at cdfa12c.
  */
-export const recoveryRuns = [
-    { failed: 985, baseline: 413, extra: 22, rupees: 57968 },
-    { failed: 1013, baseline: 423, extra: 35, rupees: 84582 },
-    { failed: 961, baseline: 400, extra: 43, rupees: 90296 },
-    { failed: 999, baseline: 416, extra: 39, rupees: 79237 },
-    { failed: 977, baseline: 427, extra: 35, rupees: 53826 },
-];
+export const copiedRows = {
+    rows: 15000,
+    copies: 8820,
+    withCopies: { lightgbm: 0.8757, logistic: 0.8356 },
+    without: { lightgbm: 0.8374, logistic: 0.8378 },
+};
 
 /** Mean latency in ms at eight servers, one row per seed. FlashFlow: 014I-statistical-confirmation.json. */
 export const routingRuns = [

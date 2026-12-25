@@ -114,6 +114,9 @@ const gh =(repo: string) => `https://github.com/${repo}`;
 /** SSE-Observatory's main after v2.1.0, with the last 90-minute memory run. */
 const SSE_MAIN = "db2b360373578ee74e56175e10442ff327d93f09";
 
+/** RecoveryOS's main in Dec 2026. Evidence is pinned to it. */
+const RECOVERYOS_MAIN = "b35ca3972a6c7456e24e30970265ffe04068d4bf";
+
 /** AgentBrake 2.0.1, as published on npm (17 Nov 2026). Evidence is pinned to it. */
 const AGENTBRAKE_V201 = "91658edc7d9ea9f079b0b7c02203b653345109b9";
 
@@ -129,50 +132,30 @@ export const projects: Project[] = [
         id: "recoveryos",
         name: "RecoveryOS",
         tier: "more",
-        tagline: "A failed payment can often be saved by retrying at the right moment. RecoveryOS works out when. The AI can suggest, but it can't touch the money.",
+        tagline: "When a payment fails, RecoveryOS decides whether to retry it, wait, remind the customer or hand it to a person. The AI can suggest, but it can't touch the money.",
         status: "prototype",
-        headline: { value: "₹73,182", label: "more recovered than the baseline, on average, per 10,000 simulated payments, 5 seeds (95% CI ₹52,919 to ₹93,445)" },
+        headline: { value: "58.8%", label: "of the rows I tested my better-looking model on were copies of its training rows, so I kept the simpler one" },
         origin: "Razorpay Buildathon, Track 03",
         period: "Aug 2026 – Sep 2026",
-        problem: "Retrying at the wrong time, or through the wrong channel, costs money. So the AI advises and the rules decide.",
+        problem: "Retrying every failed payment is wasteful, and some shouldn't be retried at all: the customer opted out, or the rules don't allow it at that hour.",
         approach: [
-            "A model looks into each failed payment and may recommend an action. A deterministic engine, built on policy and expected value, decides whether that action is allowed.",
-            "An idempotent executor performs the action, then replans from what happened. Redis streams and workers on PostgreSQL coordinate the work, with a scheduler lease and reclaim.",
-            "A Next.js dashboard shows a control tower, how each payment was replanned, an audit explorer and the experiment results.",
+            "An AI model looks into the failure and may recommend an action. Fixed rules and an expected-value score decide what actually happens.",
+            "A worker carries it out once, looks at the result and plans again if it failed.",
+            "The dashboard shows each payment's full story: what failed, what was considered, what was chosen and why.",
         ],
         evidence: [
-            {
-                text: "I ran 5 independent simulations of 10,000 payments each. RecoveryOS recovered a mean of ₹73,182 more per run than the baseline (95% CI ₹52,919 to ₹93,445), and on every seed it recovered every payment the baseline did, plus more. A script regenerates the result file.",
-                source: "tests/evaluation/multi_seed_runner.py",
-            },
-            {
-                text: "The code that moves money can't even reference the AI's recommendation. A test walks the syntax tree to prove it.",
-                source: "tests/integration/test_diagnosis_has_no_decision_authority.py",
-            },
-            {
-                text: "A payment can't be acted on twice: there's an idempotency key, a PostgreSQL advisory lock and a unique constraint behind them. An integration test races two real threads against it.",
-                source: "services/execution_engine/idempotency.py",
-            },
-            {
-                text: "Razorpay webhook signatures are checked with HMAC-SHA256 and a constant-time comparison.",
-                source: "integrations/razorpay/webhooks.py",
-            },
-            {
-                text: "There are 555 test functions across the unit, integration, evaluation and performance suites, run against real PostgreSQL sessions. CI runs lint, security gates, unit and integration jobs.",
-            },
+            { text: "The code that carries out a payment never mentions the AI's recommendation, and a test fails if that changes.", links: [{ label: "See the test", source: `tests/unit/test_ai_recommendation_adversarial.py@${RECOVERYOS_MAIN}` }] },
+            { text: "If two workers grab the same payment at the same moment, only one calls the provider. A test races two real threads to check.", links: [{ label: "See the test", source: `tests/integration/test_idempotent_execution.py@${RECOVERYOS_MAIN}` }] },
         ],
         limitations: [
-            "I benchmark it against a simulator I wrote, not real payment traffic. I have very little real-model evidence: 4 payments and 2 real Gemini recommendations.",
-            "Most of the lift I measured comes from the deterministic engine, not the model. AI fusion is off by default.",
-            "A message that always fails is retried without a cap, opt-out isn't re-checked when a message is sent, and the /metrics endpoint is unauthenticated.",
+            "It has only run against a simulator I wrote and Razorpay's test mode, never real customer payments.",
+            "If a customer opts out after a retry is approved but before it runs, it still goes ahead.",
         ],
         tech: ["Python", "FastAPI", "PostgreSQL", "Alembic", "Redis Streams", "Next.js", "Gemini", "Razorpay", "Prometheus", "Docker"],
         areas: ["ai"],
         next: [
-            "Cap retries and add a dead-letter queue, so a message that always fails stops being retried.",
-            "Re-check the customer's opt-out at execution time, not only when the decision is made.",
-            "Put authentication on the /metrics endpoint.",
-            "Evaluate against real payment traffic, or a larger set of real model recommendations, instead of only the simulator.",
+            "Check the opt-out again just before acting.",
+            "Stop retrying a message that fails every time.",
         ],
         repo: "Ujjwaljain16/RecoveryOS",
         links: [{ label: "Source on GitHub", href: gh("Ujjwaljain16/RecoveryOS") }],

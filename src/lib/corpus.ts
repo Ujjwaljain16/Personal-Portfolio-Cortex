@@ -291,7 +291,8 @@ export function selectCorpus(question: string, previous: string | null = null): 
     const projectIds = [...namedIds];
     const projectScores = [...p.projectText.entries()]
         .filter(([id]) => !namedIds.has(id))
-        .map(([id, t]) => ({ id, s: score(terms, id, t.lower) }))
+        // Once a project is named, "recover" in the question is not a hint at RecoveryOS.
+        .map(([id, t]) => ({ id, s: score(terms, namedIds.size ? "" : id, t.lower) }))
         .filter((x) => x.s >= 4)
         .sort((a, b) => b.s - a.s);
     for (const x of projectScores) if (projectIds.length < 3) projectIds.push(x.id);

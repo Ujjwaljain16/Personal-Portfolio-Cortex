@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { changes, gauntlet, order, outage, phrases, recoveryRuns, routingRuns } from "@/data/changes";
+import { changes, copiedRows, gauntlet, order, outage, phrases, routingRuns } from "@/data/changes";
 import { getProject, projects } from "@/data/projects";
 import { getRecord } from "@/data/records";
 import { measurementFor, miss } from "@/data/work";
@@ -44,9 +44,11 @@ describe("the data behind the drawings", () => {
         );
     });
 
-    it("RecoveryOS: averages to the headline", () => {
-        const mean = recoveryRuns.reduce((a, r) => a + r.rupees, 0) / recoveryRuns.length;
-        expect(getProject("recoveryos")!.headline!.value).toBe(`₹${Math.round(mean).toLocaleString("en-IN")}`);
+    it("RecoveryOS: the share of copied rows is the headline, and the lead goes with them", () => {
+        const { rows, copies, withCopies, without } = copiedRows;
+        expect(getProject("recoveryos")!.headline!.value).toBe(`${((copies / rows) * 100).toFixed(1)}%`);
+        expect(withCopies.lightgbm - withCopies.logistic).toBeGreaterThan(0.03);
+        expect(without.lightgbm).toBeLessThan(without.logistic);
     });
 
     it("FlashFlow: round-robin wins every run", () => {

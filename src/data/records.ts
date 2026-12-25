@@ -461,8 +461,8 @@ export const records: EngineeringRecord[] = [
         "kind": "decision",
         "project": "RecoveryOS",
         "projectId": "recoveryos",
-        "title": "A database lock leaked and blocked everyone after it",
-        "summary": "A Postgres advisory lock belongs to the connection, not the transaction. Now each lock gets its own connection and is released even if the task is cancelled.",
+        "title": "A database lock that was never released",
+        "summary": "Saving my work swapped the connection underneath the lock, so the unlock quietly did nothing.",
         "date": "2026-09-02",
         "dateSource": "commit 5655649",
         "provenance": "recorded",
@@ -472,63 +472,47 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "context": "I wrote advisory_lock_async for AsyncSession callers (reconciliation, anomaly windows) that deliberately commit the session while still holding the lock. The catch is that Postgres advisory locks taken with pg_advisory_lock belong to a session (connection), not to a transaction.",
-        "decision": "advisory_lock_async no longer touches the caller's session connection. It checks out its own psycopg2 connection from get_sync_engine() via asyncio.to_thread, and takes and releases the lock there. It catches BaseException, so a cancelled task still rolls back, and it shields the unlock call from cancellation. Before this I tried wrapping the session's async engine in a second AsyncEngine, but that broke the test suite's per-test engine isolation, so I replaced it.",
+        "context": "Some code saved its work while still holding a Postgres lock. Saving handed the connection back to the pool, so the unlock ran on a different one. The next caller wanting that lock waited forever, with no error. My tests missed it. It showed up when I ran the app across several containers.",
+        "decision": "Now the lock has its own connection, which stays open until it's released, even if the task is cancelled.",
         "alternatives": [
             {
-                "option": "Lock and unlock on the caller's own AsyncSession",
-                "whyNot": "AsyncSession.commit() returns its DBAPI connection to the pool and may check out a different one. This showed up live: pg_advisory_unlock ran on a different backend pid and returned false without an error. The real holder went back to the pool still holding the lock, which deadlocked every later caller of that key with no exception logged."
-            },
-            {
-                "option": "Wrap the session's async engine in a second AsyncEngine for the lock",
-                "whyNot": "It was correct on its own, but two tests later it hit the documented asyncpg event-loop failure that tests/integration/conftest.py rebuilds engines to avoid."
+                "option": "Lock and unlock on the connection the code is already using",
+                "whyNot": "That was the bug. Postgres ties this kind of lock to one connection, and saving can swap it."
             }
         ],
-        "consequences": "Four new tests in test_advisory_lock_async.py now cover the lock. They check that it's released after CancelledError with an aborted transaction, after the wrapped block commits the session, and after a plain exception, and that lock and unlock never go through the caller's session. The test file notes that the commit-based test can pass by chance on a quiet connection pool, so the never-through-the-session test is the deterministic guard. The in-process suite didn't expose the bug. The commit message says it appeared when the demo endpoints were tested against a concurrent, multi-container deployment. The helper had been added four days earlier (cb317e9, 2026-08-29). The cost is that every locked section now holds one extra pooled sync connection while it runs.",
+        "consequences": "It costs one extra connection while a lock is held.",
         "status": "adopted",
         "evidence": [
             {
                 "type": "commit",
                 "label": "5655649",
                 "href": "https://github.com/Ujjwaljain16/RecoveryOS/commit/5655649",
-                "note": "Message describes the live reproduction (unlock on a different backend pid), the discarded second-AsyncEngine attempt, and the BaseException/shield changes."
+                "note": "gives the lock its own connection"
             },
             {
                 "type": "file",
-                "label": "database.py",
-                "href": "https://github.com/Ujjwaljain16/RecoveryOS/blob/HEAD/recoveryos/database.py",
-                "note": "advisory_lock_async docstring and implementation use get_sync_engine() plus asyncio.to_thread."
+                "label": "recoveryos/database.py",
+                "href": "https://github.com/Ujjwaljain16/RecoveryOS/blob/b35ca3972a6c7456e24e30970265ffe04068d4bf/recoveryos/database.py",
+                "note": "the lock today"
             },
             {
                 "type": "test",
-                "label": "test_advisory_lock_async.py::test_lock_and_unlock_never_go_through_the_callers_session",
-                "href": "https://github.com/Ujjwaljain16/RecoveryOS/blob/HEAD/tests/integration/test_advisory_lock_async.py",
-                "note": "Pins the separate-connection property."
-            },
-            {
-                "type": "commit",
-                "label": "6be61a3",
-                "href": "https://github.com/Ujjwaljain16/RecoveryOS/commit/6be61a3",
-                "note": "Earlier fix to the sync helper: rollback ran unconditionally and could discard a caller's uncommitted write; scoped to the exception path with a test that fails against the old code."
-            },
-            {
-                "type": "commit",
-                "label": "cb317e9",
-                "href": "https://github.com/Ujjwaljain16/RecoveryOS/commit/cb317e9",
-                "note": "Adds advisory_lock_async (2026-08-29) and wraps reconcile_pending_recovery and persist_anomaly_window in it; the first version of the helper that 5655649 later replaced."
+                "label": "tests/integration/test_advisory_lock_async.py",
+                "href": "https://github.com/Ujjwaljain16/RecoveryOS/blob/b35ca3972a6c7456e24e30970265ffe04068d4bf/tests/integration/test_advisory_lock_async.py",
+                "note": "checks the lock never uses the caller's connection"
             }
         ],
-        "verification": "Checked by reading the messages and diffs of commits 5655649 and 6be61a3, the current advisory_lock_async source, and the test names in test_advisory_lock_async.py. The deadlock wasn't reproduced, since that needs a live multi-container Postgres."
+        "verification": "Read against the commit, the code and its test."
     },
     {
         "id": "bounded-ai-fusion-replaces-zero-authority",
         "kind": "decision",
         "project": "RecoveryOS",
         "projectId": "recoveryos",
-        "title": "Let the LLM break near-ties, never grant permission",
-        "summary": "It can choose between near-equal options or raise a flag. It can't approve anything.",
+        "title": "The AI can break a tie, but it can't approve a payment",
+        "summary": "It can choose between two near-equal options or ask for a person. Everything else is up to fixed rules.",
         "date": "2026-09-02",
-        "dateSource": "commit 3bf04ea (zero-authority position first pinned in b8ccb2b, 2026-08-29)",
+        "dateSource": "commit 3bf04ea",
         "provenance": "recorded",
         "rationaleSource": "stated",
         "origin": "hackathon",
@@ -536,214 +520,35 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": true,
-        "context": "In RecoveryOS, decisions that move money come from a deterministic propensity/EVI/policy chain. On 2026-08-29 I found that the docs overclaimed what the LLM influenced. In b8ccb2b I corrected them and added a test proving build_decision() never read diagnosis output. That meant you could delete the whole diagnosis service and no outcome would change.",
-        "decision": "Four days later, in 3bf04ea, I gave the investigator a second output: a RecoveryRecommendation (closed six-action enum, confidence, closed-set risk_flags, rationale). orchestrator._apply_ai_fusion can use it in two ways, both behind ai_recommendation_fusion_enabled (default false). (1) Tie-break: it can pick among candidates that already cleared the EVI floor, are individually policy-ALLOWed, and sit within ai_tie_break_tolerance_bps (default 100, i.e. 1%) of the winner. 8e24eb6 later added a confidence floor of 0.5. (2) Escalation: AIRiskSignalEscalationRule, an ordinary policy rule, turns a non-empty risk_flags into ESCALATE. The recommendation has no fields for amount, provider, ID or idempotency key.",
+        "context": "At first the AI only explained failures. You could delete it and no decision would change.",
+        "decision": "I gave it two small powers. If two allowed actions score within 1% of each other, it can pick between them. It can also flag a payment as risky, which sends it to a person. It can't invent an action, or set an amount, a provider or an ID, because its reply has no fields for them.",
         "alternatives": [
             {
-                "option": "Zero AI authority: LLM output is explanation only (the b8ccb2b position)",
-                "whyNot": "I kept this for the core argmax and the 11 AI-blind rules, but on its own it left the LLM with no causal effect on outcomes. 3bf04ea deliberately replaced it for near-ties and risk flags. The old test was rewritten, and its docstring says so."
+                "option": "Keep it to explaining",
+                "whyNot": "It was safe, but it didn't help decide anything."
             },
             {
-                "option": "Let the LLM propose candidates or actions and check them afterwards",
-                "whyNot": "README section 16 gives the reason: if AI could propose novel candidates, 'AI may never create permission' would be unenforceable. It also says the AI never sees candidate EVI scores."
+                "option": "Let it suggest any action and check it afterwards",
+                "whyNot": "Then the AI would be choosing what's possible, and I wanted the rules to do that."
             }
         ],
-        "consequences": "Structural tests now hold the boundary on what the LLM can touch. An AST walk fails if enqueue_recovery_job or process_job reference recommendation identifiers. The pure argmax and the 11 AI-blind policy rules are scanned for diagnosis and confidence identifiers, and exactly one rule may reference ai_risk. The rule count is asserted exactly, so adding a rule fails the test until it's reviewed (78de026 updated it for MoneyExposureLimitRule). I corrected the TRD in 3bf04ea (new section 3.5, threat table) and again in 0456cfb, with a RE-CORRECTED note that 'zero causality' was no longer true. The evidence from real models is thin: 2 real recommendations, and no tie-break or escalation observed. The commit and docs describe the 0.5 floor as fixed before any measurement, but git history can't confirm that. The headline benchmark is labelled whole-system lift, not AI-attributed lift.",
+        "consequences": "This is off by default, and I've only seen 2 recommendations from a real model, so I can't say how often it helps.",
         "status": "adopted",
         "evidence": [
-            {
-                "type": "commit",
-                "label": "b8ccb2b",
-                "href": "https://github.com/Ujjwaljain16/RecoveryOS/commit/b8ccb2b",
-                "note": "Corrects TRD overclaims and adds the structural test that build_decision never reads diagnosis or confidence."
-            },
             {
                 "type": "commit",
                 "label": "3bf04ea",
                 "href": "https://github.com/Ujjwaljain16/RecoveryOS/commit/3bf04ea",
-                "note": "Introduces bounded fusion and the AIRiskSignalEscalationRule; message lists what the AI can never do."
-            },
-            {
-                "type": "commit",
-                "label": "8e24eb6",
-                "href": "https://github.com/Ujjwaljain16/RecoveryOS/commit/8e24eb6",
-                "note": "Confidence floor added because confidence was persisted but never read; 0.5 stated as pre-committed, not tuned."
-            },
-            {
-                "type": "file",
-                "label": "test_diagnosis_has_no_decision_authority.py",
-                "href": "https://github.com/Ujjwaljain16/RecoveryOS/blob/HEAD/tests/integration/test_diagnosis_has_no_decision_authority.py",
-                "note": "Docstring records that the old F1 test was deliberately superseded and what remains unconditionally true."
+                "note": "gives the AI its two powers"
             },
             {
                 "type": "test",
-                "label": "test_ai_recommendation_adversarial.py::test_execution_boundary_never_references_recommendation_fields",
-                "href": "https://github.com/Ujjwaljain16/RecoveryOS/blob/HEAD/tests/unit/test_ai_recommendation_adversarial.py",
-                "note": "AST identifier walk over enqueue_recovery_job and process_job."
-            },
-            {
-                "type": "doc",
-                "label": "TRD.md",
-                "href": "https://github.com/Ujjwaljain16/RecoveryOS/blob/HEAD/docs/TRD.md",
-                "note": "Authority hierarchy and the RE-CORRECTED note on the earlier claim."
+                "label": "The boundary test",
+                "href": "https://github.com/Ujjwaljain16/RecoveryOS/blob/b35ca3972a6c7456e24e30970265ffe04068d4bf/tests/unit/test_ai_recommendation_adversarial.py",
+                "note": "fails if the payment code mentions the AI's recommendation"
             }
         ],
-        "verification": "Checked by reading commits b8ccb2b, 3bf04ea and 8e24eb6, TRD section 3.5 and the two test files, then running 'pytest tests/unit' (323 passed) and the execution-boundary and fusion tests in test_ai_recommendation_adversarial.py (4 passed). The integration-level AST tests in test_diagnosis_has_no_decision_authority.py were read but not run, because they import DB fixtures."
-    },
-    {
-        "id": "compliance-aware-same-budget-baseline",
-        "kind": "decision",
-        "project": "RecoveryOS",
-        "projectId": "recoveryos",
-        "title": "Give the baseline the same attempts and the same rules",
-        "summary": "My first baseline got a single attempt, which wasn't a fair fight. The new one gets the same attempts and obeys the same rules.",
-        "date": "2026-09-02",
-        "dateSource": "commit 7c65faa (same-budget step in 98f9387, 2026-08-29)",
-        "provenance": "recorded",
-        "rationaleSource": "stated",
-        "origin": "hackathon",
-        "authors": [
-            "Ujjwaljain16"
-        ],
-        "featured": false,
-        "context": "The incremental-revenue number compares RecoveryOS's real outcomes with a counterfactual naive strategy on a simulator. My first baseline wasn't a fair match. It modelled one retry attempt while RecoveryOS could make several, and neither baseline checked the regulatory rules that block RecoveryOS.",
-        "decision": "I rebuilt the comparator in steps. 688cd1b made the baseline and the real execution call one shared resolve_simulated_outcome(). 98f9387 gave the naive strategy the same attempt budget (later min(max_retries, mission_max_attempts), 0456cfb). 7c65faa then runs each baseline attempt through the real services.policy_engine.evaluate() chain with a fixed RETRY_NOW candidate. That borrows only the compliance blocking from RecoveryOS: propensity, EVI and action selection aren't used, and the naive hopeless-failure filter stays. d11e0ae made outcome draws deterministic per (payment_id, attempt), because re-running one seed could give a different headline number. 7b9000d fixed time-based rules that were reading the real clock for synthetic payments (93% of one seed's BLOCKs).",
-        "alternatives": [
-            {
-                "option": "Single-attempt naive baseline (original)",
-                "whyNot": "As 98f9387 explains, RecoveryOS gets up to max_retries attempts, so the gap mixed 'more attempts' with 'better decisions'. The same commit records that an earlier fair-baseline query summed the whole dataset against one payment and gave a nonsensical negative number."
-            },
-            {
-                "option": "Same-budget baseline that ignores compliance rules",
-                "whyNot": "I kept this only as compliance_blind_fair_baseline_DIAGNOSTIC_ONLY, because it may retry in NPCI peak windows and above RBI limits. RecoveryOS loses to it in all 5 seeds (mean minus 142,189 rupees). The docs say the headline comparison is the compliance-aware baseline, not this one."
-            }
-        ],
-        "consequences": "The documented headline went from +42,491.88 rupees (seed 42, single-attempt baseline) to +73,181.78 rupees (5 seeds, compliance-aware baseline). The code shows some limits. The compliance-aware baseline stops at its first non-ALLOW verdict and doesn't reschedule, while RecoveryOS schedules re-evaluations. Both arms use the same per-(payment, attempt) draw, which plausibly explains why RecoveryOS recovers a strict superset (baseline_only = 0 in all seeds). That's an inference, and the artifact doesn't break down which mechanism produced the 22 to 43 extra recovered payments per seed. The artifact was generated on 2026-09-02, before MoneyExposureLimitRule was added on 2026-09-06, and it wasn't regenerated. The benchmark runs on a simulator, as README section 17 says.",
-        "status": "adopted",
-        "evidence": [
-            {
-                "type": "commit",
-                "label": "98f9387",
-                "href": "https://github.com/Ujjwaljain16/RecoveryOS/commit/98f9387",
-                "note": "Introduces the same-attempt-budget baseline and states why the single-attempt baseline was unfair."
-            },
-            {
-                "type": "commit",
-                "label": "7c65faa",
-                "href": "https://github.com/Ujjwaljain16/RecoveryOS/commit/7c65faa",
-                "note": "Compliance-aware comparator that reuses the policy engine unmodified."
-            },
-            {
-                "type": "commit",
-                "label": "7b9000d",
-                "href": "https://github.com/Ujjwaljain16/RecoveryOS/commit/7b9000d",
-                "note": "Clock bug: 93% of one seed's BLOCKs traced to reading real wall-clock time."
-            },
-            {
-                "type": "commit",
-                "label": "d11e0ae",
-                "href": "https://github.com/Ujjwaljain16/RecoveryOS/commit/d11e0ae",
-                "note": "Non-reproducible outcome draws found and fixed; adds baseline_runs unique constraint."
-            },
-            {
-                "type": "file",
-                "label": "baseline.py",
-                "href": "https://github.com/Ujjwaljain16/RecoveryOS/blob/HEAD/services/pipeline/baseline.py",
-                "note": "Docstring for compute_and_persist_compliance_aware_baseline_run and the break-on-first-block loop."
-            }
-        ],
-        "verification": "Checked by reading the four commit messages, the baseline.py compliance-aware function and loop end to end, and README sections 9, 10 and 17, then comparing with the per-seed JSON (see the campaign investigation)."
-    },
-    {
-        "id": "compliance-aware-five-seed-campaign",
-        "kind": "investigation",
-        "project": "RecoveryOS",
-        "projectId": "recoveryos",
-        "title": "In simulation, RecoveryOS recovered more than a rule-following baseline",
-        "summary": "It came out ahead in all five runs, by ₹73,182 on average. The AI was switched off, so none of that is down to the model.",
-        "date": "2026-09-02",
-        "dateSource": "commit 8d19486",
-        "provenance": "recorded",
-        "rationaleSource": "stated",
-        "origin": "hackathon",
-        "authors": [
-            "Ujjwaljain16"
-        ],
-        "featured": false,
-        "question": "If the baseline gets the same attempt budget and follows the same compliance rules, does RecoveryOS still recover more revenue, and does that hold across seeds?",
-        "method": "tests/evaluation/multi_seed_runner.py runs five seeds through the live pipeline in an accelerated-cooldown mode, with the retry cooldown set to 0 so rescheduled re-evaluations are due immediately. I pinned the diagnoser to an invalid Gemini key so the deterministic fallback diagnoser is used, and AI fusion stays at its default of off. The runner then computes three baselines: a single-attempt one, a compliance-blind one with the same budget (diagnostic only), and the compliance-aware one with the same budget. Each seed also records safety_integrity checks: duplicate ledger rows and attempts, and that computing the baselines didn't change decision-table row counts.",
-        "result": "RecoveryOS recovered more than the compliance-aware baseline in all five seeds, and its recovered payments were a strict superset of the baseline's each time (baseline_only = 0). The mean lift is 73,181.78 rupees, and the README's mean and 95% CI (52,918.53 to 93,445.04 rupees) match the artifact. Against the compliance-blind diagnostic comparator, RecoveryOS loses in all five seeds. The integrity counters show zero duplicate ledger rows or attempts. None of this lift can be credited to the LLM, because the runs used the deterministic diagnoser with AI fusion off. For the same reason, unsafe_ai_deltas = 0 is trivially satisfied. There are other caveats too. The baseline stops at its first blocked verdict. The strict superset may just follow from shared per-attempt draws, which is an inference and not something the repo states. The artifact also predates the 2026-09-06 policy rule change and wasn't regenerated.",
-        "measured": true,
-        "numbers": [
-            {
-                "label": "Per-seed incremental vs compliance-aware baseline (paise)",
-                "value": "5796757; 8458182; 9029644; 7923669; 5382640",
-                "source": "tests/evaluation/artifacts/multi_seed_compliance_aware_aggregate.json incremental_recoveryos_vs_compliance_aware_fair_paise"
-            },
-            {
-                "label": "Mean incremental (artifact and independent recomputation agree)",
-                "value": "7318178.4 paise (73,181.78 rupees)",
-                "source": "aggregate.mean_incremental_recovery_paise; python statistics.mean over the five per-seed values"
-            },
-            {
-                "label": "Standard deviation (artifact and independent recomputation agree)",
-                "value": "1632205.069 paise",
-                "source": "aggregate.incremental_recovery_std_paise; python statistics.stdev"
-            },
-            {
-                "label": "95% confidence interval of the mean, as reported in the artifact and README",
-                "value": "[5291853.03 ; 9344503.77] paise",
-                "source": "aggregate.incremental_recovery_95pct_t_ci_paise; reproduced exactly with t = 2.776 (the exact t for 4 degrees of freedom, 2.7764451, gives [5291528.13 ; 9344828.67], about 3 rupees wider on each side)"
-            },
-            {
-                "label": "Recovered revenue means, RecoveryOS vs compliance-aware baseline",
-                "value": "113346288.2 vs 106028109.8 paise",
-                "source": "aggregate; python mean over per-seed recovered_revenue_paise"
-            },
-            {
-                "label": "Payments recovered only by RecoveryOS, per seed",
-                "value": "22; 35; 43; 39; 35 (baseline_only 0 in all)",
-                "source": "payment_level_comparison_vs_compliance_aware_baseline"
-            },
-            {
-                "label": "Compliance-blind diagnostic comparator, per seed (paise)",
-                "value": "-20535838; -12017715; -15832245; -11483251; -11225425 (mean -14218894.8, i.e. -142,189 rupees)",
-                "source": "incremental_recoveryos_vs_compliance_blind_fair_paise_DIAGNOSTIC_ONLY; docs/phase8_priority0_multi_seed_baseline.md addendum states the same mean"
-            },
-            {
-                "label": "Recovery rate, RecoveryOS vs compliance-aware baseline (mean of 5 seeds)",
-                "value": "0.4566 vs 0.4213",
-                "source": "aggregate.recoveryos_recovery_rate_mean, compliance_aware_baseline_recovery_rate_mean; recomputed from per-seed recovered_count / failed_payments"
-            }
-        ],
-        "verdict": "adopted",
-        "evidence": [
-            {
-                "type": "commit",
-                "label": "7c65faa",
-                "href": "https://github.com/Ujjwaljain16/RecoveryOS/commit/7c65faa",
-                "note": "The comparator being evaluated."
-            },
-            {
-                "type": "benchmark",
-                "label": "multi_seed_compliance_aware_aggregate.json",
-                "href": "https://github.com/Ujjwaljain16/RecoveryOS/blob/HEAD/tests/evaluation/artifacts/multi_seed_compliance_aware_aggregate.json",
-                "note": "Per-seed and aggregate results, including safety_integrity and blocked-by-rule counts."
-            },
-            {
-                "type": "doc",
-                "label": "README.md",
-                "href": "https://github.com/Ujjwaljain16/RecoveryOS/blob/HEAD/README.md",
-                "note": "Public headline; every figure checked matches the JSON."
-            },
-            {
-                "type": "file",
-                "label": "docker-compose.override.baseline.yml",
-                "href": "https://github.com/Ujjwaljain16/RecoveryOS/blob/HEAD/docker-compose.override.baseline.yml",
-                "note": "Pins the diagnoser to an invalid Gemini key so the campaign runs on the deterministic fallback diagnoser."
-            }
-        ],
-        "verification": "Checked by loading the aggregate JSON, recomputing the mean, sd, CI, means of revenue and the diagnostic gaps in Python, and comparing them with README section 9 and the prose addendum in docs/phase8_priority0_multi_seed_baseline.md. The campaign wasn't re-run (about 10 minutes per seed plus Docker)."
+        "verification": "Read against the commit and the test."
     },
     {
         "id": "lightgbm-lift-was-duplicate-rows",
@@ -751,9 +556,9 @@ export const records: EngineeringRecord[] = [
         "project": "RecoveryOS",
         "projectId": "recoveryos",
         "title": "My better ML model was only better because of duplicated data",
-        "summary": "58.8% of the rows I scored it on were copies of its training rows.",
+        "summary": "58.8% of the rows I scored it on were copies of its training rows. On clean data its lead was gone.",
         "date": "2026-08-25",
-        "dateSource": "commit 4d5dd77 (production adapter using LR in 09f9ef9 the same day; splits fixed in 47ffb5f and 60b95eb on 2026-09-02)",
+        "dateSource": "commit 4d5dd77",
         "provenance": "recorded",
         "rationaleSource": "stated",
         "origin": "hackathon",
@@ -761,45 +566,30 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": true,
-        "question": "My Phase 2 certificate said LightGBM beat logistic regression by 0.0401 AUC and cleared the lift gate of more than 0.03. Was that lift real?",
-        "method": "Instead of trusting the certificate, I compared the sets of episode IDs across the train and validation parquet splits. The builder made val_random and test_scenario with separate build_simulator calls that re-used the seeds of train and test_random respectively, so their first N episodes replayed the same RNG stream. I then compared LightGBM and LR on test_temporal, a split with zero overlap with train. After giving those two splits their own seeds (47ffb5f), I regenerated the dataset and retrained (60b95eb).",
-        "result": "The lift wasn't real: 8,820 of val_random's 15,000 rows (58.8%) were verbatim copies of train rows. In test_scenario, 8,739 of 15,000 rows (58.3%) duplicated test_random rows. On the clean test_temporal split, LR was marginally ahead of LightGBM (0.8378 vs 0.8374), so the >0.03 gate failed and propensity.py loads model_lr.pkl. Once the seeds were decorrelated (47ffb5f), the regenerated artifacts showed no LightGBM lift on val_random either (0.8324 vs 0.8324), and 0.0001 on test_temporal. A separate problem: test_leakage_seed.py, a leakage check on an independent seed, had no test function and never ran in CI until 67f7857.",
+        "question": "Is the fancier model really better?",
+        "method": "LightGBM beat plain logistic regression by 0.04 AUC, enough to pass my bar of 0.03. Before trusting it, I compared the rows in the training and test files.",
+        "result": "No. 8,820 of the 15,000 test rows were copies of training rows, because I'd generated both files from the same random seed. On a test set with no copies, the lead vanished. I gave each set its own seed, retrained, and the two models tied. So I kept the simpler one.",
         "measured": true,
         "numbers": [
             {
-                "label": "Old val_random AUC, LightGBM vs LR (contaminated split)",
-                "value": "0.8757 vs 0.8356 (gap 0.0401)",
-                "source": "git show cdfa12c:models/recovery/artifacts/eval_val_random.json"
+                "label": "AUC with the copies, LightGBM / logistic regression",
+                "value": "0.8757 / 0.8356",
+                "source": "eval_val_random.json at cdfa12c"
             },
             {
-                "label": "Old test_temporal AUC, LightGBM vs LR",
-                "value": "0.8374 vs 0.8378",
-                "source": "git show cdfa12c:models/recovery/artifacts/eval_test_temporal.json"
+                "label": "AUC with no copies, LightGBM / logistic regression",
+                "value": "0.8374 / 0.8378",
+                "source": "eval_test_temporal.json at cdfa12c"
             },
             {
-                "label": "Duplicate rows: val_random vs train / test_scenario vs test_random",
-                "value": "8,820 of 15,000 (58.8%) / 8,739 of 15,000 (58.3%)",
-                "source": "gaps.md section C.2 (the parquet data is not committed, so this was not re-derived)"
+                "label": "After giving each set its own seed",
+                "value": "0.8324 / 0.8324",
+                "source": "eval_val_random.json"
             },
             {
-                "label": "New val_random AUC, LightGBM vs LR",
-                "value": "0.8324 vs 0.8324",
-                "source": "models/recovery/artifacts/eval_val_random.json at HEAD"
-            },
-            {
-                "label": "New test_temporal AUC, LightGBM vs LR",
-                "value": "0.8365 vs 0.8364 (lift 0.0001)",
-                "source": "models/recovery/artifacts/eval_test_temporal.json at HEAD; matches README section 10 and the 60b95eb message"
-            },
-            {
-                "label": "Root-cause check: same seed, 1,500 episodes generated twice",
-                "value": "1500 of 1500 identical rows; different seed 0 of 1500",
-                "source": "ad-hoc script over build_simulator and EpisodeGenerator at HEAD (visible features plus label); run locally, not committed"
-            },
-            {
-                "label": "Propensity unit tests",
-                "value": "14 passed",
-                "source": "pytest tests/unit/test_propensity.py, includes test_lgbm_does_not_beat_baseline_on_the_real_holdout_so_lr_stays_default"
+                "label": "Test rows that were copies",
+                "value": "8,820 of 15,000 (58.8%)",
+                "source": "gaps.md, section C.2; the data itself isn't in the repository"
             }
         ],
         "verdict": "adopted",
@@ -808,40 +598,22 @@ export const records: EngineeringRecord[] = [
                 "type": "commit",
                 "label": "4d5dd77",
                 "href": "https://github.com/Ujjwaljain16/RecoveryOS/commit/4d5dd77",
-                "note": "Documents the 59 percent duplicate finding and the model-selection correction in gaps.md."
-            },
-            {
-                "type": "commit",
-                "label": "09f9ef9",
-                "href": "https://github.com/Ujjwaljain16/RecoveryOS/commit/09f9ef9",
-                "note": "Production adapter loads LR, not LightGBM, citing the held-out AUC."
+                "note": "where I wrote up the copies"
             },
             {
                 "type": "commit",
                 "label": "47ffb5f",
                 "href": "https://github.com/Ujjwaljain16/RecoveryOS/commit/47ffb5f",
-                "note": "Gives val_random and test_scenario decorrelated seeds."
-            },
-            {
-                "type": "commit",
-                "label": "60b95eb",
-                "href": "https://github.com/Ujjwaljain16/RecoveryOS/commit/60b95eb",
-                "note": "Regenerates data and re-certifies; LR remains the model with 0.0001 lift."
-            },
-            {
-                "type": "commit",
-                "label": "67f7857",
-                "href": "https://github.com/Ujjwaljain16/RecoveryOS/commit/67f7857",
-                "note": "Adds the CI step because test_leakage_seed.py at repo root had no test_ function and never ran."
+                "note": "gives each set its own seed"
             },
             {
                 "type": "doc",
-                "label": "gaps.md",
-                "href": "https://github.com/Ujjwaljain16/RecoveryOS/blob/HEAD/gaps.md",
-                "note": "The full write-up. 47ffb5f later fixed what it lists as not yet fixed."
+                "label": "The write-up",
+                "href": "https://github.com/Ujjwaljain16/RecoveryOS/blob/b35ca3972a6c7456e24e30970265ffe04068d4bf/gaps.md",
+                "note": "section C.2"
             }
         ],
-        "verification": "Checked by reading gaps.md C.2, the old and new eval JSON (via git show and from HEAD), the three fix commits and test_leakage_seed.py, then running the propensity unit tests and my seed-determinism script. The 58.8 percent figure couldn't be re-derived because the parquet data is gitignored."
+        "verification": "The scores come from the saved results, and the row count from my write-up."
     },
     {
         "id": "minidb-volcano-vs-vectorized-benchmark",

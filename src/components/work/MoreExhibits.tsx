@@ -2,7 +2,7 @@
 
 import type { CSSProperties, ReactNode } from "react";
 import { Exhibit, Lane, type Vars } from "@/components/work/Exhibits";
-import { gauntlet, order, outage, phrases, recoveryRuns, routingRuns } from "@/data/changes";
+import { copiedRows, gauntlet, order, outage, phrases, routingRuns } from "@/data/changes";
 
 /** The exhibits that only appear on a project's own page. Like the others, each is complete before anything is pressed. */
 
@@ -137,35 +137,45 @@ function VaultTabs() {
     );
 }
 
-/* ---------- RecoveryOS: every failed payment in five runs ---------- */
+/* ---------- RecoveryOS: a model's lead, with and without copied rows ---------- */
 
 function RecoveryOS() {
-    const most = Math.max(...recoveryRuns.map((r) => r.failed));
-    const share = (n: number) => ({ width: `${(n / most) * 100}%` });
+    const { rows, copies, withCopies, without } = copiedRows;
+    const lead = (s: typeof withCopies) => s.lightgbm - s.logistic;
+    const signed = (n: number) => `${n < 0 ? "−" : "+"}${Math.abs(n).toFixed(4)}`;
+    const share = `${((copies / rows) * 100).toFixed(1)}%`;
+    const leads = [
+        { title: "LightGBM's lead with the copies", scores: withCopies },
+        { title: "Its lead without them", scores: without },
+    ];
     return (
         <Exhibit
-            run="Run all five again"
+            run="Score them again"
             ms={1600}
-            said={`RecoveryOS recovered between ${Math.min(...recoveryRuns.map((r) => r.extra))} and ${Math.max(...recoveryRuns.map((r) => r.extra))} more payments than the baseline in each run.`}
-            note="Each bar is every payment that failed in one simulated run, drawn to scale. The rupees are the extra amount recovered in that run."
+            said={`${share} of the test rows were copies. With them LightGBM led by ${lead(withCopies).toFixed(4)}. Without them it was ${Math.abs(lead(without)).toFixed(4)} behind.`}
+            note="Both leads are drawn to the same scale. The second bar is empty because there was no lead left."
         >
-            <ul className="recovery-key">
-                <li>Both recovered</li>
-                <li>Only RecoveryOS</li>
-                <li>Neither did</li>
-            </ul>
-            {recoveryRuns.map((r, i) => (
+            <Lane
+                title="Test rows"
+                detail={`${copies.toLocaleString("en-IN")} of ${rows.toLocaleString("en-IN")} were copies of training rows.`}
+                value={share}
+                style={{ "--ms": "700ms" }}
+            >
+                <div className="copied" aria-hidden="true">
+                    <i style={{ width: share }} />
+                    <i style={{ flex: 1 }} />
+                </div>
+            </Lane>
+            {leads.map(({ title, scores }) => (
                 <Lane
-                    key={r.rupees}
-                    title={`Run ${i + 1}`}
-                    detail={`${r.extra} more payments`}
-                    value={`+₹${r.rupees.toLocaleString("en-IN")}`}
-                    style={{ "--ms": "1600ms" }}
+                    key={title}
+                    title={title}
+                    detail={`${scores.lightgbm} against ${scores.logistic} for logistic regression.`}
+                    value={signed(lead(scores))}
+                    style={{ "--late": `${Math.max(0, lead(scores) / lead(withCopies)) * 100}%`, "--ms": "1400ms" }}
                 >
-                    <div className="recovery" aria-hidden="true">
-                        <i style={share(r.baseline)} />
-                        <i style={share(r.extra)} />
-                        <i style={share(r.failed - r.baseline - r.extra)} />
+                    <div className="timer" aria-hidden="true">
+                        <i />
                     </div>
                 </Lane>
             ))}

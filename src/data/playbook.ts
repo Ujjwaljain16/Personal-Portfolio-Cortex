@@ -63,11 +63,6 @@ export const playbook: Principle[] = [
         recordIds: ["warrant-decline-judge-amendment"],
     },
     {
-        title: "Compare against a fair baseline",
-        detail: "A comparison only means something if the baseline gets the same budget and the same rules as the system being tested.",
-        recordIds: ["compliance-aware-same-budget-baseline"],
-    },
-    {
         title: "Keep what was measured apart from what is deduced",
         detail: "If a check couldn't run, I say so instead of showing it as healthy.",
         recordIds: ["sse-evidence-apart-from-deduction"],

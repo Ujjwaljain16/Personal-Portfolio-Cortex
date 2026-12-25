@@ -20,13 +20,13 @@ export interface Diagram {
 
 export const diagrams: Record<string, Diagram> = {
     recoveryos: {
-        caption: "Authority flows one way. The model's output is an input to the policy engine and never reaches the executor; a test walks the syntax tree to check that.",
+        caption: "The AI's suggestion goes to the rules, never straight to the part that acts.",
         steps: [
-            { title: "Failed payment", detail: "Arrives as a Razorpay webhook, verified with HMAC-SHA256." },
-            { title: "LLM investigator", detail: "Diagnoses the failure and may recommend an action. It cannot move money." },
-            { title: "Policy and expected-value engine", detail: "Deterministic. Decides whether the action is allowed." },
-            { title: "Idempotent executor", detail: "Idempotency key plus a PostgreSQL advisory lock. Replans from the outcome." },
-            { title: "Audit trail and dashboard", detail: "Control tower, per-payment replanning and an audit explorer." },
+            { title: "Failed payment", detail: "Arrives as a signed Razorpay webhook." },
+            { title: "AI investigator", detail: "Works out what went wrong and may recommend an action. It can't move money." },
+            { title: "Rules and score", detail: "Fixed code decides what's allowed and what's worth doing." },
+            { title: "Worker", detail: "Carries the action out once, then plans again if it failed." },
+            { title: "Dashboard", detail: "Every step is saved, so you can replay why a payment was handled the way it was." },
         ],
     },
     firebreak: {
