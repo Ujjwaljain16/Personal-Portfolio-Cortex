@@ -21,7 +21,7 @@ describe("projects", () => {
 
     it("state limitations and evidence, not just claims", () => {
         for (const p of projects) {
-            expect(p.limitations.length, `${p.id} limitations`).toBeGreaterThan(0);
+            expect(p.limitations.length + (p.next?.length ?? 0), `${p.id} limitations or next steps`).toBeGreaterThan(0);
             expect(p.evidence.length, `${p.id} evidence`).toBeGreaterThan(0);
         }
     });
@@ -48,21 +48,21 @@ describe("projects", () => {
         for (const r of related) expect(r.projectId, r.id).toBe("typeaheadx");
     });
 
-    it("Lexis AI moved to Also built, is not a project id, and its records no longer link to a page", () => {
+    it("Lexis AI moved to Also built and is not a project id", () => {
         expect(getProject("lexis-ai")).toBeUndefined();
         expect(projects.some((p) => p.name === "Lexis AI")).toBe(false);
         expect(alsoBuilt.some((a) => a.name === "Lexis AI")).toBe(true);
-        const related = records.filter((r) => r.project === "Lexis AI");
-        expect(related.length).toBeGreaterThan(0);
-        for (const r of related) expect(r.projectId, r.id).toBeUndefined();
+    });
+
+    it("the Also built projects keep their one line and have no records", () => {
+        const names = new Set(alsoBuilt.map((a) => a.name));
+        expect(records.filter((r) => names.has(r.project)).map((r) => r.id)).toEqual([]);
     });
 
     it("Fuze no longer describes the deleted two-stage pipeline or a paused backend as current", () => {
         const text = JSON.stringify(getProject("fuze")) + JSON.stringify(deployments.find((d) => d.repo === "Fuze"));
         for (const stale of [/paused/i, /shadow mode (currently )?returns/i, /behind feature flags/i, /backend offline/i, /gaps\.md/i]) expect(text).not.toMatch(stale);
-        // records that describe the deleted stack must say they were superseded
-        expect(getRecord("ml-rewrite-rejected-then-two-stage-reintroduced")?.status).toBe("superseded");
-        expect(getRecord("golden-gate-measures-what")?.result).toMatch(/later deleted along with the stack they guarded \(4446a9a/);
+        expect(getRecord("golden-gate-measures-what")?.result).toMatch(/I deleted the old stack/);
     });
 
     it("every alsoBuilt entry names a project that is not also a full page", () => {

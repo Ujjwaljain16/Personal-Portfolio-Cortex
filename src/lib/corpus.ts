@@ -38,7 +38,8 @@ function projectBlock(p: (typeof projects)[number]): string {
         `Problem: ${p.problem}`,
         `How it works:\n${list(p.approach)}`,
         `Evidence:\n${list(p.evidence.map((e) => e.text))}`,
-        `What is not done:\n${list(p.limitations)}`,
+        p.demo ? `Demo video:\n${list([p.demo].flat().map((d) => d.caption))}` : "",
+        p.limitations.length ? `What is not done:\n${list(p.limitations)}` : "",
         p.next?.length ? `Next steps (from the gaps above, not promises):\n${list(p.next)}` : "",
         `Repository: ${p.repo}. Stack: ${p.tech.join(", ")}.`,
         related.length ? `Related records: ${related.join(", ")}` : "",
@@ -290,7 +291,8 @@ export function selectCorpus(question: string, previous: string | null = null): 
     const projectIds = [...namedIds];
     const projectScores = [...p.projectText.entries()]
         .filter(([id]) => !namedIds.has(id))
-        .map(([id, t]) => ({ id, s: score(terms, id, t.lower) }))
+        // Once a project is named, "recover" in the question is not a hint at RecoveryOS.
+        .map(([id, t]) => ({ id, s: score(terms, namedIds.size ? "" : id, t.lower) }))
         .filter((x) => x.s >= 4)
         .sort((a, b) => b.s - a.s);
     for (const x of projectScores) if (projectIds.length < 3) projectIds.push(x.id);

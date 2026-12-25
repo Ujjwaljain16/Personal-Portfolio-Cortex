@@ -11,6 +11,7 @@ import { RecordChart } from "@/components/records/RecordChart";
 import { Band } from "@/components/work/Band";
 import { Flow } from "@/components/work/Flow";
 import { ProjectExhibit } from "@/components/work/Exhibits";
+import { SealedCertificate } from "@/components/work/SealedCertificate";
 import { MissChart } from "@/components/work/Miss";
 import { ChangeExhibit } from "@/components/work/MoreExhibits";
 import { changes } from "@/data/changes";
@@ -116,22 +117,37 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
     const missed = project.id === miss.projectId;
     const change = m ? { decision: previews[project.id].decision, context: m.context, href: m.href } : changes[project.id];
 
+    const limited = project.limitations.length > 0;
+    const forgeable = project.id === "campussync";
+
     const sections = [
         { id: "problem", label: "Problem", show: true },
+        { id: "try-it", label: "Try it", show: forgeable },
         { id: "result", label: missed ? "Result" : "What changed", show: !!change || missed },
         { id: "how-it-works", label: "How it works", show: project.approach.length > 0 },
         { id: "demo", label: "Demo", show: !!project.demo },
         { id: "evidence", label: "Proof", show: project.evidence.length > 0 },
         { id: "records", label: "Decisions", show: related.length > 0 },
-        { id: "not-done", label: "Limits", show: project.limitations.length > 0 },
+        { id: "not-done", label: limited ? "Limits" : "Next", show: true },
         { id: "stack", label: "Stack", show: project.tech.length > 0 },
     ].filter((x) => x.show);
 
+    // One leftover item isn't worth hiding.
+    const evidenceShown = project.evidence.length === EVIDENCE_SHOWN + 1 ? EVIDENCE_SHOWN + 1 : EVIDENCE_SHOWN;
     const evidence = (items: typeof project.evidence) => (
         <ul className="plain-list measure">
             {items.map((e) => (
                 <li key={e.text}>
                     <p>{e.text}</p>
+                    {e.links && (
+                        <p className="mt-3 flex flex-wrap gap-x-6 gap-y-2">
+                            {e.links.map((l) => (
+                                <a key={l.source} href={sourceUrl(project.repo, l.source)} target="_blank" rel="noopener noreferrer" className="text-link">
+                                    {l.label}
+                                </a>
+                            ))}
+                        </p>
+                    )}
                     {e.source && (
                         <a href={sourceUrl(project.repo, e.source)} target="_blank" rel="noopener noreferrer" className="source-chip mt-3" title="Open the source file on GitHub">
                             <FileText className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -214,6 +230,20 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
                     <p className="case-problem">{project.problem}</p>
                 </Split>
 
+                {forgeable && (
+                    <section id="try-it" aria-labelledby="try-heading" className="chapter-wide">
+                        <div className="split is-large">
+                            <div className="split-label">
+                                <h2 id="try-heading" className="split-title">
+                                    Try to fake one
+                                </h2>
+                            </div>
+                            <p className="split-body lead">This certificate is signed. Change the name or the title, even by one letter, and check it.</p>
+                        </div>
+                        <SealedCertificate />
+                    </section>
+                )}
+
                 {(change || missed) && (
                     <section id="result" aria-labelledby="result-heading" className={missed ? "chapter-wide is-miss" : "chapter-wide"}>
                         <div className="split is-large">
@@ -242,9 +272,9 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
                                     </Link>
                                 </p>
                             )}
-                            {resultCharts.length > 0 && (
+                            {!missed && resultCharts.length > 0 && (
                                 <details className="fold">
-                                    <summary>{m || missed ? "Every recorded run" : "Another measurement"}</summary>
+                                    <summary>{m ? "Every recorded run" : "Another measurement"}</summary>
                                     {resultCharts.map(chartFigure)}
                                 </details>
                             )}
@@ -263,11 +293,13 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
                                 <figcaption className="note mt-5">{diagram.caption}</figcaption>
                             </figure>
                         )}
-                        <div className="on-axis measure space-y-5 text-[18px] leading-[1.6]">
-                            {project.approach.map((a) => (
-                                <p key={a}>{a}</p>
-                            ))}
-                        </div>
+                        {!diagram?.whole && (
+                            <div className="on-axis measure space-y-5 text-[18px] leading-[1.6]">
+                                {project.approach.map((a) => (
+                                    <p key={a}>{a}</p>
+                                ))}
+                            </div>
+                        )}
                     </section>
                 )}
 
@@ -285,11 +317,11 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
                 )}
 
                 <Split id="evidence" title="Proof">
-                    {evidence(project.evidence.slice(0, EVIDENCE_SHOWN))}
-                    {project.evidence.length > EVIDENCE_SHOWN && (
+                    {evidence(project.evidence.slice(0, evidenceShown))}
+                    {project.evidence.length > evidenceShown && (
                         <details className="fold">
-                            <summary>{project.evidence.length - EVIDENCE_SHOWN} more</summary>
-                            {evidence(project.evidence.slice(EVIDENCE_SHOWN))}
+                            <summary>{project.evidence.length - evidenceShown} more</summary>
+                            {evidence(project.evidence.slice(evidenceShown))}
                         </details>
                     )}
                 </Split>
@@ -306,15 +338,17 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
                     </Split>
                 )}
 
-                <Split id="not-done" title="Limits" className="hue-surface">
-                    <ul className="plain-list measure">
-                        {project.limitations.map((l) => (
-                            <li key={l}>{l}</li>
-                        ))}
-                    </ul>
+                <Split id="not-done" title={limited ? "Limits" : "What I'd do next"} className="hue-surface">
+                    {limited && (
+                        <ul className="plain-list measure">
+                            {project.limitations.map((l) => (
+                                <li key={l}>{l}</li>
+                            ))}
+                        </ul>
+                    )}
                     {project.next && project.next.length > 0 && (
-                        <div id="next-steps" className="measure mt-14">
-                            <h3 className="mb-4 text-[24px] font-semibold tracking-[-0.02em]">What I&apos;d do next</h3>
+                        <div id="next-steps" className={limited ? "measure mt-14" : "measure"}>
+                            {limited && <h3 className="mb-4 text-[24px] font-semibold tracking-[-0.02em]">What I&apos;d do next</h3>}
                             <ul className="plain-list">
                                 {project.next.map((n) => (
                                     <li key={n}>{n}</li>

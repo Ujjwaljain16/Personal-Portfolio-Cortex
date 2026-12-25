@@ -2,7 +2,7 @@
 
 import type { CSSProperties, ReactNode } from "react";
 import { Exhibit, Lane, type Vars } from "@/components/work/Exhibits";
-import { gauntlet, order, outage, phrases, recoveryRuns, routingRuns } from "@/data/changes";
+import { copiedRows, gauntlet, order, outage, phrases, routingRuns } from "@/data/changes";
 
 /** The exhibits that only appear on a project's own page. Like the others, each is complete before anything is pressed. */
 
@@ -113,75 +113,69 @@ function AgentBrake() {
     );
 }
 
-/* ---------- VaultTabs: what leaves the device at login ---------- */
+/* ---------- VaultTabs: how long a sent tab waits ---------- */
 
 function VaultTabs() {
     return (
         <Exhibit
-            run="Log in again"
-            ms={1400}
-            said="Before, the whole password reached the server. After, only the login key does."
-            note="A diagram of the design, not a measurement. The server always stores your tabs encrypted; what changed is whether it could ever hold the key to them."
+            run="Send a tab again"
+            ms={1800}
+            said="Before, a sent tab could wait up to three minutes for the other browser's next check. After, the server passes it straight on."
+            note="A drawing of the two designs, not a measurement."
         >
-            <div className="pair">
-                <figure>
-                    <div className="keys">
-                        <span className="keys-end">Your device</span>
-                        <b className="key is-open is-both">Password</b>
-                        <span className="keys-end">Server</span>
-                        <b className="key is-open is-both is-sent">Password</b>
-                    </div>
-                    <figcaption>
-                        <strong>Before: the server could have opened your tabs.</strong> One password logged you in and unlocked them.
-                    </figcaption>
-                </figure>
-                <figure>
-                    <div className="keys">
-                        <span className="keys-end">Your device</span>
-                        <b className="key">Login key</b>
-                        <b className="key is-open">Tab key</b>
-                        <span className="keys-end">Server</span>
-                        <b className="key is-sent">Login key</b>
-                        <span className="key is-missing">Never sent</span>
-                    </div>
-                    <figcaption>
-                        <strong>After: it can&apos;t.</strong> The password becomes two keys, and the one that opens your tabs stays with you.
-                    </figcaption>
-                </figure>
-            </div>
+            <Lane title="Before" detail="The tab reaches the server and waits for the browser's next check." value="Up to 3 min" style={{ "--late": "100%", "--ms": "1800ms" }}>
+                <div className="timer" aria-hidden="true">
+                    <i />
+                </div>
+            </Lane>
+            <Lane title="After" detail="The server passes it straight on." value="Right away" style={{ "--late": "6px", "--ms": "120ms" }}>
+                <div className="timer" aria-hidden="true">
+                    <i />
+                </div>
+            </Lane>
         </Exhibit>
     );
 }
 
-/* ---------- RecoveryOS: every failed payment in five runs ---------- */
+/* ---------- RecoveryOS: a model's lead, with and without copied rows ---------- */
 
 function RecoveryOS() {
-    const most = Math.max(...recoveryRuns.map((r) => r.failed));
-    const share = (n: number) => ({ width: `${(n / most) * 100}%` });
+    const { rows, copies, withCopies, without } = copiedRows;
+    const lead = (s: typeof withCopies) => s.lightgbm - s.logistic;
+    const signed = (n: number) => `${n < 0 ? "−" : "+"}${Math.abs(n).toFixed(4)}`;
+    const share = `${((copies / rows) * 100).toFixed(1)}%`;
+    const leads = [
+        { title: "LightGBM's lead with the copies", scores: withCopies },
+        { title: "Its lead without them", scores: without },
+    ];
     return (
         <Exhibit
-            run="Run all five again"
+            run="Score them again"
             ms={1600}
-            said={`RecoveryOS recovered between ${Math.min(...recoveryRuns.map((r) => r.extra))} and ${Math.max(...recoveryRuns.map((r) => r.extra))} more payments than the baseline in each run.`}
-            note="Each bar is every payment that failed in one simulated run, drawn to scale. The rupees are the extra amount recovered in that run."
+            said={`${share} of the test rows were copies. With them LightGBM led by ${lead(withCopies).toFixed(4)}. Without them it was ${Math.abs(lead(without)).toFixed(4)} behind.`}
+            note="Both leads are drawn to the same scale. The second bar is empty because there was no lead left."
         >
-            <ul className="recovery-key">
-                <li>Both recovered</li>
-                <li>Only RecoveryOS</li>
-                <li>Neither did</li>
-            </ul>
-            {recoveryRuns.map((r, i) => (
+            <Lane
+                title="Test rows"
+                detail={`${copies.toLocaleString("en-IN")} of ${rows.toLocaleString("en-IN")} were copies of training rows.`}
+                value={share}
+                style={{ "--ms": "700ms" }}
+            >
+                <div className="copied" aria-hidden="true">
+                    <i style={{ width: share }} />
+                    <i style={{ flex: 1 }} />
+                </div>
+            </Lane>
+            {leads.map(({ title, scores }) => (
                 <Lane
-                    key={r.rupees}
-                    title={`Run ${i + 1}`}
-                    detail={`${r.extra} more payments`}
-                    value={`+₹${r.rupees.toLocaleString("en-IN")}`}
-                    style={{ "--ms": "1600ms" }}
+                    key={title}
+                    title={title}
+                    detail={`${scores.lightgbm} against ${scores.logistic} for logistic regression.`}
+                    value={signed(lead(scores))}
+                    style={{ "--late": `${Math.max(0, lead(scores) / lead(withCopies)) * 100}%`, "--ms": "1400ms" }}
                 >
-                    <div className="recovery" aria-hidden="true">
-                        <i style={share(r.baseline)} />
-                        <i style={share(r.extra)} />
-                        <i style={share(r.failed - r.baseline - r.extra)} />
+                    <div className="timer" aria-hidden="true">
+                        <i />
                     </div>
                 </Lane>
             ))}
@@ -236,21 +230,21 @@ function FlashFlow() {
     );
 }
 
-/* ---------- SpentSmart: one phrase taken apart, then 80 it had never seen ---------- */
+/* ---------- SpentSmart: one phrase taken apart, then 36 new ones ---------- */
 
-const PER_ROW = 10;
+const PER_ROW = 18;
 
-function Phrases({ wrong }: { wrong: readonly number[] }) {
+function Phrases() {
     return (
-        <svg viewBox={`0 0 ${PER_ROW} ${phrases.perSet / PER_ROW}`} aria-hidden="true">
-            {Array.from({ length: phrases.perSet }, (_, i) => (
+        <svg viewBox={`0 0 ${PER_ROW} ${phrases.total / PER_ROW}`} aria-hidden="true">
+            {Array.from({ length: phrases.total }, (_, i) => (
                 <rect
                     key={i}
                     x={(i % PER_ROW) + 0.05}
                     y={Math.floor(i / PER_ROW) + 0.05}
                     width="0.9"
                     height="0.9"
-                    className={wrong.includes(i) ? "cell" : "cell-on"}
+                    className={phrases.wrong.includes(i) ? "cell" : "cell-on"}
                     style={{ "--d": `${600 + i * 25}ms` } as Vars}
                 />
             ))}
@@ -264,12 +258,12 @@ function SpentSmart() {
         { typed: "340", becomes: "₹340", what: "Amount" },
         { typed: "dinner", becomes: "Food", what: "Category" },
     ];
-    const right = phrases.sets.map((wrong) => phrases.perSet - wrong.length);
+    const right = phrases.total - phrases.wrong.length;
     return (
         <Exhibit
             run="Type it again"
             ms={1800}
-            said={`It read ${right[0]} of ${phrases.perSet} phrases right in the first set and ${right[1]} of ${phrases.perSet} in the second.`}
+            said={`It got ${right} of ${phrases.total} new phrases right.`}
             note="Each square is one phrase. Solid ones were fully right: amount, type and category."
         >
             <dl className="phrase">
@@ -286,26 +280,15 @@ function SpentSmart() {
                     </div>
                 ))}
             </dl>
-            <div className="pair is-agents">
-                <figure>
-                    <Phrases wrong={phrases.sets[0]} />
-                    <figcaption>
-                        <strong>
-                            First set: {right[0]} of {phrases.perSet}.
-                        </strong>{" "}
-                        It didn&apos;t know that “idli vada” is food.
-                    </figcaption>
-                </figure>
-                <figure>
-                    <Phrases wrong={phrases.sets[1]} />
-                    <figcaption>
-                        <strong>
-                            Second set: {right[1]} of {phrases.perSet}.
-                        </strong>{" "}
-                        It missed “vada pav” too. Every amount was right, and only the category was ever wrong.
-                    </figcaption>
-                </figure>
-            </div>
+            <figure className="is-agents">
+                <Phrases />
+                <figcaption>
+                    <strong>
+                        {right} of {phrases.total} new phrases were right.
+                    </strong>{" "}
+                    It didn&apos;t know idli vada is food. File it once and it remembers.
+                </figcaption>
+            </figure>
         </Exhibit>
     );
 }

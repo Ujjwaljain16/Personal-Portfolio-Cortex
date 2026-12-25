@@ -15,7 +15,9 @@ export function RecordDeepLink({ id }: { id: string }) {
             if (!article || !details) return;
             details.open = true;
             // It may sit inside the folded archive.
-            article.closest<HTMLDetailsElement>("details")?.setAttribute("open", "");
+            const fold = article.closest<HTMLDetailsElement>("details");
+            fold?.classList.add("is-linked");
+            fold?.setAttribute("open", "");
             article.scrollIntoView({ block: "start" });
         }
         openIfLinked();

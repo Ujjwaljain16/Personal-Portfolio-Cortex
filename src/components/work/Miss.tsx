@@ -67,8 +67,8 @@ export function Miss() {
                 <div>
                     <dt>The catch</dt>
                     <dd>
-                        It isn&apos;t a like-for-like race. The ordinary version builds a full result, while the batched one only counts the rows that
-                        match.
+                        The race isn&apos;t quite fair. The ordinary version builds a full result, while the batched one only counts matches. And it only
+                        runs in the benchmark so far.
                     </dd>
                 </div>
             </dl>

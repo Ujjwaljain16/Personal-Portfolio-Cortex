@@ -143,7 +143,7 @@ function CampusSync() {
                 </>
             }
         >
-            <Lane title="Before." detail="Read every credential until the right one turns up." value={m.beforeText} style={{ "--ms": `${m.before}ms` }}>
+            <Lane title="Before." detail="Read every credential to find one." value={m.beforeText} style={{ "--ms": `${m.before}ms` }}>
                 <div className="creds is-read" aria-hidden="true">
                     <i />
                 </div>
@@ -209,8 +209,8 @@ function CampusSlot() {
             said={`${canary.plainFailed} requests failed without a canary, ${canary.canaryFailed} with one.`}
             note={
                 <>
-                    Each square is one of 1,800 requests over three minutes; the dark ones failed. The counts and the 79 seconds are recorded. The exact
-                    position of each failure is illustrative. Replayed 30 times faster.
+                    Each square is one of 1,800 requests; the dark ones failed. The counts are real, the exact positions aren&apos;t.
+                    Replayed 30 times faster.
                 </>
             }
         >
@@ -326,14 +326,14 @@ function Warrant() {
     const gates = [
         { left: 77, title: "Trust the agent", text: "Take its word that the task is done." },
         { left: 56, title: "Run its own tests", text: "The ones the agent can see." },
-        { left: 3, title: "Run hidden tests", text: "Warrant's check, which the agent never sees." },
+        { left: 3, title: "Run hidden tests", text: "The ones the agent never sees." },
     ];
     return (
         <Exhibit
             run="Check the claims again"
             ms={2600}
             said="Of 77 wrong claims, trusting the agent accepts 77, its own tests accept 56 and hidden tests accept 3."
-            note="Each square is one wrong claim of “done” from a real model. Filled squares were accepted. They are counts, so a square is not the same claim in all three."
+            note="Each square is one wrong claim of “done”. Filled ones got through. The squares are counts, so the same square isn't the same claim in each picture."
         >
             <div className="gates">
                 {gates.map((g, i) => (
@@ -379,7 +379,7 @@ function Sse() {
             run="Set off both timers"
             ms={m.before}
             said={`Both timers fired: about ${m.beforeText} late before, ${m.afterText} late after.`}
-            note="Illustrative sample values. Timer delays use recorded benchmark results, drawn to scale; the first is approximate."
+            note="The sample bars are made up. The delays are real measurements, drawn to scale; the first is approximate."
         >
             <div className="pair is-sorting">
                 <figure>
@@ -387,7 +387,7 @@ function Sse() {
                         <path d={bars(false)} className="cell-on" />
                     </svg>
                     <figcaption>
-                        <strong>Before.</strong> Every question sorted all 256 samples again, which held up the page.
+                        <strong>Before.</strong> Every new event made it sort all 256 samples again.
                     </figcaption>
                 </figure>
                 <figure>

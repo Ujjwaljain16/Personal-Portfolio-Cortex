@@ -6,7 +6,6 @@ export function toListItem(r: EngineeringRecord, card: React.ReactNode): RecordL
     return {
         id: r.id,
         project: r.project,
-        outcome: (r.kind === "decision" ? r.status : r.verdict) ?? "adopted",
         card,
     };
 }

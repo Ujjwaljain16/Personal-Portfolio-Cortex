@@ -512,11 +512,20 @@ main:focus {
 }
 .record-field > h3,
 .record-field > h4 {
-  padding-top: 0.25rem;
-  font-family: var(--font-mono);
-  font-size: 14px;
-  font-weight: 400;
-  color: var(--text-muted);
+  font-size: 15.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.record-story {
+  display: grid;
+  gap: 0.9rem;
+  max-width: 44rem;
+  font-size: 17px;
+  line-height: 1.6;
+  color: var(--text-primary);
+}
+.record-story .is-question {
+  font-weight: 600;
 }
 @media (min-width: 768px) {
   .record-field {
@@ -531,14 +540,14 @@ main:focus {
   align-items: baseline;
   padding: 0.65rem 0;
   border-bottom: 1px solid var(--border-default);
-  font-size: 14px;
+  font-size: 15.5px;
 }
 .record-numbers > div:first-child {
   padding-top: 0;
 }
 .record-numbers dd {
-  font-family: var(--font-mono);
-  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
   color: var(--text-primary);
   text-align: right;
 }

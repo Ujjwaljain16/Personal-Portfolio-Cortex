@@ -13,10 +13,12 @@ const PRESETS: { label: string; sql: string }[] = [
     { label: "Index range", sql: "SELECT id, name FROM users WHERE id >= 1990" },
     { label: "Full scan", sql: "SELECT name, city FROM users WHERE age = 30" },
     { label: "Join", sql: "SELECT u.name, o.amount FROM users u JOIN orders o ON u.id = o.user_id WHERE u.id = 15" },
+    { label: "Big join", sql: "SELECT u.name, o.amount FROM users u JOIN orders o ON u.id = o.user_id" },
     { label: "EXPLAIN", sql: "EXPLAIN SELECT * FROM users WHERE id > 1990 AND age < 30" },
     { label: "LIMIT", sql: "SELECT * FROM orders LIMIT 5" },
     { label: "Insert", sql: "INSERT INTO users VALUES (2001, 'you', 'Pune', 30)" },
     { label: "Delete", sql: "DELETE FROM orders WHERE user_id = 30" },
+    { label: "Transaction", sql: "BEGIN" },
     { label: "Not supported", sql: "SELECT city FROM users ORDER BY age" },
 ];
 
@@ -99,7 +101,7 @@ export function MiniDBPlayground() {
             setNotice(null);
             const timer = setTimeout(() => {
                 setNotice(
-                    `Stopped after ${QUERY_TIMEOUT_MS / 1000} s and reset the database. MiniDB joins are nested loops, so a join without a selective WHERE reads the inner table once per outer row.`,
+                    `Stopped after ${QUERY_TIMEOUT_MS / 1000} s and reset the database. Try adding a WHERE.`,
                 );
                 setResult(null);
                 start(poolSize);

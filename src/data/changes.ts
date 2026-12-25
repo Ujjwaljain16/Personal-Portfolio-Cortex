@@ -12,39 +12,39 @@ export interface Change {
 export const changes: Record<string, Change> = {
     typeaheadx: {
         decision:
-            "I stopped one of the three Redis nodes, and the whole app went down with it. The client library was quietly retrying the dead node and tying up every thread. Now, after one failed call, the app skips that node and reads from the database.",
+            "I stopped one of the three Redis nodes, and the whole app went down with it. Requests for that node waited on it until every thread was stuck. Now, after one failed call, the app skips that node and reads from the database.",
         context: "One laptop, 100 requests a second, synthetic traffic. In every run, the original went 16 to 17 seconds without answering anyone.",
         href: "/investigations#typeaheadx-one-redis-node-down-took-the-api-down",
     },
     agentbrake: {
         decision:
             "My first rules matched text, so a small change in spelling got past them. I added checks that understand paths and URLs, and that notice when something read in one call is being sent out in a later one.",
-        context: "I wrote both the attacks and the defence, so this shows what AgentBrake covers. It isn't a real-world detection rate.",
+        context: "I wrote both the attacks and the defence, so this shows what it covers, not a real-world score.",
         href: "/investigations#agentbrake-the-gauntlet-and-its-kept-misses",
     },
     vaulttabs: {
         decision:
-            "I called the first version zero-knowledge, and it wasn't. The password that protected your tabs also went to the server when you logged in. Now your device splits it into two keys and sends only one.",
-        context: "Accounts made before 1.0 still have a gap: a malicious server could get the password at their next login. Nobody independent has audited it.",
-        href: "/investigations#vaulttabs-the-zero-knowledge-claim",
+            "On the live site, a tab you sent could take up to three minutes to open. The database connection I was using couldn't pass the message on, and a backup check hid it. Now the server tells the other browser directly.",
+        context: "Three minutes is how often the extension checks for anything it missed. If the other browser is closed, the tab waits up to 24 hours for it.",
+        href: "/investigations#vaulttabs-sent-tabs-waited-three-minutes",
     },
     recoveryos: {
         decision:
-            "My first comparison wasn't fair: the baseline got one attempt per payment. I gave it the same attempts and the same rules, then ran both on identical payments. RecoveryOS still recovered more, five times out of five.",
-        context: "This is my own simulator, not real payments, and the AI was switched off. A baseline that ignores the payment rules recovers more than both.",
-        href: "/investigations#compliance-aware-five-seed-campaign",
+            "LightGBM looked clearly better than plain logistic regression, so I checked before trusting it. More than half the rows I'd scored it on were copies of its training rows. On clean data its lead vanished, and I kept the simpler model.",
+        context: "Simulated payments. The scores are AUC, where 0.5 is guessing and 1 is perfect.",
+        href: "/investigations#lightgbm-lift-was-duplicate-rows",
     },
     flashflow: {
         decision:
-            "I had concluded that policies which watch the load beat ones that don't. Then I tried eight servers. EWMA watches how fast each server answers, and plain round-robin beat it every time, so I dropped the claim.",
-        context: "Ten simulated runs with different traffic. Adaptive also watches the load and did well, so the problem is EWMA, not watching the load.",
+            "I thought policies that watch the servers always beat ones that don't. Then I tried eight busy servers. EWMA watches how fast each one answers, and plain round-robin beat it in all ten runs, so I dropped the claim.",
+        context: "Simulated, with the servers close to full. At light load EWMA wins. Adaptive did well here, but badly in a sudden spike.",
         href: "/investigations#load-blind-vs-load-aware-falsified",
     },
     spentsmart: {
         decision:
-            "I took automatic logging out after trying it on a real phone, so typing has to be quick. You write a few words and the app works out the rest. To see how well it does, I tried it on 80 phrases it had never been tuned on.",
-        context: "An AI assistant wrote the phrases. On the 255 phrases I tuned it with, it gets 254 right.",
-        href: "/projects/spentsmart#evidence",
+            "I built automatic payment logging, then a real phone showed it couldn't work. So typing had to be quick: a few words, and the app fills in the rest.",
+        context: "An AI assistant wrote the test phrases.",
+        href: "/decisions#spentsmart-remove-automatic-logging",
     },
     "ecommerce-backend": {
         decision:
@@ -69,16 +69,15 @@ export const outage = {
 export const gauntlet = { attacks: 21, ordinary: 10, through: { nothing: 21, regex: 19, agentbrake: 3 } } as const;
 
 /**
- * Per simulated run: failed payments, how many the baseline recovered, how many more RecoveryOS did, and the extra rupees.
- * RecoveryOS: tests/evaluation/artifacts/multi_seed_compliance_aware_aggregate.json.
+ * The rows the two models were scored on, and their AUC with and without copies of the training rows.
+ * RecoveryOS: gaps.md section C.2, and eval_val_random.json and eval_test_temporal.json at cdfa12c.
  */
-export const recoveryRuns = [
-    { failed: 985, baseline: 413, extra: 22, rupees: 57968 },
-    { failed: 1013, baseline: 423, extra: 35, rupees: 84582 },
-    { failed: 961, baseline: 400, extra: 43, rupees: 90296 },
-    { failed: 999, baseline: 416, extra: 39, rupees: 79237 },
-    { failed: 977, baseline: 427, extra: 35, rupees: 53826 },
-];
+export const copiedRows = {
+    rows: 15000,
+    copies: 8820,
+    withCopies: { lightgbm: 0.8757, logistic: 0.8356 },
+    without: { lightgbm: 0.8374, logistic: 0.8378 },
+};
 
 /** Mean latency in ms at eight servers, one row per seed. FlashFlow: 014I-statistical-confirmation.json. */
 export const routingRuns = [
@@ -95,10 +94,10 @@ export const routingRuns = [
 ];
 
 /**
- * SpentSmart's two sets of unseen phrases: which ones it filed wrongly, by position in the set.
- * packages/finance/src/quick-add.blind.ts and the held-out set in quick-add.phrases.ts, run at v2.2.2.
+ * SpentSmart's 36 phrases the parser wasn't tuned on, and the two it filed wrongly, by position.
+ * packages/finance/src/quick-add.blind.ts at v2.2.2, without the 4 that are also in quick-add.phrases.ts.
  */
-export const phrases = { perSet: 40, sets: [[2, 7], [0, 1, 2, 7, 8, 9]] } as const;
+export const phrases = { total: 36, wrong: [2, 7] as readonly number[] } as const;
 
 /** order/saga_test.go in the e-commerce backend. */
 export const order = { sent: 0.01, catalog: 25 } as const;

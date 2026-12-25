@@ -1,11 +1,10 @@
 "use client";
 
 import { useId, useMemo, useState } from "react";
-import { cn } from "@/lib/utils";
 
 const ALL = "all";
 
-/** A small labelled select, for the filters with many values (project) or few that rarely matter. */
+/** A small labelled select, for the filter by project. */
 function FilterSelect({
     label,
     value,
@@ -40,24 +39,6 @@ function FilterSelect({
     );
 }
 
-function Chip({ pressed, onClick, children }: { pressed: boolean; onClick: () => void; children: React.ReactNode }) {
-    return (
-        <button
-            type="button"
-            aria-pressed={pressed}
-            onClick={onClick}
-            className={cn(
-                "inline-flex min-h-10 items-center gap-2 border px-3.5 text-[14px] transition-colors",
-                pressed
-                    ? "border-(--text-primary) bg-(--text-primary) text-(--bg-primary)"
-                    : "border-(--border-default) text-(--text-secondary) hover:border-(--border-hover) hover:text-foreground",
-            )}
-        >
-            {children}
-        </button>
-    );
-}
-
 /**
  * One entry per record: only the fields the filters need, plus the card,
  * which is rendered on the server. The record text itself never enters the
@@ -66,60 +47,20 @@ function Chip({ pressed, onClick, children }: { pressed: boolean; onClick: () =>
 export interface RecordListItem {
     id: string;
     project: string;
-    outcome: string;
     card: React.ReactNode;
 }
 
-const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-
 export function RecordsBrowser({ records }: { records: RecordListItem[] }) {
     const [project, setProject] = useState(ALL);
-    const [outcome, setOutcome] = useState(ALL);
 
-    const options = useMemo(() => {
-        const outcomes = new Map<string, number>();
-        for (const r of records) outcomes.set(r.outcome, (outcomes.get(r.outcome) ?? 0) + 1);
-        return {
-            projects: [...new Set(records.map((r) => r.project))].sort().map((v) => ({ value: v, label: v })),
-            // Most common first, so "adopted" or "confirmed" leads and the rarer outcomes follow.
-            outcomes: [...outcomes.entries()].sort((a, b) => b[1] - a[1]).map(([value, count]) => ({ value, count })),
-        };
-    }, [records]);
-
-    const visible = useMemo(
-        () =>
-            records.filter(
-                (r) =>
-                    (project === ALL || r.project === project) &&
-                    (outcome === ALL || r.outcome === outcome),
-            ),
-        [records, project, outcome],
-    );
-
-    const filtered = project !== ALL || outcome !== ALL;
-    const reset = () => {
-        setProject(ALL);
-        setOutcome(ALL);
-    };
+    const projects = useMemo(() => [...new Set(records.map((r) => r.project))].sort().map((v) => ({ value: v, label: v })), [records]);
+    const visible = useMemo(() => records.filter((r) => project === ALL || r.project === project), [records, project]);
+    const filtered = project !== ALL;
 
     return (
         <div className="split is-small">
-            <form role="search" aria-label="Filter records" className="split-label space-y-5" onSubmit={(e) => e.preventDefault()}>
-                <div className="flex flex-wrap gap-2" role="group" aria-label="Outcome">
-                    <Chip
-                        pressed={outcome === ALL} onClick={() => setOutcome(ALL)}
-                    >
-                        All <span className="font-mono text-[14px] opacity-90">{records.length}</span>
-                    </Chip>
-                    {options.outcomes.map((o) => (
-                        <Chip key={o.value} pressed={outcome === o.value} onClick={() => setOutcome(outcome === o.value ? ALL : o.value)}>
-                            {cap(o.value)} <span className="font-mono text-[14px] opacity-90">{o.count}</span>
-                        </Chip>
-                    ))}
-                </div>
-                <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-                    <FilterSelect label="Project" value={project} onChange={setProject} options={options.projects} />
-                </div>
+            <form role="search" aria-label="Filter records" className="split-label" onSubmit={(e) => e.preventDefault()}>
+                <FilterSelect label="Project" value={project} onChange={setProject} options={projects} />
             </form>
 
             <div className="split-body">
@@ -129,14 +70,14 @@ export function RecordsBrowser({ records }: { records: RecordListItem[] }) {
                     {!filtered && ", newest first"}
                 </p>
                 {filtered && (
-                    <button type="button" onClick={reset} className="font-mono text-[14px] text-(--accent-primary) hover:underline">
-                        Clear filters
+                    <button type="button" onClick={() => setProject(ALL)} className="font-mono text-[14px] text-(--accent-primary) hover:underline">
+                        Show all
                     </button>
                 )}
             </div>
 
             {visible.length === 0 ? (
-                <p className="text-[15px] text-(--text-secondary) py-8">No records match these filters.</p>
+                <p className="text-[15px] text-(--text-secondary) py-8">Nothing here yet.</p>
             ) : (
                 <ol className="record-list">
                     {visible.map((r) => (

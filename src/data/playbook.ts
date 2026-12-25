@@ -25,12 +25,12 @@ export const playbook: Principle[] = [
     {
         title: "I don't trust good news straight away",
         detail: "When something suddenly looks better, I find out why first. Once it was just duplicated data.",
-        recordIds: ["lightgbm-lift-was-duplicate-rows", "classifier-thresholds-calibrated-to-six"],
+        recordIds: ["lightgbm-lift-was-duplicate-rows", "contention-model-reverses-ewma-win"],
     },
     {
         title: "I test on the real thing",
         detail: "Mocks can pass while the real app is broken, so I build it, run it and watch.",
-        recordIds: ["verify-against-real-infrastructure", "campusslot-rolling-updates-dropped-requests"],
+        recordIds: ["load-test-redis-pool-mass-logout", "campusslot-rolling-updates-dropped-requests"],
     },
     {
         title: "If my code isn't sure, it says no",
@@ -39,7 +39,7 @@ export const playbook: Principle[] = [
     },
     {
         title: "Wire the signal before writing the policy",
-        detail: "A safeguard is only real if something drives it; I check that the failure signal actually reaches the policy, not just that the policy exists and passes its tests.",
+        detail: "A safeguard only counts if something sets it off, so I check that the failure signal really reaches it.",
         recordIds: ["ab-circuit-breaker-and-approval-not-driveable"],
     },
     {
@@ -58,18 +58,8 @@ export const playbook: Principle[] = [
         recordIds: ["typeaheadx-one-redis-node-down-took-the-api-down", "typeaheadx-writes-at-most-once-reads-guarded"],
     },
     {
-        title: "Fix the method before seeing the results",
-        detail: "When an evaluation has a pre-registered method, I keep it after seeing the data and report a weak result as inconclusive rather than re-running it until it looks good.",
-        recordIds: ["warrant-decline-judge-amendment"],
-    },
-    {
-        title: "Compare against a fair baseline",
-        detail: "A comparison only means something if the baseline gets the same budget and the same rules as the system being tested.",
-        recordIds: ["compliance-aware-same-budget-baseline"],
-    },
-    {
         title: "Keep what was measured apart from what is deduced",
-        detail: "Evidence and conclusions are shown separately, and a check that could not run is reported as not evaluated, never as healthy.",
+        detail: "If a check couldn't run, I say so instead of showing it as healthy.",
         recordIds: ["sse-evidence-apart-from-deduction"],
     },
 ];

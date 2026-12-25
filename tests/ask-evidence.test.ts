@@ -10,7 +10,7 @@ const cases: { about: string; questions: string[]; facts: RegExp[] }[] = [
     {
         about: "MiniDB without row locks",
         questions: ["Did removing row locks close the gap in MiniDB?", "what happend to minidb speedup when u stubbed the locks", "Volcano vs vectorized at 100k rows with no locking"],
-        facts: [/row locks stubbed out[^\n]*1\.64, 1\.91, 1\.74/, /lead grew from about 1\.2x to 1\.6-1\.9x/, /async overhead[^.]*never measured on its own/],
+        facts: [/with row locks off[^\n]*1\.64-1\.91x/, /lead grew from about 1\.2x to 1\.6-1\.9x/, /without my timing code as well it was only 1\.1 to 1\.4x/],
     },
     {
         about: "MiniDB's target",
@@ -30,17 +30,17 @@ const cases: { about: string; questions: string[]; facts: RegExp[] }[] = [
     {
         about: "Firebreak's team of agents",
         questions: ["Was the multi-agent team in Firebreak better than a single agent?", "firebreak how accurate is it really"],
-        facts: [/86k before, 8\.7k after\. 90% fewer tokens for the same score/, /8 of 9 each on three harder scenarios/, /couldn't reproduce the 100%[^.]*73%/, /not shown at 95%/],
+        facts: [/86k before, 8\.7k after\. 90% fewer tokens for the same score/, /one agent and the team each got 8 right/, /the team got 4 and one agent got 1/],
     },
     {
         about: "Warrant's wrong claims",
         questions: ["How often do models wrongly claim to be done?", "how many false claims got past warrant"],
-        facts: [/77 wrong claims from real models over 180 episodes\. The gate let 3 through/],
+        facts: [/got through, out of 77/, /own tests missed 56 wrong claims\. The hidden ones missed 3/],
     },
     {
         about: "CampusSlot's deployment experiment",
         questions: ["What happened with the bad release in CampusSlot?", "does a canary actually help"],
-        facts: [/535 before, 27 after\. 95% fewer failed requests/, /drill on a local cluster with a release that fails 30%/],
+        facts: [/535 before, 27 after\. 95% fewer failed requests/, /same release, failing 30% of its requests, shipped both ways to a test cluster/],
     },
     {
         about: "which CampusSlot drill was not a canary",
@@ -50,7 +50,7 @@ const cases: { about: string; questions: string[]; facts: RegExp[] }[] = [
     {
         about: "SSE-Observatory's limits",
         questions: ["How reliable is the 600 to 31 ms figure in SSE-Observatory?", "can I trust your timer delay benchmark"],
-        facts: [/first figure is approximate, and a later re-run on another setup did not reproduce/],
+        facts: [/The 600 is approximate; a later re-run of the fixed version gave 20 ms/],
     },
     {
         about: "open-source counts",

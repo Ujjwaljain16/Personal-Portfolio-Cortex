@@ -53,7 +53,7 @@ for (const p of projects) {
     if (!/^[a-z0-9-]+$/.test(p.id)) err(w, "id must be lowercase kebab-case");
     if (!p.approach?.length) err(w, "needs at least one approach paragraph");
     if (!p.evidence?.length) err(w, "needs evidence");
-    if (!p.limitations?.length) err(w, "needs limitations (what is not done)");
+    if (!p.limitations?.length && !p.next?.length) err(w, "needs limitations (what is not done) or next steps");
     if (!p.tech?.length) err(w, "needs tech");
     for (const e of p.evidence ?? []) {
         if (!nonEmpty(e.text)) err(w, "evidence item without text");

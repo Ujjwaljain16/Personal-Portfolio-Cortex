@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { changes, gauntlet, order, outage, phrases, recoveryRuns, routingRuns } from "@/data/changes";
+import { changes, copiedRows, gauntlet, order, outage, phrases, routingRuns } from "@/data/changes";
 import { getProject, projects } from "@/data/projects";
 import { getRecord } from "@/data/records";
 import { measurementFor, miss } from "@/data/work";
@@ -34,7 +34,7 @@ describe("the data behind the drawings", () => {
         expect(outage.before.filter((n) => n === 0)).toHaveLength(17);
         expect((sent - answered) / sent).toBeGreaterThanOrEqual(0.36);
         expect((sent - answered) / sent).toBeLessThan(0.385);
-        expect(proof("typeaheadx")).toContain("36-38% errors and about 17 s");
+        expect(proof("typeaheadx")).toContain("36-38% of requests failed, with about 17 seconds of silence");
     });
 
     it("AgentBrake: matches the attacks it reports", () => {
@@ -44,9 +44,11 @@ describe("the data behind the drawings", () => {
         );
     });
 
-    it("RecoveryOS: averages to the headline", () => {
-        const mean = recoveryRuns.reduce((a, r) => a + r.rupees, 0) / recoveryRuns.length;
-        expect(getProject("recoveryos")!.headline!.value).toBe(`₹${Math.round(mean).toLocaleString("en-IN")}`);
+    it("RecoveryOS: the share of copied rows is the headline, and the lead goes with them", () => {
+        const { rows, copies, withCopies, without } = copiedRows;
+        expect(getProject("recoveryos")!.headline!.value).toBe(`${((copies / rows) * 100).toFixed(1)}%`);
+        expect(withCopies.lightgbm - withCopies.logistic).toBeGreaterThan(0.03);
+        expect(without.lightgbm).toBeLessThan(without.logistic);
     });
 
     it("FlashFlow: round-robin wins every run", () => {
@@ -55,9 +57,7 @@ describe("the data behind the drawings", () => {
     });
 
     it("SpentSmart: matches the scores it reports", () => {
-        const [first, second] = phrases.sets.map((wrong) => phrases.perSet - wrong.length);
-        expect(proof("spentsmart")).toContain(`${first} of ${phrases.perSet} fully right`);
-        expect(proof("spentsmart")).toContain(`${second} of ${phrases.perSet} on a second unseen set`);
+        expect(proof("spentsmart")).toContain(`${phrases.total - phrases.wrong.length} of ${phrases.total} new phrases`);
     });
 
     it("E-commerce: uses the prices in the test it describes", () => {

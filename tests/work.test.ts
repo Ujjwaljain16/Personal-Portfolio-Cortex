@@ -85,7 +85,7 @@ describe("percentages", () => {
             campussync: "99.98% less lookup time",
             campusslot: "95% fewer failed requests",
             firebreak: "90% fewer tokens for the same score",
-            warrant: "96% fewer wrong claims accepted",
+            warrant: "95% fewer wrong claims accepted",
             "sse-observatory": "Approximately 95% lower timer delay",
         });
     });
@@ -101,9 +101,9 @@ describe("the home page", () => {
 describe("numbers inside the exhibits", () => {
     it("repeat Firebreak's team comparison from its evidence", () => {
         const text = getProject("firebreak")!.evidence.map((e) => e.text).join(" ");
-        expect(text).toContain(`${agents.right} of ${agents.runs} each on three harder scenarios`);
-        expect(text).toContain("(8.7k against 86k per incident at the median)");
-        expect(text).toContain(`(${agents.oneSeconds} s against ${agents.teamSeconds} s)`);
+        expect(text).toContain(`On nine runs of three tricky incidents, one agent and the team each got ${agents.right} right.`);
+        expect(agents.runs).toBe(9);
+        expect(measurements.find((m) => m.projectId === "firebreak")!.context).toContain(`Each got ${agents.right} right`);
     });
 
     it("agree with the measurement they explain", () => {
@@ -119,7 +119,7 @@ describe("numbers inside the exhibits", () => {
         const parts = fuzeParts();
         expect(Object.values(parts).reduce((a, b) => a + b)).toBe(fuze.after);
         expect(Math.round(parts.unexplained / 100) * 100).toBe(900);
-        const recorded = getRecord("fuze-semantic-search-latency-series")!.numbers!.find((n) => n.label.startsWith("Best run"))!.value;
+        const recorded = getRecord("fuze-semantic-search-latency-series")!.numbers!.find((n) => n.label.startsWith("Where the time goes"))!.value;
         for (const ms of [fuze.after, fuzeSearch.server, fuzeSearch.statementWait]) expect(recorded).toContain(ms.toLocaleString("en-US"));
     });
 
