@@ -326,7 +326,7 @@ function Warrant() {
     const gates = [
         { left: 77, title: "Trust the agent", text: "Take its word that the task is done." },
         { left: 56, title: "Run its own tests", text: "The ones the agent can see." },
-        { left: 3, title: "Run hidden tests", text: "Warrant's check, which the agent never sees." },
+        { left: 3, title: "Run hidden tests", text: "The ones the agent never sees." },
     ];
     return (
         <Exhibit

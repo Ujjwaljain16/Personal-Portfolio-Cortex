@@ -3311,7 +3311,7 @@ export const records: EngineeringRecord[] = [
         "title": "A weak check caught nothing at all",
         "summary": "When I only checked the format of the answer, every wrong one got through.",
         "date": "2026-10-16",
-        "dateSource": "the first GitHub Actions run that contains it (16 Oct 2026)",
+        "dateSource": "first GitHub Actions run that contains it, 16 Oct 2026",
         "provenance": "recorded",
         "rationaleSource": "stated",
         "question": "How good does the check have to be before it's worth having?",
