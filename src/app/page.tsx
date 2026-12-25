@@ -132,7 +132,7 @@ function OpenSource({ posts }: { posts: WritingItem[] }) {
                         pull requests merged into projects I don&apos;t own.
                     </h2>
                     <p className="lead">
-                        Mostly bug fixes with tests, in codebases I had to learn first. Maintainers reviewed and merged each one. Outlined bars are still in review.
+                        Mostly bug fixes with tests, in codebases I had to learn first. Maintainers merged each one. Outlined bars are still in review.
                     </p>
                 </div>
             </div>

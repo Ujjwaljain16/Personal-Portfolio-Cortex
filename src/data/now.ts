@@ -47,7 +47,7 @@ export const nowItems: NowItem[] = [
     // Open pull requests come from src/data/openSource.ts so the two lists cannot disagree.
     ...openPRs.map((pr) => ({
         status: /\bApproved\b/.test(pr.note) ? "Approved" : "In review",
-        text: `${pr.project} #${pr.number}: ${pr.title}. ${pr.note}`,
+        text: `${pr.project} #${pr.number}: ${pr.title}`,
         href: pr.url,
         linkLabel: "Pull request",
     })),

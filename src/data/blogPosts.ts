@@ -28,7 +28,7 @@ export const BLOG_POSTS: BlogPost[] = [
     excerpt: "What building a small utility taught me about the difference between algorithmic complexity and integration complexity and why the second one is harder.",
     tags: ["JavaScript", "Vitest", "Software Development", "Testing", "TypeScript"],
     content: `
-*Update, Sep 2026: the \`mergeTests\` pull request described here (vitest-dev/vitest#9662) is still open, and the maintainer has requested changes, so it is not merged. Its implementation has also changed since this was written: the head no longer builds on the \`extend()\` loop shown below and merges fixture registrations directly. Read this as the story of the first version.*
+*Update, Dec 2026: the \`mergeTests\` pull request described here (vitest-dev/vitest#9662) was closed in Oct 2026 without being merged. Its implementation had also changed since this was written: the last version no longer built on the \`extend()\` loop shown below and merged fixture registrations directly. Read this as the story of the first version.*
 
 You’ve been there. 
 
