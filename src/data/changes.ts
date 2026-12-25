@@ -12,7 +12,7 @@ export interface Change {
 export const changes: Record<string, Change> = {
     typeaheadx: {
         decision:
-            "I stopped one of the three Redis nodes, and the whole app went down with it. The client library was quietly retrying the dead node and tying up every thread. Now, after one failed call, the app skips that node and reads from the database.",
+            "I stopped one of the three Redis nodes, and the whole app went down with it. Requests for that node waited on it until every thread was stuck. Now, after one failed call, the app skips that node and reads from the database.",
         context: "One laptop, 100 requests a second, synthetic traffic. In every run, the original went 16 to 17 seconds without answering anyone.",
         href: "/investigations#typeaheadx-one-redis-node-down-took-the-api-down",
     },

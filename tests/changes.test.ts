@@ -34,7 +34,7 @@ describe("the data behind the drawings", () => {
         expect(outage.before.filter((n) => n === 0)).toHaveLength(17);
         expect((sent - answered) / sent).toBeGreaterThanOrEqual(0.36);
         expect((sent - answered) / sent).toBeLessThan(0.385);
-        expect(proof("typeaheadx")).toContain("36-38% errors and about 17 s");
+        expect(proof("typeaheadx")).toContain("36-38% of requests failed, with about 17 seconds of silence");
     });
 
     it("AgentBrake: matches the attacks it reports", () => {

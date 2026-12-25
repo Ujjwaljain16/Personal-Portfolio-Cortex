@@ -1198,242 +1198,6 @@ export const records: EngineeringRecord[] = [
         "verification": "Checked by running volcano_vs_vectorized.ts unmodified, running my ablation copies three times per variant (untracked, since removed from the clone, kept under decisions/minidb_experiments), and reading VecSeqScan.ts, SeqScanOp.ts, Executor.ts and VecProject.ts. It was a single machine with Node 22.19 on Windows 11, and other processes may have been running."
     },
     {
-        "id": "typeaheadx-virtual-nodes-150-1000-500",
-        "kind": "decision",
-        "project": "TypeAheadX",
-        "projectId": "typeaheadx",
-        "title": "Why I settled on 500 virtual nodes per Redis node",
-        "summary": "150 left the nodes uneven and 1,000 was a little more even. I took 500 as the middle ground, with half the entries of 1,000.",
-        "date": "2026-06-10",
-        "dateSource": "commit b116d06 (settles on 500); 66845c0 (150 measured, 1000 chosen)",
-        "provenance": "recorded",
-        "rationaleSource": "stated",
-        "origin": "course",
-        "authors": [
-            "Ujjwaljain16"
-        ],
-        "featured": false,
-        "context": "With 3 physical nodes, the arcs on the hash ring come out uneven unless each node is placed many times. My first ring used 150 virtual nodes per node. This was a course project, and the 150, 1000 and 500 stages all happened in under two hours of one day (66845c0 at 03:12 and b116d06 at 04:59 on 2026-06-10, +05:30).",
-        "decision": "At 66845c0 the phase-4 distribution doc reports that 150 vnodes gave ownership of 39.6% / 28.6% / 31.7%, and concludes VIRTUAL_NODES=1000 (Settings default 1000). In b116d06 I changed the docs, scripts and Settings default to 500: 'providing 90% of the load balancing benefits of 1000 virtual nodes, but consuming only 50% of the memory footprint and CPU routing cost'. backend/.env.example (changed in 05af6b4) and the Settings default are both 500. The ConsistentHashRing constructor default in consistent_hash_ring.py is still 150, but it only applies when no setting is passed.",
-        "alternatives": [
-            {
-                "option": "150 virtual nodes",
-                "whyNot": "Ownership measured 39.6% / 28.6% / 31.7% (ring_analysis.py), so redis-a owned about 6 points more than its fair share."
-            },
-            {
-                "option": "1000 virtual nodes",
-                "whyNot": "This balances better (33.3% / 32.5% / 34.1%), on a ring of 3000 positions, twice the 1500 at 500. The doc's own estimate says the extra lookup cost is negligible, so the '90% of the benefit at 50% of the cost' argument in b116d06 is asserted rather than measured. b116d06 also left in the sentence 'reduced the standard deviation of arc sizes by nearly 7x', which matches 1000 (7.62e35 to 1.11e35), not 500 (2.40e35, about 3.2x)."
-            }
-        ],
-        "consequences": "With 500 virtual nodes, final ownership is 33.86% / 34.58% / 31.57% (ring_analysis.py re-run, matching README). Rebalancing moved 24.64% of keys at 1000 vnodes (66845c0 doc) and 26.18% at 500 (b116d06 doc), so 500 is a little further from the ideal 25%. A sweep over the deterministic ring gave an ownership standard deviation of 25.87 (1 vnode), 6.02 (10), 0.40 (50), 4.64 (150), 1.28 (500) and 0.66 (1000) percentage points. So balance doesn't improve steadily with vnode count, and one fixed ring is a single sample: 50 happens to beat 500. Later doc figures (10 vnodes about 30% std, 150 about 10%) aren't produced by any script in the repo; the sweep gives 6.02 and 4.64.",
-        "status": "adopted",
-        "evidence": [
-            {
-                "type": "commit",
-                "label": "66845c0",
-                "href": "https://github.com/Ujjwaljain16/TypeAheadX/commit/66845c0",
-                "note": "docs/phase4-distribution-analysis.md with the 150/500/1000 table; config default 1000."
-            },
-            {
-                "type": "commit",
-                "label": "b116d06",
-                "href": "https://github.com/Ujjwaljain16/TypeAheadX/commit/b116d06",
-                "note": "Changes 1000 to 500 in config.py, scripts and docs with the 'sweet spot' rationale."
-            },
-            {
-                "type": "file",
-                "label": "ring_analysis.py@66845c0",
-                "href": "https://github.com/Ujjwaljain16/TypeAheadX/blob/66845c0/scripts/ring_analysis.py",
-                "note": "Computes arc sizes and per-node ownership for 150, 500, 1000 vnodes."
-            },
-            {
-                "type": "file",
-                "label": ".env.example",
-                "href": "https://github.com/Ujjwaljain16/TypeAheadX/blob/HEAD/backend/.env.example",
-                "note": "VIRTUAL_NODES=500."
-            },
-            {
-                "type": "commit",
-                "label": "05af6b4",
-                "href": "https://github.com/Ujjwaljain16/TypeAheadX/commit/05af6b4",
-                "note": "Sets VIRTUAL_NODES=500 in backend/.env.example (that file was not part of b116d06)."
-            }
-        ],
-        "verification": "Checked by running scripts/ring_analysis.py (output: 150 -> 39.65/28.64/31.71, 500 -> 33.86/34.58/31.57, 1000 -> 33.38/32.51/34.11) and a separate sweep script over ConsistentHashRing (not committed to the repo), and by diffing b116d06 for the 1000 to 500 change."
-    },
-    {
-        "id": "typeaheadx-hot-shard-reproduction",
-        "kind": "investigation",
-        "project": "TypeAheadX",
-        "projectId": "typeaheadx",
-        "title": "One Redis node took about 60% of hits despite an even key split",
-        "summary": "The three most popular searches all landed on the same node. The keys were balanced, but the traffic wasn't.",
-        "date": "2026-06-10",
-        "dateSource": "docs added in commit 05af6b4; my offline reproduction 2026-09-28",
-        "provenance": "recorded",
-        "rationaleSource": "stated",
-        "origin": "course",
-        "authors": [
-            "Ujjwaljain16"
-        ],
-        "featured": false,
-        "question": "In the 100,000-request benchmark, redis-a took 60% of the hits. Is that a bug in the ring, or just what a Zipfian workload does?",
-        "method": "I recreated the workload of scripts/final_benchmark.py offline. It has 10,000 items: 10 named queries such as 'iphone 16', then query_item_10 to query_item_9999. Ranks come from numpy.random.zipf(a=1.3) clipped to 10,000, and I drew 100,000 requests. Each one maps to a node through ConsistentHashRing(500) using the cache key 'suggestion:<query>' (the service lower-cases and trims the prefix, which doesn't change these keys). I ran five seeds and counted who owned every item and the top ten. This assumes every request is a hit on its owning node, whereas the live metrics only count hits. The reproduction script isn't in the repository.",
-        "result": "The ring isn't broken: it balances keys, but it doesn't balance traffic. The 10,000 keys split 3,361 (redis-a), 3,477 (redis-b) and 3,162 (redis-c), about 33.6% / 34.8% / 31.6%. But the three most popular items ('iphone 16', 'chatgpt', 'samsung galaxy s24') all hash to redis-a. Rank 1 alone is 25.2 to 25.7% of requests, and rank 2 is 10.2 to 10.5%. Over five seeds, redis-a's simulated share of requests was 59.77% to 59.98%. A later, committed script (benchmarks/exp_claims.py) gives 59.7% to 60.3% over 20 seeds, with the rank-1 query alone at 25.2% to 25.7% of requests. It also shows that the 10,000 hot keys are named query_item_N and aren't in the 150,000-row dataset. The repo isn't consistent about this finding: docs/performance-report.md says 60.30 / 20.99 / 18.71, while README.md and docs/unexpected-findings.md say 60.58 / 20.82 / 18.60. The README also calls the workload 'real traffic', although the hot query names are synthetic and defined in final_benchmark.py. The proposed fix (an in-process L1 cache or hot-key replication) isn't implemented, and nothing like it exists in backend/app.",
-        "measured": true,
-        "numbers": [
-            {
-                "label": "Unique keys per node (10,000 items)",
-                "value": "3,361 / 3,477 / 3,162",
-                "source": "offline reproduction script (ring is deterministic; script not in the repo)"
-            },
-            {
-                "label": "Simulated request share of redis-a, 5 seeds",
-                "value": "59.77% to 59.98%",
-                "source": "offline reproduction script (not in the repo)"
-            },
-            {
-                "label": "Live share reported in docs",
-                "value": "60.30% / 20.99% / 18.71%",
-                "source": "docs/performance-report.md"
-            },
-            {
-                "label": "Other live share in docs",
-                "value": "60.58% / 20.82% / 18.60%",
-                "source": "README.md; docs/unexpected-findings.md"
-            }
-        ],
-        "verdict": "adopted",
-        "evidence": [
-            {
-                "type": "commit",
-                "label": "05af6b4",
-                "href": "https://github.com/Ujjwaljain16/TypeAheadX/commit/05af6b4",
-                "note": "Adds docs/performance-report.md and docs/unexpected-findings.md with the finding."
-            },
-            {
-                "type": "file",
-                "label": "final_benchmark.py",
-                "href": "https://github.com/Ujjwaljain16/TypeAheadX/blob/b5d2a764c7e7e853e65f0a3c90fa9967b4a93ff0/scripts/final_benchmark.py",
-                "note": "generate_queries defines the synthetic workload and top-10 names."
-            },
-            {
-                "type": "commit",
-                "label": "66845c0",
-                "href": "https://github.com/Ujjwaljain16/TypeAheadX/commit/66845c0",
-                "note": "The ring whose placement produces the skew."
-            },
-            {
-                "type": "file",
-                "label": "benchmarks/exp_claims.py",
-                "href": "https://github.com/Ujjwaljain16/TypeAheadX/blob/HEAD/benchmarks/exp_claims.py",
-                "note": "the committed script that reproduces the 59.7-60.3% hot-node share over 20 seeds"
-            }
-        ],
-        "verification": "Checked by running my offline reproduction (hot.py) with five seeds, reading final_benchmark.py, performance-report.md and unexpected-findings.md, and grepping backend/app for LRU/L1. The full stack (Redis x3, Postgres, API) wasn't started.",
-        "context": "This is a course project. The ring spreads keys evenly across three Redis nodes, yet one node served about 60% of cache hits in the repo's 100,000-request benchmark."
-    },
-    {
-        "id": "typeaheadx-redis-cache-latency-phase3",
-        "kind": "investigation",
-        "project": "TypeAheadX",
-        "projectId": "typeaheadx",
-        "title": "Redis cut database reads from 1,000 to 13 but not latency",
-        "summary": "Probably because the database was local and already had the data in memory. I didn't measure that, and each figure is a single run.",
-        "date": "2026-06-10",
-        "dateSource": "doc first committed in 0c36797 (later deleted in 05af6b4)",
-        "provenance": "recorded",
-        "rationaleSource": "stated",
-        "origin": "course",
-        "authors": [
-            "Ujjwaljain16"
-        ],
-        "featured": false,
-        "question": "Does putting a Redis cache in front of the PostgreSQL prefix query reduce request latency?",
-        "method": "The setup is described in docs/phase3-performance-comparison.md. scripts/cache_benchmark.py sent 1,000 sequential requests, 90% drawn from 5 fixed 'hot' prefixes and 10% from 7 fixed 'cold' ones, so there were only 12 distinct cache keys. The 'no cache' column isn't a paired run. It's the phase-1 baseline (docs/phase1-performance-baseline.md), measured earlier with scripts/benchmark.py, which sent 1,000 requests for the single prefix 'iph'. These figures were read from the git history and not re-run, because that needs Postgres and Redis with the 150,000-row dataset.",
-        "result": "Database reads fell from 1000 to 13 per 1k requests, but latency stayed about the same: p50 was about 7.5 ms without the cache and about 7.1 ms with it. p95 was about 10.0 ms without and about 12.2 ms with. The 1000 is by construction (one read per request), and the hit rate was 98.7%. Each figure is a single run, so the latency differences can't be told apart from noise. With only 12 distinct keys, about 13 misses per 1,000 is what you'd expect of any cache. The doc puts the flat latency down to an unloaded local PostgreSQL holding the data in RAM, but that was asserted, not measured. The 100,000-request run in docs/performance-report.md is a different workload, and reports warm-cache p50 420.01 ms, p99 790.03 ms and cold p50 175.00 ms, p99 401.88 ms. README.md line 15 still says 'a sub-millisecond autocomplete experience', and no recorded end-to-end number supports that. The projected 'about 5 ms' warm p50 on Kubernetes was never measured.",
-        "measured": true,
-        "numbers": [
-            {
-                "label": "p50 without / with Redis",
-                "value": "about 7.5 ms / about 7.1 ms",
-                "source": "docs/phase3-performance-comparison.md@0c36797 (baseline column is the earlier phase-1 run, single prefix)"
-            },
-            {
-                "label": "p95 without / with Redis",
-                "value": "about 10.0 ms / about 12.2 ms",
-                "source": "same; single run"
-            },
-            {
-                "label": "Database reads per 1,000 requests without / with Redis",
-                "value": "1000 / 13",
-                "source": "same; the workload has 12 distinct prefixes, and 1000 is one read per request by construction"
-            },
-            {
-                "label": "Phase-1 baseline p50 / p95 / p99 (single prefix 'iph')",
-                "value": "7.48 / 9.95 / 11.86 ms",
-                "source": "docs/phase1-performance-baseline.md (deleted in 05af6b4); scripts/benchmark.py@8fe2206"
-            },
-            {
-                "label": "100k-request warm cache p50 / p99, throughput (different workload)",
-                "value": "420.01 ms / 790.03 ms, 197.17 RPS",
-                "source": "docs/performance-report.md@HEAD"
-            },
-            {
-                "label": "100k-request cold cache p50 / p99 (different workload)",
-                "value": "175.00 ms / 401.88 ms",
-                "source": "docs/performance-report.md@HEAD"
-            }
-        ],
-        "verdict": "adopted",
-        "evidence": [
-            {
-                "type": "commit",
-                "label": "0c36797",
-                "href": "https://github.com/Ujjwaljain16/TypeAheadX/commit/0c36797",
-                "note": "Adds docs/phase3-performance-comparison.md and the Redis cache."
-            },
-            {
-                "type": "commit",
-                "label": "05af6b4",
-                "href": "https://github.com/Ujjwaljain16/TypeAheadX/commit/05af6b4",
-                "note": "Deletes the per-phase docs and adds docs/performance-report.md with the 100k-request numbers."
-            },
-            {
-                "type": "file",
-                "label": "performance-report.md",
-                "href": "https://github.com/Ujjwaljain16/TypeAheadX/blob/b5d2a764c7e7e853e65f0a3c90fa9967b4a93ff0/docs/performance-report.md",
-                "note": "Warm p50 420.01 ms and p99 790.03 ms; cold p50 175 ms."
-            },
-            {
-                "type": "file",
-                "label": "README.md",
-                "href": "https://github.com/Ujjwaljain16/TypeAheadX/blob/HEAD/README.md",
-                "note": "Line 15: 'A sub-millisecond autocomplete experience'."
-            },
-            {
-                "type": "file",
-                "label": "phase3-performance-comparison.md@0c36797",
-                "href": "https://github.com/Ujjwaljain16/TypeAheadX/blob/0c36797/docs/phase3-performance-comparison.md",
-                "note": "The table quoted here. The file has since been deleted."
-            },
-            {
-                "type": "benchmark",
-                "label": "cache_benchmark.py@0c36797",
-                "href": "https://github.com/Ujjwaljain16/TypeAheadX/blob/0c36797/scripts/cache_benchmark.py",
-                "note": "Workload: 5 hot and 7 cold fixed prefixes, 90/10 split, 1,000 sequential requests."
-            },
-            {
-                "type": "benchmark",
-                "label": "benchmark.py@8fe2206",
-                "href": "https://github.com/Ujjwaljain16/TypeAheadX/blob/8fe2206/scripts/benchmark.py",
-                "note": "Phase-1 baseline script: 1,000 requests for the single prefix 'iph'."
-            }
-        ],
-        "verification": "Checked by reading the phase-3 and phase-1 docs via git show, plus performance-report.md and README.md. Not re-run (it needs the full stack).",
-        "context": "This is a course project. The phase-3 measurement was taken on 2026-06-10, on one developer machine, shortly after the Redis cache was added."
-    },
-    {
         "id": "lexis-cycle-repair-regression",
         "kind": "investigation",
         "project": "Lexis AI",
@@ -2909,77 +2673,6 @@ export const records: EngineeringRecord[] = [
             }
         ],
         "verification": "Checked by reading LockManager.ts, DeadlockDetector.ts, TxnManager.ts and the tests, running the jest suite (all concurrency tests pass), and running strict_2pl_concurrency.ts twice as documented (silent exit, exit code 0) and once under a keep-alive wrapper (deadlock resolved, victim TxnId 4)."
-    },
-    {
-        "id": "typeaheadx-rebalance-rerun",
-        "kind": "investigation",
-        "project": "TypeAheadX",
-        "projectId": "typeaheadx",
-        "title": "Adding a cache node moves about 26% of keys, not 75%",
-        "summary": "That's why the app uses a hash ring. Three re-runs landed close to the numbers in my README.",
-        "date": "2026-06-10",
-        "dateSource": "script added in commit 66845c0; my re-run 2026-09-28",
-        "provenance": "recorded",
-        "rationaleSource": "stated",
-        "origin": "course",
-        "authors": [
-            "Ujjwaljain16"
-        ],
-        "featured": false,
-        "question": "When a 4th node is added, how many of 100,000 cache keys change owner under hash(key) % N, and how many under the 500-vnode ring?",
-        "method": "scripts/rebalance_experiment.py generates 100,000 unique random keys of the form 'suggestion:<4-10 random lowercase letters>' (unseeded). It maps them with MD5 modulo over 3 then 4 nodes, then with ConsistentHashRing(virtual_nodes=500) over 3 nodes and again after add_node('redis-d'), and counts how many changed owner. The script was run three times. How much of the 4-node ring redis-d owns was computed separately (that part is deterministic). This is a course project.",
-        "result": "Three re-runs landed close to what README.md and Project_Report.md say, which is 74.88% of keys moved with modulo and 26.44% with the ring. Modulo moved 74,963 / 74,741 / 74,800 keys (74.96%, 74.74%, 74.80%) and the ring moved 26,391 / 26,626 / 26,200 (26.39%, 26.63%, 26.20%). The values change from run to run because the keys are unseeded, and the repo's figures are within that spread. A later script that re-checks the documented figures (benchmarks/exp_claims.py, committed) reports 26.36% of keys moving when a fourth node is added, against an ideal of 25%. How much the ring moves is about the new node's share of it: redis-d owns 26.27% of the 128-bit space with 500 vnodes (versus the ideal 25%), and the 4-node ownership is 24.54 / 25.18 / 24.01 / 26.27. Earlier versions of the docs had 75.00% and 24.64% at 1000 vnodes (66845c0), then 74.97% and 26.18% at 500 (b116d06). One caveat: the keys are uniformly random with no traffic skew, and no runtime code path ever adds a node.",
-        "measured": true,
-        "numbers": [
-            {
-                "label": "Modulo keys moved, 3 re-runs",
-                "value": "74.96%, 74.74%, 74.80%",
-                "source": "python scripts/rebalance_experiment.py"
-            },
-            {
-                "label": "Ring (500 vnodes) keys moved, 3 re-runs",
-                "value": "26.39%, 26.63%, 26.20%",
-                "source": "python scripts/rebalance_experiment.py"
-            },
-            {
-                "label": "Repo-stated values",
-                "value": "74.88% modulo, 26.44% ring",
-                "source": "README.md lines 46-47; Project_Report.md lines 323 (ring only) and 382-383"
-            },
-            {
-                "label": "redis-d ring ownership, 4 nodes, 500 vnodes",
-                "value": "26.27%",
-                "source": "arc-ownership script over ConsistentHashRing (deterministic; script not in the repo)"
-            }
-        ],
-        "verdict": "adopted",
-        "evidence": [
-            {
-                "type": "commit",
-                "label": "66845c0",
-                "href": "https://github.com/Ujjwaljain16/TypeAheadX/commit/66845c0",
-                "note": "Adds scripts/rebalance_experiment.py."
-            },
-            {
-                "type": "commit",
-                "label": "b116d06",
-                "href": "https://github.com/Ujjwaljain16/TypeAheadX/commit/b116d06",
-                "note": "Docs updated from 1000 to 500 vnodes: 26.18% and 74.97%."
-            },
-            {
-                "type": "benchmark",
-                "label": "rebalance_experiment.py",
-                "href": "https://github.com/Ujjwaljain16/TypeAheadX/blob/b5d2a764c7e7e853e65f0a3c90fa9967b4a93ff0/scripts/rebalance_experiment.py",
-                "note": "Re-runnable without Redis or Postgres."
-            },
-            {
-                "type": "file",
-                "label": "benchmarks/results/experiments/claims.json",
-                "href": "https://github.com/Ujjwaljain16/TypeAheadX/blob/HEAD/benchmarks/results/experiments/claims.json",
-                "note": "keys_moved_adding_4th_node_pct 26.36 and the ring ownership at 150 and 500 virtual nodes"
-            }
-        ],
-        "verification": "Checked by running the script three times (Python 3.11.9) along with my own ownership script, then comparing with README.md, Project_Report.md and the docs at 66845c0 and b116d06."
     },
     {
         "id": "lexis-checkpointed-ingestion",
@@ -5140,14 +4833,14 @@ export const records: EngineeringRecord[] = [
         "authors": [
             "Ujjwaljain16"
         ],
-        "title": "My cache invalidation never deleted anything: the key names didn't match",
-        "summary": "Reads used one key name and deletes used another. One function now builds the name for both.",
+        "title": "My cache clearing never cleared anything",
+        "summary": "Reads used one key name and deletes used another.",
         "date": "2026-10-15",
-        "dateSource": "pull request #1 (squash commit b5d2a76), 2026-10-16 IST (2026-10-15 UTC); finding F-03 in docs/postmortems.md",
+        "dateSource": "pull request #1, merged 2026-10-15 UTC",
         "featured": false,
-        "question": "The architecture says a flush invalidates the cached suggestions for the prefixes it changed. So does a new query actually show up after a flush?",
-        "method": "I tried the simplest end-to-end loop: GET /suggest?q=zzq (cached as an empty result), POST /search five times, flush, GET again, and read the key's remaining TTL from the debug endpoint. Then I wrote two tests that run the loop.",
-        "result": "After a flush the result stayed empty, and the debug endpoint showed the key still alive with 288 s of TTL left. Reads cached under suggestion:<prefix> while the batch worker deleted suggest:<prefix>. They were two hand-written strings that never matched. Now one function builds the key for reads, invalidation and the debug endpoint, and invalidation is batched per node. It's still best-effort, though. A reader that loaded from PostgreSQL before a commit can put the old value back after the delete, and that entry lives at most the 300 s TTL. Closing that gap needs versioned keys or write-through.",
+        "question": "If I add a new search, does it show up?",
+        "method": "I searched for something that didn't exist, added it, saved, and searched again.",
+        "result": "It still wasn't there. Reads were stored under \"suggestion:\" and the cleanup deleted \"suggest:\", so the old empty answer stayed until it expired. Now one function makes the name for both. There's still a small gap: a read that lands at just the wrong moment can put an old answer back, for up to 5 minutes.",
         "measured": false,
         "verdict": "confirmed",
         "evidence": [
@@ -5159,24 +4852,12 @@ export const records: EngineeringRecord[] = [
             },
             {
                 "type": "test",
-                "label": "test_batch_worker.py",
-                "href": "https://github.com/Ujjwaljain16/TypeAheadX/blob/HEAD/backend/tests/test_batch_worker.py",
-                "note": "test_invalidation_deletes_exactly_the_keys_the_read_path_uses"
-            },
-            {
-                "type": "test",
                 "label": "test_api_integration.py",
                 "href": "https://github.com/Ujjwaljain16/TypeAheadX/blob/HEAD/backend/tests/test_api_integration.py",
                 "note": "test_search_then_flush_makes_the_new_query_visible_despite_a_cached_empty_result"
-            },
-            {
-                "type": "doc",
-                "label": "docs/postmortems.md",
-                "href": "https://github.com/Ujjwaljain16/TypeAheadX/blob/HEAD/docs/postmortems.md",
-                "note": "symptom, root cause, fix, trade-off and lesson for each finding"
             }
         ],
-        "verification": "Checked by reading postmortems.md finding 1 and the two test names in the repository. I did not re-run the loop. The repository's mutation check (benchmarks/mutation_smoke.py, mutant M1) puts this exact defect back in, and the suite fails."
+        "verification": "Two tests in the repository run this loop."
     },
     {
         "id": "typeaheadx-one-redis-node-down-took-the-api-down",
@@ -5189,34 +4870,24 @@ export const records: EngineeringRecord[] = [
         "authors": [
             "Ujjwaljain16"
         ],
-        "title": "One dead Redis node broke my API because of the client's default retries",
-        "summary": "The client quietly retried, so a 250 ms timeout took 7.65 s and tied up the threads.",
+        "title": "Stopping one Redis node took down my whole API",
+        "summary": "Requests for that node held on to threads until none were left. My first fix still stalled for 5 seconds, because the client was retrying on its own.",
         "date": "2026-10-15",
-        "dateSource": "pull request #1 (squash commit b5d2a76), 2026-10-16 IST (2026-10-15 UTC); ADR-004 and finding F-07 in docs/postmortems.md",
+        "dateSource": "pull request #1, merged 2026-10-15 UTC",
         "featured": true,
-        "question": "Two thirds of the keys live on healthy nodes. Why would stopping one Redis node take down the API?",
-        "method": "I ran benchmarks/run_bench.py --scenario outage at 100 requests per second. It stops one Redis container for 20 s and, separately, pauses one, with a per-second timeline of successes and two repetitions each. Then I timed a single Redis call directly, with a 250 ms timeout, against a black-holed address and a refused port.",
-        "result": "With one Redis node down, the original code gave 36-38% errors and about 16-17 s with zero successful requests. It logged the error and treated it as a miss, which sounds fine, but the endpoint is synchronous in a 40-thread pool. Each request routed to the dead node blocked a thread on its socket timeout for the GET and again for the SET, so after about 40 of those nothing could be served. A per-node circuit breaker with 250 ms timeouts helped, but the timeline still showed a 5 s stall at the moment of failure. The real cause was the client: by default, redis-py 6 retries failed commands three times with exponential backoff. So a 250 ms timeout took 7.65 s against a black hole and 4.8 s against a refused port, against 0.25 s with retries disabled. With the breaker in and retries off, the same runs show 0 errors and a p99 of about 9 ms. The setup was one Windows laptop (16 logical CPUs, 16 GB), with Docker Desktop running PostgreSQL 15 and three Redis 7 nodes, one uvicorn worker, loopback, and synthetic keystroke traffic drawn from a 150,000-row dataset. There's no production traffic.",
+        "question": "Two thirds of the cache was still healthy. Why did everything stop?",
+        "method": "I sent 100 requests a second, then stopped one of the three Redis nodes. I did it again with the node frozen instead.",
+        "result": "Between 36 and 38% of requests failed, and for about 17 seconds nobody got an answer at all. Every request for the dead node sat waiting on it until all 40 threads were stuck. Shorter timeouts and a breaker helped, but it still stalled for 5 seconds: redis-py 6 retries a failed command three times by default, so a 250 ms timeout really took 7.65 seconds. Now retries are off, and after one failed call the app skips that node and reads from the database. The same test gives no errors.",
         "measured": true,
         "numbers": [
             {
-                "label": "Errors at 100 rps with one node stopped or frozen, original / now",
+                "label": "Requests that failed, before / now",
                 "value": "36-38% / 0%",
                 "source": "docs/postmortems.md finding 2; benchmarks/results/ab_baseline and ab2_final2 (2 repetitions each)"
             },
             {
-                "label": "Seconds with zero successful requests, original",
-                "value": "about 16-17 s",
-                "source": "docs/postmortems.md finding 2"
-            },
-            {
-                "label": "A 250 ms timeout, with redis-py's default retries / retries off",
-                "value": "7.65 s (black hole), 4.8 s (refused) / 0.25 s",
-                "source": "docs/adrs/004-cache-failure-handling.md"
-            },
-            {
-                "label": "p99 with a node down, now",
-                "value": "about 9 ms",
+                "label": "A 250 ms timeout with the client's retries on / off",
+                "value": "7.65 s / 0.25 s",
                 "source": "docs/adrs/004-cache-failure-handling.md"
             }
         ],
@@ -5233,27 +4904,9 @@ export const records: EngineeringRecord[] = [
                 "label": "ADR-004",
                 "href": "https://github.com/Ujjwaljain16/TypeAheadX/blob/HEAD/docs/adrs/004-cache-failure-handling.md",
                 "note": "problem, alternatives, decision and consequences"
-            },
-            {
-                "type": "test",
-                "label": "test_cache_resilience.py",
-                "href": "https://github.com/Ujjwaljain16/TypeAheadX/blob/HEAD/backend/tests/test_cache_resilience.py",
-                "note": "a dead node costs one call; a single probe among 16 racing threads; a failed call is bounded under 1 s with a real black-holed socket"
-            },
-            {
-                "type": "file",
-                "label": "backend/app/utils/breaker.py",
-                "href": "https://github.com/Ujjwaljain16/TypeAheadX/blob/HEAD/backend/app/utils/breaker.py",
-                "note": "the per-node circuit breaker"
-            },
-            {
-                "type": "doc",
-                "label": "docs/postmortems.md",
-                "href": "https://github.com/Ujjwaljain16/TypeAheadX/blob/HEAD/docs/postmortems.md",
-                "note": "symptom, root cause, fix, trade-off and lesson for each finding"
             }
         ],
-        "verification": "Checked by reading ADR-004 and the post-mortem, and confirming that the committed outage result files exist under benchmarks/results. I did not re-run the outage scenarios. There were two repetitions per case."
+        "verification": "The figures come from the recorded runs in the repository."
     },
     {
         "id": "typeaheadx-lost-updates-in-the-flush",
@@ -5267,29 +4920,19 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "title": "Parallel workers were losing about two thirds of my counter updates",
-        "summary": "Each worker read the old count, added to it and wrote it back over the others. The database now does the adding, and nothing is lost.",
+        "summary": "Each worker read the old count, added to it and wrote it back over the others.",
         "date": "2026-10-15",
-        "dateSource": "pull request #1 (squash commit b5d2a76), 2026-10-16 IST (2026-10-15 UTC); finding F-06 in docs/postmortems.md",
+        "dateSource": "pull request #1, merged 2026-10-15 UTC",
         "featured": false,
-        "question": "Does the batch flush keep every popularity increment when more than one process flushes at once?",
-        "method": "benchmarks/exp_lost_update.py starts 6 processes, each doing 40 flushes of 3 increments on the same query, so the total should be 720. I ran it against the original code and the fixed code. With one process, the original loses nothing.",
-        "result": "The original stored 234 and 216 of the expected 720 in two runs (67.5% and 70.0% lost), and the fixed code stored 720. It's a classic lost update: SELECT the row, add in Python, UPSERT the computed value. With one worker you never see it. The merge now happens in SQL under the row lock (historical_count = queries.historical_count + EXCLUDED.historical_count). The decay is computed on the database clock, and rows go in in sorted order so overlapping batches can't deadlock. All of that is one INSERT ... SELECT FROM unnest(...) statement. A flush of 100 queries also went from about 500 ms to about 14 ms. The same path had a related fault. One 6,000-character query in a batch made PostgreSQL reject its index entry, and the whole batch of five events was dropped silently. Now queries are validated once, centrally, and a rejected batch is bisected to drop only the bad row. If the database is unreachable, the remainder is re-queued. A committed batch is never re-queued, so nothing is double counted. The trade-off is that the decay formula now lives both in SQL and in a Python reference class, with a test that pins one to the other.",
+        "question": "Do the popularity counts survive when several workers save at once?",
+        "method": "I had six processes add to the same search, 720 times in total.",
+        "result": "No. The original saved 234 in one run and 216 in another. With one worker you'd never see it. Now the database does the adding itself, in one statement, and all 720 are saved. It got faster too: saving 100 searches went from about 500 ms to about 14 ms.",
         "measured": true,
         "numbers": [
             {
-                "label": "Increments stored of 720 expected, original (2 runs) / fixed",
+                "label": "Counts saved out of 720, before (two runs) / now",
                 "value": "234 and 216 / 720",
                 "source": "benchmarks/results/experiments/lost_update.jsonl"
-            },
-            {
-                "label": "Share lost, original",
-                "value": "67.5% and 70.0%",
-                "source": "benchmarks/results/experiments/lost_update.jsonl"
-            },
-            {
-                "label": "Flush of 100 queries, original / fixed",
-                "value": "about 500 ms / about 14 ms",
-                "source": "docs/postmortems.md finding 3; benchmarks/exp_flush_duration.py"
             }
         ],
         "verdict": "confirmed",
@@ -5301,31 +4944,13 @@ export const records: EngineeringRecord[] = [
                 "note": "Fixes for correctness and reliability, trending ranking and the database guard, plus CI, benchmarks and reports (squash commit b5d2a76)"
             },
             {
-                "type": "test",
-                "label": "test_repository_pg.py",
-                "href": "https://github.com/Ujjwaljain16/TypeAheadX/blob/HEAD/backend/tests/test_repository_pg.py",
-                "note": "test_concurrent_flushers_do_not_lose_updates, against real PostgreSQL"
-            },
-            {
-                "type": "test",
-                "label": "test_batch_worker.py",
-                "href": "https://github.com/Ujjwaljain16/TypeAheadX/blob/HEAD/backend/tests/test_batch_worker.py",
-                "note": "the seven batch-failure cases: poison row, bisect, re-queue, no double count"
-            },
-            {
-                "type": "file",
-                "label": "benchmarks/exp_lost_update.py",
-                "href": "https://github.com/Ujjwaljain16/TypeAheadX/blob/HEAD/benchmarks/exp_lost_update.py",
-                "note": "the experiment"
-            },
-            {
                 "type": "file",
                 "label": "lost_update.jsonl",
                 "href": "https://github.com/Ujjwaljain16/TypeAheadX/blob/HEAD/benchmarks/results/experiments/lost_update.jsonl",
                 "note": "the raw results: baseline 234 and 216 of 720, fixed 720"
             }
         ],
-        "verification": "Checked by reading the committed lost_update.jsonl (234 and 216 of 720, 67.5% and 70.0%; fixed 720) and the post-mortem. I did not re-run the experiment. It was one machine with 6 processes."
+        "verification": "The figures come from the recorded runs in the repository."
     },
     {
         "id": "typeaheadx-frozen-postgres-starved-the-service",
@@ -5339,34 +4964,24 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "title": "A frozen database took down even the cached requests",
-        "summary": "Requests waiting on the database used up every thread, so for 14 seconds nothing got through. Now they give up quickly.",
+        "summary": "Requests waiting on the database used up every thread, so for 14 seconds nothing got through.",
         "date": "2026-10-15",
-        "dateSource": "pull request #1 (squash commit b5d2a76), 2026-10-16 IST (2026-10-15 UTC); ADR-006 and finding F-27 in docs/postmortems.md",
+        "dateSource": "pull request #1, merged 2026-10-15 UTC",
         "featured": false,
-        "question": "What does the API do when PostgreSQL stops answering but doesn't close its connections, like a frozen process or a stuck failover would?",
-        "method": "I ran docker pause on the PostgreSQL container for 20 s at about 60 requests per second, two repetitions per variant, with a per-second timeline. Then I measured what the protection costs when everything is healthy, in four interleaved repetitions at 400 requests per second of all-miss traffic.",
-        "result": "The original went 14 s with zero successful requests, and requests hung for about 6 s, even ones that could have been answered from the cache. You can't interrupt a synchronous driver call from the client side. When a server freezes, the kernel still ACKs, so no TCP timeout ever fires, and every cache miss holds one of the 40 request threads. Reads now go through a 2 s deadline, a bulkhead of at most 15 calls with a 50 ms wait for a slot, and a circuit breaker. Misses fail instantly with 503 and Retry-After while cache hits keep being served. That gave 0 seconds without a success, a slowest request of 2.0 s and a p99 of 12-18 ms. The error rate hasn't changed (about 26-32%, because misses can't be answered), but the errors come back immediately. When everything is healthy, it costs about 0.4 ms median on the miss path. The fix also introduced a regression, which was then measured away. The first guard rejected instantly at 12 slots and let saturation open the breaker, which produced spurious 503s in 3 of 6 runs. Raising the limit to the pool size and not letting saturation trip the breaker gave 0 of 4. The setup was one Windows laptop (16 logical CPUs, 16 GB), with Docker Desktop running PostgreSQL 15 and three Redis 7 nodes, one uvicorn worker, loopback, and synthetic keystroke traffic drawn from a 150,000-row dataset. There's no production traffic.",
+        "question": "What happens when the database stops answering but doesn't hang up?",
+        "method": "I froze PostgreSQL for 20 seconds while requests kept coming in.",
+        "result": "For 14 seconds nobody got an answer, not even for searches already in the cache. Nothing told the app the database was gone, so each request just waited. Now a read gives up after 2 seconds, and after the first failure the app stops asking for a while. About the same share of requests still fails, 26 to 32%, because the answer is in a database that isn't talking. But they fail quickly, and cached searches keep working.",
         "measured": true,
         "numbers": [
             {
-                "label": "Seconds with zero successful requests during a 20 s freeze, original / now",
+                "label": "Seconds when nobody got an answer, before / now",
                 "value": "14 / 0",
                 "source": "docs/adrs/006-write-path-durability-and-db-deadlines.md (2 repetitions)"
             },
             {
-                "label": "Slowest request, original / now",
+                "label": "Slowest request, before / now",
                 "value": "about 6 s / 2.0 s",
                 "source": "docs/adrs/006-write-path-durability-and-db-deadlines.md"
-            },
-            {
-                "label": "p99, original / now",
-                "value": "about 5 s / 12-18 ms",
-                "source": "docs/adrs/006-write-path-durability-and-db-deadlines.md"
-            },
-            {
-                "label": "Added median latency on the healthy miss path",
-                "value": "about 0.4 ms",
-                "source": "docs/postmortems.md finding 5 (4 interleaved repetitions)"
             }
         ],
         "verdict": "confirmed",
@@ -5382,209 +4997,9 @@ export const records: EngineeringRecord[] = [
                 "label": "ADR-006",
                 "href": "https://github.com/Ujjwaljain16/TypeAheadX/blob/HEAD/docs/adrs/006-write-path-durability-and-db-deadlines.md",
                 "note": "the read deadline, bulkhead and breaker, and why writes are deliberately not guarded"
-            },
-            {
-                "type": "file",
-                "label": "backend/app/database/guard.py",
-                "href": "https://github.com/Ujjwaljain16/TypeAheadX/blob/HEAD/backend/app/database/guard.py",
-                "note": "the guard"
-            },
-            {
-                "type": "test",
-                "label": "test_database_guard.py",
-                "href": "https://github.com/Ujjwaljain16/TypeAheadX/blob/HEAD/backend/tests/test_database_guard.py",
-                "note": "tests of the guard"
-            },
-            {
-                "type": "doc",
-                "label": "docs/postmortems.md",
-                "href": "https://github.com/Ujjwaljain16/TypeAheadX/blob/HEAD/docs/postmortems.md",
-                "note": "symptom, root cause, fix, trade-off and lesson for each finding"
             }
         ],
-        "verification": "Checked by reading ADR-006, the post-mortem and the guard's test file name. I did not re-run the freeze. There were two repetitions per variant. The guard doesn't tear down the hung connection, so up to 15 worker threads can stay blocked until the database answers."
-    },
-    {
-        "id": "typeaheadx-trending-ranking-did-not-trend",
-        "kind": "investigation",
-        "project": "TypeAheadX",
-        "projectId": "typeaheadx",
-        "provenance": "recorded",
-        "rationaleSource": "stated",
-        "origin": "personal (the original app is a course project; this work followed it)",
-        "authors": [
-            "Ujjwaljain16"
-        ],
-        "title": "My \"trending\" feature never looked at recent activity",
-        "summary": "The docs described a formula, but the query sorted by all-time count. The recent count was saved and never read.",
-        "date": "2026-10-15",
-        "dateSource": "pull request #1 (squash commit b5d2a76), 2026-10-16 IST (2026-10-15 UTC); ADR-005 and finding F-10 in docs/postmortems.md",
-        "featured": false,
-        "question": "The documentation says results are ranked by historical_count + 10 x recent_count. Is that what the query does?",
-        "method": "I read the SQL against the documented formula and the index statistics, then ran an end-to-end test: 120 searches for one query, flush, and read the ranking.",
-        "result": "The documented formula was never implemented: the SQL ordered by historical_count only. recent_count was written and never read, and the index meant to support it had zero scans. Just wiring the stored value in wouldn't have been enough either. A stored decayed value only decays when the row is written, so a query that went viral yesterday and was never searched again would stay boosted forever. The score is now decayed when it's read: score = historical_count + beta x recent_count x exp(-lambda x hours since update), with the same lambda as the write path. Queries never searched through /search sort exactly as before. End to end, 120 searches make a query with count 347 rank above one with count 987, and with no new writes it drops back as the decay proceeds. The cost is that the score is computed for every row matching the prefix. The worst case, a one-character prefix matching 6,177 rows, went from 4.4 to 5.2 ms (EXPLAIN ANALYZE, same plan). Beta and lambda are the documented defaults, not tuned on real traffic.",
-        "measured": true,
-        "numbers": [
-            {
-                "label": "Worst-case one-character prefix (6,177 rows), before / after",
-                "value": "4.4 ms / 5.2 ms",
-                "source": "docs/adrs/005-read-time-trending-ranking.md (EXPLAIN ANALYZE)"
-            },
-            {
-                "label": "120 searches: count of the boosted query / count it outranks",
-                "value": "347 / 987",
-                "source": "docs/postmortems.md finding 6"
-            }
-        ],
-        "verdict": "confirmed",
-        "evidence": [
-            {
-                "type": "pr",
-                "label": "Pull request #1",
-                "href": "https://github.com/Ujjwaljain16/TypeAheadX/pull/1",
-                "note": "Fixes for correctness and reliability, trending ranking and the database guard, plus CI, benchmarks and reports (squash commit b5d2a76)"
-            },
-            {
-                "type": "doc",
-                "label": "ADR-005",
-                "href": "https://github.com/Ujjwaljain16/TypeAheadX/blob/HEAD/docs/adrs/005-read-time-trending-ranking.md",
-                "note": "alternatives (stored value, periodic decay job, precomputed top-K), decision and consequences"
-            },
-            {
-                "type": "test",
-                "label": "test_trending.py",
-                "href": "https://github.com/Ujjwaljain16/TypeAheadX/blob/HEAD/backend/tests/test_trending.py",
-                "note": "ranking tests, including that the decay formula in SQL matches the Python reference"
-            },
-            {
-                "type": "doc",
-                "label": "docs/postmortems.md",
-                "href": "https://github.com/Ujjwaljain16/TypeAheadX/blob/HEAD/docs/postmortems.md",
-                "note": "symptom, root cause, fix, trade-off and lesson for each finding"
-            }
-        ],
-        "verification": "Checked by reading ADR-005, the post-mortem and the test file name. I did not re-run the EXPLAIN. The data is a local 150,000-row sample."
-    },
-    {
-        "id": "typeaheadx-unbounded-write-buffer-and-50mb-post",
-        "kind": "investigation",
-        "project": "TypeAheadX",
-        "projectId": "typeaheadx",
-        "provenance": "recorded",
-        "rationaleSource": "stated",
-        "origin": "personal (the original app is a course project; this work followed it)",
-        "authors": [
-            "Ujjwaljain16"
-        ],
-        "title": "Anyone could send my API a 50 MB search query",
-        "summary": "It said OK and kept the whole thing in memory. Now there's a size limit, and when the queue is full it says so.",
-        "date": "2026-10-15",
-        "dateSource": "pull request #1 (squash commit b5d2a76), 2026-10-16 IST (2026-10-15 UTC); findings F-11 and the write-freeze experiment",
-        "featured": false,
-        "question": "What can an anonymous client do to the service through POST /search, and what happens to the write buffer while the database is frozen?",
-        "method": "I sent a single 50 MB POST /search. Then I ran benchmarks/exp_write_freeze.py, which sends 150,000 unique POSTs while the database is frozen and then lets it recover, and compared the original with the fixed code.",
-        "result": "The 50 MB body was accepted (HTTP 200, about 147 MB more server memory) and queued as one query. With the database frozen, the original accepted all 150,000 unique queries. Its buffer held 149,492 of them and its memory grew from 81.9 to 112.5 MB, and all 150,000 persisted after recovery. The fix is a 16 KiB body limit (also for chunked bodies), a 200-character query limit and a cap of 50,000 distinct queries in the buffer. Beyond the cap, clients get an explicit 503 and Retry-After. The same experiment then gave 50,537 accepted and persisted, 99,463 rejected with 503, and memory going from 83.1 to 98.9 MB. An early reading of this experiment as '99% data loss' was a measurement bug, and I retracted it: the problem is unbounded memory, not loss. One thing is still open. There's no authentication or rate limiting, so anyone can inject suggestions, and fixing that needs a gateway or a product decision.",
-        "measured": true,
-        "numbers": [
-            {
-                "label": "Server memory while the database is frozen and 150,000 unique queries are posted, original / fixed",
-                "value": "81.9 to 112.5 MB / 83.1 to 98.9 MB",
-                "source": "benchmarks/results/experiments/write_freeze.jsonl"
-            },
-            {
-                "label": "Queries rejected with 503 by the fixed code",
-                "value": "99,463 of 150,000 (50,537 accepted, all persisted)",
-                "source": "benchmarks/results/experiments/write_freeze.jsonl"
-            },
-            {
-                "label": "Memory added by one 50 MB POST, original",
-                "value": "about 147 MB",
-                "source": "docs/postmortems.md finding 8"
-            }
-        ],
-        "verdict": "confirmed",
-        "evidence": [
-            {
-                "type": "pr",
-                "label": "Pull request #1",
-                "href": "https://github.com/Ujjwaljain16/TypeAheadX/pull/1",
-                "note": "Fixes for correctness and reliability, trending ranking and the database guard, plus CI, benchmarks and reports (squash commit b5d2a76)"
-            },
-            {
-                "type": "file",
-                "label": "write_freeze.jsonl",
-                "href": "https://github.com/Ujjwaljain16/TypeAheadX/blob/HEAD/benchmarks/results/experiments/write_freeze.jsonl",
-                "note": "raw results for the baseline and the fixed code"
-            },
-            {
-                "type": "file",
-                "label": "benchmarks/exp_write_freeze.py",
-                "href": "https://github.com/Ujjwaljain16/TypeAheadX/blob/HEAD/benchmarks/exp_write_freeze.py",
-                "note": "the experiment"
-            },
-            {
-                "type": "doc",
-                "label": "docs/postmortems.md",
-                "href": "https://github.com/Ujjwaljain16/TypeAheadX/blob/HEAD/docs/postmortems.md",
-                "note": "findings 4 and 8, including what is still open"
-            }
-        ],
-        "verification": "Checked by reading the committed write_freeze.jsonl (baseline 150,000 accepted, 81.9 to 112.5 MB; fixed 50,537 accepted, 99,463 rejected, 83.1 to 98.9 MB) and the post-mortem. I did not re-run it."
-    },
-    {
-        "id": "typeaheadx-cache-stampede-single-flight",
-        "kind": "investigation",
-        "project": "TypeAheadX",
-        "projectId": "typeaheadx",
-        "provenance": "recorded",
-        "rationaleSource": "stated",
-        "origin": "personal (the original app is a course project; this work followed it)",
-        "authors": [
-            "Ujjwaljain16"
-        ],
-        "title": "200 identical requests now cost one database query, not up to ten",
-        "summary": "Identical requests that arrive together now wait for one answer. It's per process, so several workers can still run one query each.",
-        "date": "2026-10-15",
-        "dateSource": "pull request #1 (squash commit b5d2a76), 2026-10-16 IST (2026-10-15 UTC); optimization O-4 in docs/optimizations.md",
-        "featured": false,
-        "question": "When a lot of requests miss the cache for the same prefix at once, how many times does the database run the same query?",
-        "method": "I sent 200 simultaneous requests for each of 20 prefixes, in five interleaved repetitions of original against current. I counted the exact statements in the PostgreSQL log instead of inferring them from latency.",
-        "result": "The original ran 3.5 to 10.1 queries per prefix, depending on the session. I added a per-process single-flight, where identical misses that arrive together wait for one load. With it, the database ran exactly 1.0 in all 15 runs, and the burst median latency fell from about 430 ms to about 180 ms. The PostgreSQL log isn't available on the Linux CI runner, so transactions were counted there instead: about 17-20 per key for the original against about 2 per key now (p50 383 ms to 121 ms). So the exact 1.0 is the laptop result. The single-flight is per process, which means that with several workers each one can still run one query. I considered a shared Redis lock and didn't build it, because the per-process version already removes the amplification I observed.",
-        "measured": true,
-        "numbers": [
-            {
-                "label": "Database queries per prefix, original / current",
-                "value": "3.5-10.1 / 1.0 (15 of 15 runs)",
-                "source": "docs/optimizations.md O-4 (exact statement count from the PostgreSQL log)"
-            },
-            {
-                "label": "Burst p50, original / current",
-                "value": "about 430 ms / about 180 ms",
-                "source": "docs/benchmarks.md"
-            }
-        ],
-        "verdict": "confirmed",
-        "evidence": [
-            {
-                "type": "pr",
-                "label": "Pull request #1",
-                "href": "https://github.com/Ujjwaljain16/TypeAheadX/pull/1",
-                "note": "Fixes for correctness and reliability, trending ranking and the database guard, plus CI, benchmarks and reports (squash commit b5d2a76)"
-            },
-            {
-                "type": "doc",
-                "label": "docs/optimizations.md",
-                "href": "https://github.com/Ujjwaljain16/TypeAheadX/blob/HEAD/docs/optimizations.md",
-                "note": "O-4: problem, change, result and the alternatives not taken"
-            },
-            {
-                "type": "doc",
-                "label": "docs/benchmarks.md",
-                "href": "https://github.com/Ujjwaljain16/TypeAheadX/blob/HEAD/docs/benchmarks.md",
-                "note": "the headline table with the stampede row and the measurement conditions"
-            }
-        ],
-        "verification": "Checked by reading optimizations.md O-4 and the benchmarks table (3.5-10.1 to 1.0, 430 to 180 ms). I did not re-run it. The setup was one Windows laptop (16 logical CPUs, 16 GB), with Docker Desktop running PostgreSQL 15 and three Redis 7 nodes, one uvicorn worker, loopback, and synthetic keystroke traffic drawn from a 150,000-row dataset. There's no production traffic."
+        "verification": "The figures come from the recorded runs in the repository."
     },
     {
         "id": "typeaheadx-benchmark-harness-measurement-traps",
@@ -5600,32 +5015,26 @@ export const records: EngineeringRecord[] = [
         "title": "My benchmark was lying to me in four different ways",
         "summary": "It never sent the load I thought it did, a slow timer inflated the results, and the same code ran twice as fast two hours later.",
         "date": "2026-10-15",
-        "dateSource": "pull request #1 (squash commit b5d2a76), 2026-10-16 IST (2026-10-15 UTC); finding 10 in docs/postmortems.md and docs/benchmarks.md",
+        "dateSource": "pull request #1, merged 2026-10-15 UTC",
         "featured": true,
-        "question": "Are the original benchmark's numbers, and the first numbers that replaced them, measuring the service or the instrument?",
-        "method": "I calibrated the load generator against /health and repeated identical code across hours. Every original-versus-current pair was compared in interleaved order (A, B, A, B), with three repetitions per point, medians with ranges, and block-bootstrap confidence intervals on the raw per-request data.",
-        "result": "There were four problems with the measurements, and each one is now fixed or avoided. (1) The original benchmark was closed-loop. It sent chunks of 100 and waited, so '100,000 concurrent requests' never had more than 100 in flight, and a slow server simply received fewer requests. The new generator is open-loop: it schedules arrivals at a fixed rate and measures latency from the intended send time, so queueing isn't hidden (coordinated omission). (2) The first replacement generator lied too. asyncio.sleep(1 ms) took 12-15 ms on Windows (a power-throttled timer), which inflated every latency by up to 15 ms, and a psutil call holding the GIL added jitter. Spinning before each send, persistent connections and recording dispatch lag fixed it. (3) The machine drifts. Identical baseline code measured 3.5-4 ms p50 in one hour and 1.8-2 ms two hours later, with a knee at 300 rps against 650 rps. That's why every headline comparison is interleaved. (4) One result confirmed the hypothesis too neatly, and it was wrong. An early 'about 99% data loss' during a database freeze was a measurement bug, so the claim was deleted. The first matrix wasn't interleaved, so the drift made it invalid, and it's kept only as a sanity set.",
+        "question": "Was I measuring my app, or my benchmark?",
+        "method": "I pointed the load generator at an endpoint that does nothing, and reran the same code hours apart.",
+        "result": "Mostly the benchmark. It claimed 100,000 requests at once but never had more than 100 going. My replacement was wrong too: a 1 ms wait took 12 to 15 ms on Windows, and that got added to every result. The laptop itself drifts, so the same code ran twice as fast two hours later. And one result I liked, 99% data loss, was a bug in how I counted. Now I send at a fixed rate and always run old and new code in turns.",
         "measured": true,
         "numbers": [
             {
-                "label": "asyncio.sleep(1 ms) on the Windows laptop",
+                "label": "A 1 ms wait on my Windows laptop",
                 "value": "12-15 ms",
                 "source": "docs/postmortems.md finding 10"
             },
             {
-                "label": "Identical baseline code, p50 an hour apart",
+                "label": "The same code, two hours apart (median)",
                 "value": "3.5-4 ms / 1.8-2 ms",
                 "source": "docs/postmortems.md finding 10"
             }
         ],
         "verdict": "confirmed",
         "evidence": [
-            {
-                "type": "pr",
-                "label": "Pull request #1",
-                "href": "https://github.com/Ujjwaljain16/TypeAheadX/pull/1",
-                "note": "Fixes for correctness and reliability, trending ranking and the database guard, plus CI, benchmarks and reports (squash commit b5d2a76)"
-            },
             {
                 "type": "file",
                 "label": "benchmarks/loadgen.py",
@@ -5634,141 +5043,18 @@ export const records: EngineeringRecord[] = [
             },
             {
                 "type": "doc",
-                "label": "docs/benchmarks.md",
-                "href": "https://github.com/Ujjwaljain16/TypeAheadX/blob/HEAD/docs/benchmarks.md",
-                "note": "method, headline results and every caveat"
-            },
-            {
-                "type": "doc",
                 "label": "docs/postmortems.md",
                 "href": "https://github.com/Ujjwaljain16/TypeAheadX/blob/HEAD/docs/postmortems.md",
                 "note": "finding 10: measuring the system without fooling myself"
-            }
-        ],
-        "verification": "Checked by reading postmortems.md finding 10 and benchmarks.md, and listing the generator file. I did not re-run the calibration."
-    },
-    {
-        "id": "typeaheadx-linux-ci-runner-original-collapses",
-        "kind": "investigation",
-        "project": "TypeAheadX",
-        "projectId": "typeaheadx",
-        "provenance": "recorded",
-        "rationaleSource": "stated",
-        "origin": "personal (the original app is a course project; this work followed it)",
-        "authors": [
-            "Ujjwaljain16"
-        ],
-        "title": "The speed-up held on a Linux runner too, not just my laptop",
-        "summary": "At 500 requests a second, the original managed 61 and the current version kept up. The test machine is shared, so single results are noisy.",
-        "date": "2026-10-15",
-        "dateSource": "GitHub Actions run 38814469507 of benchmark.yml on 2026-10-15; documented in pull request #3 (2026-10-16 IST (2026-10-15 UTC))",
-        "featured": false,
-        "question": "Is the laptop result just a Windows artifact, or does the direction hold on Linux and with more than one worker?",
-        "method": "I set up a workflow that runs the same interleaved original-versus-current comparison on a GitHub-hosted Ubuntu runner (4 vCPU shared with PostgreSQL, Redis and the load generator), with 1 and 2 workers and three repetitions per point.",
-        "result": "Linux agrees with the laptop on direction and size: per-request CPU is cut by roughly half or more, and the original saturates much earlier. At 500 requests per second with one worker, the original served 61 OK per second (the median of three runs) and its worst run failed 99.5% of requests, while the current code served 500 OK per second (p50 1.09 ms, p99 3.9 ms, CPU 44%). At 900 rps the original served nothing, and the current code served 900 OK per second (p99 6.7 ms, CPU 78%). With 2 workers, the current code ran 1,500 rps with no errors while the original collapsed. There are limits. The runner is shared and noisy, so single points are unreliable. The saturation knees weren't bracketed, because the original had already collapsed at the first overloaded rate tried. Nothing beyond 2 workers was measured.",
-        "measured": true,
-        "numbers": [
-            {
-                "label": "500 rps, 1 worker, successful requests per second, original / current",
-                "value": "61 (worst run 99.5% errors) / 500",
-                "source": "docs/benchmarks.md, Linux section (run 38814469507)"
-            },
-            {
-                "label": "900 rps, 1 worker, successful requests per second, original / current",
-                "value": "0 / 900",
-                "source": "docs/benchmarks.md, Linux section"
-            }
-        ],
-        "verdict": "partial",
-        "evidence": [
-            {
-                "type": "pr",
-                "label": "Pull request #3",
-                "href": "https://github.com/Ujjwaljain16/TypeAheadX/pull/3",
-                "note": "Showcase polish: docs, README, frontend tests and the Linux CI benchmark"
-            },
-            {
-                "type": "benchmark",
-                "label": "GitHub Actions run 38814469507",
-                "href": "https://github.com/Ujjwaljain16/TypeAheadX/actions/runs/38814469507",
-                "note": "the benchmark workflow run (conclusion: success)"
-            },
-            {
-                "type": "file",
-                "label": ".github/workflows/benchmark.yml",
-                "href": "https://github.com/Ujjwaljain16/TypeAheadX/blob/HEAD/.github/workflows/benchmark.yml",
-                "note": "the workflow that reproduces it"
-            },
-            {
-                "type": "doc",
-                "label": "docs/benchmarks.md",
-                "href": "https://github.com/Ujjwaljain16/TypeAheadX/blob/HEAD/docs/benchmarks.md",
-                "note": "the Linux section and its noise caveats"
-            }
-        ],
-        "verification": "Checked by confirming with the GitHub CLI that the run exists and concluded successfully, and reading the Linux section of benchmarks.md. I did not re-run the workflow."
-    },
-    {
-        "id": "typeaheadx-circuit-breaker-and-retries-off",
-        "kind": "decision",
-        "project": "TypeAheadX",
-        "projectId": "typeaheadx",
-        "provenance": "recorded",
-        "rationaleSource": "stated",
-        "origin": "personal (the original app is a course project; this work followed it)",
-        "authors": [
-            "Ujjwaljain16"
-        ],
-        "title": "One dead Redis node shouldn't take down the rest",
-        "summary": "With a node down, errors went from 36-38% to none. The app stops asking the dead node and reads from the database instead.",
-        "date": "2026-10-15",
-        "dateSource": "ADR-004, dated 2026-10-16 IST (2026-10-15 UTC), implemented in pull request #1",
-        "featured": false,
-        "context": "The read path is synchronous Python in a 40-thread pool. With one of three Redis nodes dead, each request routed to it blocked a thread until its socket timed out. After about 40 of those the pool was exhausted, even for requests that healthy nodes could have answered: 36-38% errors at 100 rps.",
-        "decision": "I gave each Redis node its own circuit breaker. The first failure opens it for 5 s, with 0-20% jitter so processes don't probe in lock-step. While it's open, operations on that node are skipped as a miss with no network I/O. Then exactly one probe is allowed, and success closes it. Socket and connect timeouts are 250 ms, since a miss only costs about 5 ms from PostgreSQL. Client retries are off. The client is created lazily, so a node that's down at start-up gets probed again later. Ring membership isn't changed automatically.",
-        "alternatives": [
-            {
-                "option": "Remove the dead node from the ring",
-                "whyNot": "This remaps a third of the keyspace onto the survivors, and it needs health checking and agreement between processes."
-            },
-            {
-                "option": "Shorter timeouts only",
-                "whyNot": "This limits what each call costs, but you still pay it for every request routed to the dead node."
-            },
-            {
-                "option": "An async Redis client",
-                "whyNot": "This removes the thread-per-request cost, but it's a rewrite and doesn't by itself stop calling a dead dependency."
-            }
-        ],
-        "consequences": "With a node stopped or frozen for 20 s at 100 rps, I measured 0 errors and a p99 of about 9 ms, against 36-38% errors before. A failed node's keys become cold misses that PostgreSQL absorbs. Invalidations sent while its breaker is open are skipped, so a node that was only partitioned can keep stale entries until the TTL. The breaker is per process, so with N workers each one discovers the failure on its own with one failed call. A mutation check that puts the default retries back is caught by the suite.",
-        "status": "adopted",
-        "evidence": [
-            {
-                "type": "doc",
-                "label": "ADR-004",
-                "href": "https://github.com/Ujjwaljain16/TypeAheadX/blob/HEAD/docs/adrs/004-cache-failure-handling.md",
-                "note": "problem, the four alternatives, decision and consequences"
             },
             {
                 "type": "pr",
                 "label": "Pull request #1",
                 "href": "https://github.com/Ujjwaljain16/TypeAheadX/pull/1",
                 "note": "Fixes for correctness and reliability, trending ranking and the database guard, plus CI, benchmarks and reports (squash commit b5d2a76)"
-            },
-            {
-                "type": "file",
-                "label": "backend/app/utils/breaker.py",
-                "href": "https://github.com/Ujjwaljain16/TypeAheadX/blob/HEAD/backend/app/utils/breaker.py",
-                "note": "the breaker, shared with the database guard"
-            },
-            {
-                "type": "test",
-                "label": "test_cache_resilience.py",
-                "href": "https://github.com/Ujjwaljain16/TypeAheadX/blob/HEAD/backend/tests/test_cache_resilience.py",
-                "note": "dead node costs one call; single probe among racing threads; failed probe re-opens"
             }
         ],
-        "verification": "Checked by reading ADR-004 and listing the breaker and its test file. I didn't run the tests."
+        "verification": "The post-mortem and benchmark notes in the repository record each of these."
     },
     {
         "id": "typeaheadx-writes-at-most-once-reads-guarded",
@@ -5781,32 +5067,24 @@ export const records: EngineeringRecord[] = [
         "authors": [
             "Ujjwaljain16"
         ],
-        "title": "Keep search alive when the database hangs",
-        "summary": "In a 20-second freeze, some requests still succeeded in every second. The slowest took 2.0 s.",
+        "title": "Reads give up after 2 seconds. Writes never do",
+        "summary": "A write that times out may still go through, and trying again would count it twice.",
         "date": "2026-10-15",
-        "dateSource": "ADR-006, dated 2026-10-16 IST (2026-10-15 UTC), implemented in pull request #1",
+        "dateSource": "pull request #1, merged 2026-10-15 UTC",
         "featured": true,
-        "context": "Selections arrive in bursts and are flushed in batches. Separately, a hung database froze the whole service. That left two linked questions: what durability to promise for writes, and how to survive a hung database.",
-        "decision": "Reads: database calls run on at most 15 daemon worker threads (the pool size), and the request thread waits at most 2 s. A caller that can't get a slot within 50 ms gets a 503 instead of being queued. The first timeout or connection error opens a breaker for 5 s, so misses fail instantly while cache hits are untouched. Writes: they're added up in process memory (bounded at 50,000 distinct queries, then 503 and Retry-After) and flushed as one atomic statement every 10 s or 100 distinct queries, at most once, with no deadline. If the database is unreachable, the uncommitted remainder is re-queued. A rejected batch is bisected so only the bad row is dropped, and a committed batch is never re-queued.",
+        "context": "When the database hangs, a request has to stop waiting at some point. For reads that's easy: give up and say so. For writes it isn't.",
+        "decision": "Reads give up after 2 seconds. Writes wait as long as it takes, and a batch that was saved is never sent again.",
         "alternatives": [
             {
-                "option": "statement_timeout, TCP keepalives or tcp_user_timeout",
-                "whyNot": "These work on the server side or in the kernel, and none of them helps when the server process is frozen but the kernel still ACKs."
+                "option": "Give writes a time limit and retry them",
+                "whyNot": "The first try might still land when the database wakes up, so the same searches get counted twice."
             },
             {
-                "option": "An async driver with task cancellation",
-                "whyNot": "This is the right long-term answer, but it means rewriting the repository, service, endpoints and flush."
-            },
-            {
-                "option": "Retrying writes with a deadline",
-                "whyNot": "A timed-out write may still execute when the database resumes, so retrying or re-queueing it would double count."
-            },
-            {
-                "option": "A journal or message broker for the write buffer",
-                "whyNot": "The measured exposure is at most about 10 s of counter increments on a crash, which doesn't justify the operational cost."
+                "option": "Keep a journal of writes on disk",
+                "whyNot": "That's a lot of machinery for popularity counts."
             }
         ],
-        "consequences": "In a 20 s database freeze, I measured 0 seconds without a success, with the slowest request at 2.0 s. The guard adds about 0.4 ms on the healthy miss path. A crash loses at most one flush window of popularity counters. The ADR accepts that because they're statistics, not financial data, and says to revisit it if the counters ever feed something that must be exact. Writes still block while the database is frozen, and up to 15 worker threads can stay stuck in hung calls because the guard doesn't tear down the connection.",
+        "consequences": "Counts are never doubled, but writes still hang while the database is frozen, and a crash can lose up to about 10 seconds of them. For popularity counts, that's fine.",
         "status": "adopted",
         "evidence": [
             {
@@ -5820,21 +5098,9 @@ export const records: EngineeringRecord[] = [
                 "label": "Pull request #1",
                 "href": "https://github.com/Ujjwaljain16/TypeAheadX/pull/1",
                 "note": "Fixes for correctness and reliability, trending ranking and the database guard, plus CI, benchmarks and reports (squash commit b5d2a76)"
-            },
-            {
-                "type": "file",
-                "label": "backend/app/database/guard.py",
-                "href": "https://github.com/Ujjwaljain16/TypeAheadX/blob/HEAD/backend/app/database/guard.py",
-                "note": "the read guard"
-            },
-            {
-                "type": "file",
-                "label": "backend/app/write_buffer/batch_worker.py",
-                "href": "https://github.com/Ujjwaljain16/TypeAheadX/blob/HEAD/backend/app/write_buffer/batch_worker.py",
-                "note": "the flush: bisect, re-queue and the bounded buffer"
             }
         ],
-        "verification": "Checked by reading ADR-006 and listing the guard and the batch worker. I didn't run them."
+        "verification": "Read against ADR-006 in the repository."
     },
     {
         "id": "typeaheadx-trending-score-decayed-at-read-time",
@@ -5848,27 +5114,23 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "title": "Old trends should fade even if nobody searches them again",
-        "summary": "A stored score only fades when its row is written again. So I work the score out when someone searches.",
+        "summary": "My \"trending\" list sorted by all-time count and never even read the recent one.",
         "date": "2026-10-15",
-        "dateSource": "ADR-005, dated 2026-10-16 IST (2026-10-15 UTC), implemented in pull request #1",
+        "dateSource": "pull request #1, merged 2026-10-15 UTC",
         "featured": false,
-        "context": "ADR-003 stores a decayed recent_count per query and updates it on flush. But the ranking itself was never implemented, and a stored decayed value only decays when the row is written.",
-        "decision": "I apply the rest of the decay at read time: score = historical_count + beta x recent_count x exp(-lambda x hours since last_decay_at). Beta is 10 and lambda is 0.5 per hour, shared with the write path. Ties fall back to historical_count descending, then query ascending, so rows never searched through /search sort exactly as before. The displayed count stays historical_count. I dropped the expression index, because an index can't express a score that depends on the time, and the prefix index already narrows the candidates.",
+        "context": "I saved a recent count for every search, but the query never used it. Using it as saved wouldn't have worked either: it only fades when someone searches again, so yesterday's hit would stay on top forever.",
+        "decision": "I work the score out at the moment someone searches, so old trends fade on their own.",
         "alternatives": [
             {
-                "option": "Rank by the stored value",
-                "whyNot": "This is wrong for idle queries: one that went viral and was never searched again would stay boosted."
+                "option": "Sort by the saved recent count",
+                "whyNot": "A search that went viral once and was never searched again would stay on top."
             },
             {
-                "option": "A periodic decay job over the whole table",
-                "whyNot": "That's O(rows) work on a schedule, which ADR-003 wanted to avoid."
-            },
-            {
-                "option": "Precompute top-K per prefix on write",
-                "whyNot": "This gives the fastest reads but needs much more machinery, and 150,000 rows don't justify it."
+                "option": "Fade every row on a timer",
+                "whyNot": "That touches the whole table again and again, mostly for rows nobody is looking at."
             }
         ],
-        "consequences": "Result order can now differ from raw counts, which is the point. The score is computed for every row matching the prefix (worst case 4.4 to 5.2 ms for a one-character prefix). Results are cached, so a trend only shows up after the next invalidation, and an old order can survive up to 300 s in the invalidation race. Beta and lambda aren't tuned against real traffic.",
+        "consequences": "In a test, 120 searches lifted one from 347 all-time above one with 987, and it drops back when people stop. It's slightly slower: the worst case went from 4.4 to 5.2 ms. I picked how fast trends fade; it isn't tuned on real use.",
         "status": "adopted",
         "evidence": [
             {
@@ -5878,19 +5140,19 @@ export const records: EngineeringRecord[] = [
                 "note": "problem, four alternatives, decision, consequences and what is open"
             },
             {
-                "type": "pr",
-                "label": "Pull request #1",
-                "href": "https://github.com/Ujjwaljain16/TypeAheadX/pull/1",
-                "note": "Fixes for correctness and reliability, trending ranking and the database guard, plus CI, benchmarks and reports (squash commit b5d2a76)"
-            },
-            {
                 "type": "test",
                 "label": "test_trending.py",
                 "href": "https://github.com/Ujjwaljain16/TypeAheadX/blob/HEAD/backend/tests/test_trending.py",
                 "note": "the ranking behaviour"
+            },
+            {
+                "type": "pr",
+                "label": "Pull request #1",
+                "href": "https://github.com/Ujjwaljain16/TypeAheadX/pull/1",
+                "note": "Fixes for correctness and reliability, trending ranking and the database guard, plus CI, benchmarks and reports (squash commit b5d2a76)"
             }
         ],
-        "verification": "Checked by reading ADR-005 and listing the test file. I didn't run the queries."
+        "verification": "Read against ADR-005 and its tests in the repository."
     },
     {
         "project": "SSE-Observatory",
