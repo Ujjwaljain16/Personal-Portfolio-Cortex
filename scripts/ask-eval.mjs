@@ -62,8 +62,8 @@ const CASES = [
         ],
     },
     {
-        name: "FlashFlow: classifier and its audit finding",
-        q: "What is FlashFlow, and what did its audit find?",
+        name: "FlashFlow and its limits",
+        q: "What is FlashFlow, and what are its limits?",
         checks: [
             ["describes routing policies or the classifier", has(/(routing|classif)/i)],
             ["mentions that thresholds were tuned on the outcomes they reproduce", has(/(tuned|calibrat|fitted|same (six|outcomes)|held[- ]out)/i)],

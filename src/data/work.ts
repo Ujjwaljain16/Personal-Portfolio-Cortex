@@ -205,7 +205,7 @@ export const archive: Record<string, { line: string; result?: [value: string, co
     agentbrake: { line: "Checks every tool call an AI agent makes before it goes through." },
     vaulttabs: { line: "Open tabs on all your devices, with end-to-end encryption." },
     recoveryos: { line: "Recovers failed payments. AI advises, fixed rules decide.", result: ["₹73,182", "more than the baseline, per 10,000 simulated payments"] },
-    flashflow: { line: "Replays routing policies on identical traffic to see which collapse.", result: ["10 / 10 seeds", "round-robin beat a load-aware policy at 8 targets"] },
+    flashflow: { line: "Gives six routing policies the same traffic to see which ones fall over, and why.", result: ["10 / 10 runs", "round-robin beat a smarter policy on eight busy servers"] },
     spentsmart: { line: "A UPI expense tracker that keeps its data on your phone.", result: ["85–95%", "of unseen phrases read fully right, self-measured"] },
     "ecommerce-backend": { line: "Six Go services that keep orders, stock and payments consistent.", result: ["0 errors at ~1,800 req/s", "one 30-second run on one laptop"] },
 };

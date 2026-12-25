@@ -80,14 +80,12 @@ export const diagrams: Record<string, Diagram> = {
         ],
     },
     flashflow: {
-        caption: "Everything outside the policy is held fixed, so a difference between two runs can only come from the policy.",
+        caption: "Only the policy changes, so any difference comes from the policy.",
         steps: [
-            { title: "Seeded scenario", detail: "The same traffic, topology, failures and seed for every policy." },
-            { title: "Six routing policies", detail: "Each makes its own decisions in a virtual-time engine, or in a real net/http engine over a simulated link." },
-            { title: "Event log", detail: "Dispatch and completion events." },
-            { title: "Backlog reconstruction", detail: "Per-target queue depth rebuilt from the events." },
-            { title: "Classifier", detail: "STABLE, ACUTE, CHRONIC or RECOVERY_LIMITED, from concentration and committed work." },
-            { title: "Report", detail: "Explanation, stress map and dashboard." },
+            { title: "Same traffic", detail: "Same servers and failures too, for every policy." },
+            { title: "Six policies", detail: "Each decides where every request goes." },
+            { title: "Replay", detail: "Rebuilds the line at each server, moment by moment." },
+            { title: "Explanation", detail: "Which server filled up, when, and why." },
         ],
     },
     agentbrake: {

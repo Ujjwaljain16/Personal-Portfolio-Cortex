@@ -36,8 +36,8 @@ export const changes: Record<string, Change> = {
     },
     flashflow: {
         decision:
-            "I had concluded that policies which watch the load beat ones that don't. Then I tried eight servers. EWMA watches how fast each server answers, and plain round-robin beat it every time, so I dropped the claim.",
-        context: "Ten simulated runs with different traffic. Adaptive also watches the load and did well, so the problem is EWMA, not watching the load.",
+            "I thought policies that watch the servers always beat ones that don't. Then I tried eight busy servers. EWMA watches how fast each one answers, and plain round-robin beat it in all ten runs, so I dropped the claim.",
+        context: "Simulated, with the servers close to full. At light load EWMA wins. Adaptive did well here, but badly in a sudden spike.",
         href: "/investigations#load-blind-vs-load-aware-falsified",
     },
     spentsmart: {

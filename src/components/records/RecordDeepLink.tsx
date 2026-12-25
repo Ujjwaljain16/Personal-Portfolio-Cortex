@@ -15,7 +15,10 @@ export function RecordDeepLink({ id }: { id: string }) {
             if (!article || !details) return;
             details.open = true;
             // It may sit inside the folded archive.
-            article.closest<HTMLDetailsElement>("details")?.setAttribute("open", "");
+            const fold = article.closest<HTMLDetailsElement>("details");
+            fold?.setAttribute("open", "");
+            // Scrolling while the fold is still sliding open leaves the page at the footer.
+            fold?.getAnimations?.({ subtree: true }).forEach((a) => a.finish());
             article.scrollIntoView({ block: "start" });
         }
         openIfLinked();

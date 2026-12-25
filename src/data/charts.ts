@@ -69,24 +69,6 @@ export const charts: Record<string, Chart[]> = {
             source: "Ratios computed from the millisecond figures of the four ablation runs listed in the numbers above",
         },
     ],
-    "classifier-thresholds-calibrated-to-six": [
-        {
-            kind: "bars",
-            title: "P99 latency and failure label for six routing policies",
-            caption: "One scenario: 5 targets, capacity 1, a flash-crowd workload, seeds 17000-17002. Lower is better, and the label is what the classifier says.",
-            unit: "s",
-            max: 5,
-            rows: [
-                { label: "Weighted round-robin", value: 1.21, display: "1.21 s", tag: "ACUTE_COLLAPSE · committed work 163", tone: "bad" },
-                { label: "Least connections", value: 2.49, display: "2.49 s", tag: "STABLE · committed work 8", tone: "good" },
-                { label: "Power of two choices", value: 2.68, display: "2.68 s", tag: "STABLE · committed work 4", tone: "good" },
-                { label: "Adaptive", value: 2.88, display: "2.88 s", tag: "ACUTE_COLLAPSE · committed work 71", tone: "bad" },
-                { label: "Round-robin", value: 3.76, display: "3.76 s", tag: "CHRONIC_COLLAPSE · committed work 4", tone: "warn" },
-                { label: "EWMA", value: 4.4, display: "4.40 s", tag: "ACUTE_COLLAPSE · committed work 97", tone: "bad" },
-            ],
-            source: "P99 read from the dashboard's Compare tab; labels and committed work re-run from the report command in a clone",
-        },
-    ],
     "spentsmart-apk-size-across-releases": [
         {
             kind: "bars",

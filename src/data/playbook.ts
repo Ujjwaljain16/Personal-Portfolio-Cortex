@@ -25,7 +25,7 @@ export const playbook: Principle[] = [
     {
         title: "I don't trust good news straight away",
         detail: "When something suddenly looks better, I find out why first. Once it was just duplicated data.",
-        recordIds: ["lightgbm-lift-was-duplicate-rows", "classifier-thresholds-calibrated-to-six"],
+        recordIds: ["lightgbm-lift-was-duplicate-rows", "contention-model-reverses-ewma-win"],
     },
     {
         title: "I test on the real thing",
