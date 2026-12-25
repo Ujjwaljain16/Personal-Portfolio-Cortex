@@ -30,7 +30,7 @@ const cases: { about: string; questions: string[]; facts: RegExp[] }[] = [
     {
         about: "Firebreak's team of agents",
         questions: ["Was the multi-agent team in Firebreak better than a single agent?", "firebreak how accurate is it really"],
-        facts: [/86k before, 8\.7k after\. 90% fewer tokens for the same score/, /one agent and the team each got 8 right/, /the team got 4 and one agent got 1/],
+        facts: [/86k before, 8\.7k after\. 90% fewer tokens/, /one agent and the team each got 8 right/, /the team got 4 and one agent got 1/],
     },
     {
         about: "Warrant's wrong claims",

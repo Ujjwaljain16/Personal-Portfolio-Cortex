@@ -109,6 +109,7 @@ main { overflow-wrap: break-word; }
 .hero-ask { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 24px; margin-top: 12px; color: var(--text-secondary); }
 .hero-ask b { color: var(--text-primary); font-weight: 600; }
 .hero-ask .text-link { color: var(--text-primary); }
+.oss + .bands { margin-top: clamp(88px, 11vw, 180px); }
 .bands-key { align-items: center; padding: 0 var(--gutter) 8px; font-size: 16px; color: var(--text-secondary); }
 .bands-key h2 { font-size: 17px; font-weight: 600; color: var(--text-primary); }
 .bands-key .split-body { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 24px; }
@@ -141,6 +142,7 @@ main { overflow-wrap: break-word; }
 .band-name { font-size: clamp(21px, 1.95vw, 34px); font-weight: 600; letter-spacing: -0.035em; line-height: 1; white-space: nowrap; }
 .band-what { line-height: 1.25; }
 .band-what { position: relative; }
+.band-is { display: block; font-weight: 600; }
 /* Out of the flow until it shows, so a long one never moves the line above it. */
 .band-cut { position: absolute; top: 100%; left: 0; font-weight: 600; white-space: nowrap; opacity: 0; transition: opacity var(--transition-base); }
 .case-band .band-cut { position: static; }
@@ -653,6 +655,7 @@ html.dark .stage { background: #0F100E; }
   .bands-key .split-body { gap: 6px 24px; }
 
   .band-face { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto; align-content: center; row-gap: 6px; column-gap: 14px; min-height: 100px; padding-right: calc(var(--gutter) + 30px); }
+  .work-item .band-face { padding-block: 16px; }
   .case-band .band-face { min-height: 112px; padding-right: var(--gutter); }
   .band-name { font-size: clamp(19px, 5.4vw, 28px); align-self: end; }
   .band-what { grid-area: 2 / 1; align-self: start; font-size: 15px; }
@@ -716,6 +719,7 @@ html.dark .stage { background: #0F100E; }
   .about-body { display: flex; flex-direction: column-reverse; }
 
   .chapters { position: static; flex-direction: column; align-items: flex-start; gap: 0; padding-block: 18px 12px; }
+  .chapters p { width: auto; }
   .chapters a { min-height: 40px; text-decoration: underline 1px var(--border-hover); text-underline-offset: 0.3em; }
   .chapters [aria-current] { box-shadow: none; }
   .project-page :is(section, figure)[id] { scroll-margin-top: 0; }

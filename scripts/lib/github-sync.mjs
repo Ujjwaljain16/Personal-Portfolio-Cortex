@@ -4,9 +4,7 @@
 //  - Which pull requests count as open-source contributions: authored by the owner, public, in a repository the
 //    owner does not own, and in a project with at least MIN_STARS stars. The star floor keeps course and team
 //    repositories out without anyone having to remember to exclude them; DENY_REPOS is the explicit second lock.
-//  - What the site says about each one: only the pull request's own title and its own description. Nothing is
-//    summarised by a model, so there is nothing to hallucinate. A hand-written summary in src/data/openSource.ts
-//    always wins over the extracted one.
+//  - What the site says about each one: only its title. Descriptions are written by hand in src/data/openSource.ts.
 
 export const OWNER = "Ujjwaljain16";
 /** Contributions to projects with fewer stars than this are not listed. */
@@ -50,53 +48,11 @@ export function projectName(nameWithOwner) {
         .join(" ");
 }
 
-// Lines that are template scaffolding or bookkeeping rather than a description.
-const SKIP_LINE = [
-    /^(fixes|closes|resolves|related to|refs?|see)\b.*#\d+\.?$/i,
-    /^\/[a-z-]+/, // prow commands such as /kind bug
-    /^what type of pr/i,
-    /^(which issue|special notes|does this pr|release note|checklist|before|after|testing|test plan|how was this)/i,
-    /^[-*]\s*\[[ xX]\]/,
-    /^<!--/,
-    /^(none|n\/a)\.?$/i,
-];
-// A heading that says the description starts on the next line.
-const MARKER = /^(what this pr does.*|description|summary|overview|what changed\??|purpose|why\??)\s*:?\s*$/i;
-// Personal details that belong to coursework or team repositories; a body with any of these is never used.
-const PRIVATE = [/[\w.+-]+@[\w-]+\.[\w.]+/, /\broll\s*(no|number)\b/i, /\bteam name\b/i];
-
-/** First real paragraph of a pull request description, trimmed to about two sentences; "" when there is none. */
-export function summaryFromBody(body) {
-    if (!body || PRIVATE.some((re) => re.test(body))) return "";
-    const lines = body
-        .replace(/\r/g, "")
-        .split("\n")
-        .map((l) => l.trim());
-    const marker = lines.findIndex((l) => MARKER.test(l));
-    const candidates = lines.slice(marker >= 0 ? marker + 1 : 0).filter((l) => l && !SKIP_LINE.some((re) => re.test(l)) && !MARKER.test(l));
-    const first = candidates.find((l) => l.length >= 40);
-    if (!first) return "";
-    let text = first.replace(/\s+/g, " ");
-    if (text.length > 300) {
-        const sentence = text.slice(0, 300).match(/^[\s\S]*[.!?](?=\s)/);
-        text = sentence && sentence[0].length > 80 ? sentence[0] : `${text.slice(0, 280).replace(/\s+\S*$/, "")}…`;
-    }
-    if (/^[a-z]+$/.test(text.split(/\s/)[0])) text = text[0].toUpperCase() + text.slice(1);
-    return text;
-}
-
 const DAY = 86_400_000;
 const date = (iso) => iso.slice(0, 10);
-// For text people read ("Oct 15, 2026"), the same format as the rest of the site, in UTC so a timestamp never shifts a day.
-const DATE_FORMAT = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
-const readableDate = (iso) => DATE_FORMAT.format(new Date(iso));
 
 function reviewNote(pr) {
-    const decision = { APPROVED: "Approved, waiting to merge.", CHANGES_REQUESTED: "Changes requested." }[pr.reviewDecision];
-    const opened = readableDate(pr.createdAt);
-    const active = readableDate(pr.updatedAt);
-    const when = opened === active ? `Opened ${opened}.` : `Opened ${opened}, last activity ${active}.`;
-    return `${when} ${decision ?? "Waiting for review."}`;
+    return pr.reviewDecision === "APPROVED" ? "Approved, waiting to merge" : "In review";
 }
 
 /**
@@ -120,7 +76,7 @@ export function normalize(nodes, now = new Date()) {
             url: n.url,
         };
         if (n.state === "MERGED" && n.mergedAt) {
-            merged.push({ ...base, merged: date(n.mergedAt), summary: summaryFromBody(n.bodyText) });
+            merged.push({ ...base, merged: date(n.mergedAt) });
         } else if (n.state === "OPEN" && !n.isDraft && now - new Date(n.updatedAt) <= OPEN_FRESH_DAYS * DAY) {
             open.push({ ...base, note: reviewNote(n) });
         }

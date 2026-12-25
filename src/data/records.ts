@@ -214,10 +214,10 @@ export const records: EngineeringRecord[] = [
         "id": "superset-deprecated-permissions-explicit-delete-vs-rename",
         "kind": "decision",
         "project": "Apache Superset",
-        "title": "Superset: remove dead permissions without giving anyone new access",
-        "summary": "Review caught two names in my lists that didn't exist, so those lines did nothing. I re-checked all 25 candidates, and 19 turned out to have a live successor.",
+        "title": "Remove dead permissions without giving anyone new access",
+        "summary": "39 leftovers cleaned up: 29 moved to their replacement, 10 deleted.",
         "date": "2026-09-23",
-        "dateSource": "PR #44142 merged (merge commit 350dd0d)",
+        "dateSource": "PR #44142 merged (2026-09-23)",
         "provenance": "recorded",
         "rationaleSource": "stated",
         "origin": "open-source",
@@ -225,66 +225,40 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "context": "Issue #33272 (opened 2025-04-29) showed that installs upgraded from 1.5.x hang on to many permissions a fresh install doesn't have, such as `can select star on Superset`. Going from 1.5.2 to 5.0.0-RC2 left 286-291 permissions, against 160 on a fresh install. `clean_perms` doesn't help, because it only deletes PermissionView rows with NULL foreign keys. Maintainer rusackas pointed out on the issue that the hard part is not deleting a permission some custom role still needs. Sweeping by name isn't safe either: the per-object database_access/datasource_access/schema_access/catalog_access permissions share their names across many view menus.",
-        "decision": "I wrote two Alembic migrations that name exact (view_menu, permission) pairs on the `Superset` view menu. One deletes permissions that have no proportionate successor (`PVM_LIST`, 10 entries in the merged file). It uses a new `delete_pvms()` helper in superset/migrations/shared/security_converge.py, which unassigns each PVM from its roles and reuses `_delete_old_permissions()` so removal is orphan-safe. The other maps old permissions to verified live successors (`PVM_MAP`, 29 entries) with the existing `migrate_roles()`, so roles keep their access. I only rename when the successor is proportionate. Four dead permissions (`can_testconn`, `can_sqllab_viz`, `can_import_dashboards`, `can_add_slices`) had only a write-level grant as successor, so they're deleted instead. The one write-level rename left is `can_copy_dash` to `Dashboard.can_write`, and the migration argues why that's the same action. Downgrades are documented no-ops.",
+        "context": "When Superset dropped a feature, its permission stayed in the database. One upgraded install had about 290 permissions, where a fresh one has 160.",
+        "decision": "List each dead permission by name. If its replacement does the same job, move roles to it. If the replacement allows much more, delete the old one instead.",
         "alternatives": [
             {
-                "option": "Delete everything not in an allow-list of current permissions, or sweep by permission name",
-                "whyNot": "As the PR says, this can't tell a dead permission from one that's just 'not used by a built-in role', and names like database_access are reused across many view menus. With explicit (view, permission) pairs, the object-level permissions can't be reached at all."
-            },
-            {
-                "option": "Extend `migrate_roles()` to handle deletion with no successor",
-                "whyNot": "I read the code and confirmed that an empty replacement tuple is silently never processed, and gabotorresruiz reproduced it. So I added a small `delete_pvms()` helper and left `migrate_roles`, `clean_perms` and FAB's `security_cleanup` alone."
-            },
-            {
-                "option": "Rename every deprecated permission to the successor named in `@deprecated(new_target=...)` (where my PR stood for a while: delete list down to 6, rename list up to 34)",
-                "whyNot": "gabotorresruiz showed that a role holding only the dead `can_testconn` would come out of the migration holding `Database.can_write` (create/edit/delete connections). After that thread, `can_testconn`, `can_sqllab_viz`, `can_import_dashboards` and `can_add_slices` went back to deletion."
+                "option": "Delete everything that isn't on a list of current permissions",
+                "whyNot": "It could remove one that a custom role still needs."
             }
         ],
-        "consequences": "Review changed the data in these lists quite a bit. First, rebenitez1802 found that the delete list named `can_test_conn` when the real permission is `can_testconn`, and that the rename `can_get_or_create_table` targeted a name that never existed (the real one is `can_sqllab_table_viz`). Both silently did nothing. I then re-checked all 25 deletion candidates and reported that 19 had a live successor. gabotorresruiz showed that a role holding only the dead `can_testconn` would gain `Database.can_write`, so four write-level renames went back to deletion. He also showed that nothing pinned the policy: adding that rename back left 161 tests green. I added `test_can_copy_dash_is_the_only_write_level_rename` for that. Three no-op Alembic merge migrations (2026-09-16, 09-17, 09-23) resolved head splits from master, and UPDATING.md documents the split. The lists only cover permissions that were verified one by one. +1152/-2 lines, 11 files. Merged 2026-09-23. No stable release has shipped since then (7.0.0 was still a release candidate on 24 Dec 2026).",
+        "consequences": "My first list was wrong. After a reviewer caught two names that didn't exist, I rechecked all 25 I'd planned to delete, and 19 had a replacement. Another reviewer showed that one of my renames would have let a role edit database connections, so four went back to being deleted. A role that relied on a deleted permission has to be given the new one by hand.",
         "status": "adopted",
         "evidence": [
             {
                 "type": "pr",
-                "label": "apache/superset/pull/44142",
+                "label": "superset #44142",
                 "href": "https://github.com/apache/superset/pull/44142",
-                "note": "Description, review threads and 4 approvals (gabotorresruiz twice, rebenitez1802, rusackas); merged by rusackas; merge commit 350dd0d60ece9f1aff08d3b89b16c89aa4c1fe8a."
+                "note": "the change and its review"
             },
             {
                 "type": "issue",
-                "label": "apache/superset/issues/33272",
+                "label": "superset #33272",
                 "href": "https://github.com/apache/superset/issues/33272",
-                "note": "'Deprecated permissions are not deleted after upgrade' with permission counts per upgrade path (1.5.2 to 5.0.0-RC2 leaves 286-291 permissions vs 160 on a fresh install); opened 2025-04-29."
-            },
-            {
-                "type": "file",
-                "label": "2026-09-10_00-00_1f5f4fb8bfc1_delete_deprecated_permissions_33272.py@350dd0d",
-                "href": "https://github.com/apache/superset/blob/350dd0d/superset/migrations/versions/2026-09-10_00-00_1f5f4fb8bfc1_delete_deprecated_permissions_33272.py",
-                "note": "PVM_LIST of 10 `Superset` PVMs and the comment block giving removal evidence and why the four write-level successors were not used."
-            },
-            {
-                "type": "file",
-                "label": "security_converge.py@350dd0d",
-                "href": "https://github.com/apache/superset/blob/350dd0d/superset/migrations/shared/security_converge.py",
-                "note": "`delete_pvms()` with the comment that an empty pvm_map is deliberate for `_delete_old_permissions`."
-            },
-            {
-                "type": "commit",
-                "label": "350dd0d",
-                "href": "https://github.com/apache/superset/commit/350dd0d",
-                "note": "Squash merge `fix(security): delete deprecated permissions left over after upgrades (#44142)`, 2026-09-23 (GitHub API)."
+                "note": "the report, with permission counts after each upgrade"
             }
         ],
-        "verification": "Checked by reading the PR body, all review, inline and issue comments, the diff (11 files), and the merged rename migration at 350dd0d, where PVM_MAP has 29 keys. PVM_LIST has 10 entries in the delete migration diff. The 25/19/6/34 figures are my own statements in the 2026-09-15 comment. The sqlite/Postgres upgrade runs are results the reviewers reported, and they weren't re-run."
+        "verification": "Checked against the merged pull request and its review."
     },
     {
         "id": "superset-catalog-self-reference-fail-closed",
         "kind": "decision",
         "project": "Apache Superset",
-        "title": "Superset: let queries name their own database without being denied",
-        "summary": "A query that names its own database now passes. A different database, or the right name in the wrong case, still fails.",
+        "title": "Only skip the check when I can prove it's the same database",
+        "summary": "SQL Server users were refused for naming the database they were already in.",
         "date": "2026-09-16",
-        "dateSource": "PR #43974 merged (merge commit 187e7d4)",
+        "dateSource": "PR #43974 merged (2026-09-16)",
         "provenance": "recorded",
         "rationaleSource": "stated",
         "origin": "open-source",
@@ -292,55 +266,35 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "context": "For engines with `supports_catalog = False`, such as MSSQL, Superset stores permissions and datasets without a catalog. But T-SQL and sqlglot still parse `abcm.dbo.temp` with `abcm` as a catalog. So `raise_for_access` went looking for a permission like `[db].[abcm].[dbo]`, which can't exist, and denied a query that only restated the connection's own database (issue #31406). Any change here sits in an authorization path, so getting the comparison wrong would grant access instead of denying it.",
-        "decision": "`raise_for_access` now resolves the connection's statically configured database once per check. It sets the parsed catalog to None only when it matches that name exactly on a non-catalog engine, and uses the normalised catalog for both the catalog_perm/schema_perm check and the `SqlaTable.query_datasources_by_name` lookup. The database name comes from a new engine-spec hook I added, `get_catalog_from_engine_params`. The default in db_engine_specs/base.py reads the URL database. The MSSQL override in mssql.py follows the order the real connection string is built in: `Database=` inside `odbc_connect`, a `database` URL query parameter, the URL path database, then `connect_args[\"database\"]`. If the name can't be worked out statically, the hook returns None and the query is denied as before. The exact host/DSN-only URI from the original report is still denied, so the PR was reworded to 'partially addresses #31406'.",
+        "context": "On SQL Server, people often write database.schema.table. Superset treated the database name as an extra permission that never exists there, so it refused people who had access.",
+        "decision": "Ignore the name only when the connection's own settings show it's the same database. Anything else is refused, as before.",
         "alternatives": [
             {
-                "option": "Compare the parsed catalog only to `database.url_object.database` (the first revision of my PR)",
-                "whyNot": "rebenitez1802's CHANGES_REQUESTED review showed that for `mssql+pyodbc://SuperSet:pw@abcm` SQLAlchemy gives host='abcm' and database=None. So the fix never fired for the reporter's own connection, and the tests hid that by setting `url_object.database` on a mock."
+                "option": "Compare it with the connection's name in Superset",
+                "whyNot": "Anyone who can rename the connection could turn a refused query into an allowed one."
             },
             {
-                "option": "Fall back to `database.database_name`",
-                "whyNot": "As I said in my comment, that's the Superset connection's display name and it can be renamed independently of the real database. Using it as an authorization identity could turn a denied cross-database reference into an allowed one."
-            },
-            {
-                "option": "Resolve the login's default database by querying SQL Server",
-                "whyNot": "That puts live I/O in the authorization path. I scoped it out, and gabotorresruiz agreed live resolution has no place there."
-            },
-            {
-                "option": "Compare the qualifier and the database name case-insensitively (raised by a Bito bot review suggestion)",
-                "whyNot": "Case sensitivity depends on the engine's configurable collation. A false negative just falls back to today's denial, while a wrong case-fold would merge two distinct databases. I kept the comparison exact and gabotorresruiz agreed. rebenitez1802 called the remaining false negative defensible if the PR was scoped honestly."
+                "option": "Ask the server which database it is",
+                "whyNot": "That puts a live query inside a permission check."
             }
         ],
-        "consequences": "Queries that name their own database now pass for the path, `database` query-parameter, odbc_connect and connect_args forms. A genuinely different database, or the right name in the wrong case, still fails. Review carried on after approval: gabotorresruiz showed that a `?database=` URL query parameter overrides the path database in the connection string SQLAlchemy builds. So the merged hook checks `odbc_connect` first, then the query parameter, then the path, then `connect_args`. I left `Initial Catalog=` out on purpose: it's an OLEDB/ADO.NET keyword, and I reported that ODBC Driver 18 ignores it. Reviewers report that the new tests fail on the base commit while the denial guards pass (rebenitez1802: the two headline guards; gabotorresruiz: seven raise_for_access tests at the final head). The cost is that the literal DSN-only URI from #31406 is still denied. sadpandajoe closed the issue on 2026-09-17, after the merge, and invited a new ticket if problems remain. +1317/-3 lines, 6 files. No stable release had shipped since the merge as of 24 Dec 2026.",
+        "consequences": "My first version did nothing for the setup in the bug report, and my tests hid that. A reviewer caught it. That exact setup is still refused, because its connection never says which database it uses. Connections that do say it now work.",
         "status": "adopted",
         "evidence": [
             {
                 "type": "pr",
-                "label": "apache/superset/pull/43974",
+                "label": "superset #43974",
                 "href": "https://github.com/apache/superset/pull/43974",
-                "note": "Description, author's design comments (2026-09-08, 09-09, 09-14, 09-16), a CHANGES_REQUESTED review by rebenitez1802 on 2026-09-08 (fix is a no-op for the reporter's URI; tests mask it), approvals by rebenitez1802 (09-09) and gabotorresruiz (09-11, 09-16). Merged by rusackas; merge commit 187e7d4d804555f2f7cd76ad49889a99493b91a7."
+                "note": "the change and its review"
             },
             {
                 "type": "issue",
-                "label": "apache/superset/issues/31406",
+                "label": "superset #31406",
                 "href": "https://github.com/apache/superset/issues/31406",
-                "note": "Original report \"Permission denied for sql access between databases\" (opened 2024-12-11). The PR says it only partially addresses it; sadpandajoe closed it on 2026-09-17 citing the merge."
-            },
-            {
-                "type": "commit",
-                "label": "187e7d4",
-                "href": "https://github.com/apache/superset/commit/187e7d4",
-                "note": "Squash merge `fix(security): handle self-referential catalog qualifiers (#43974)`, 2026-09-16 (GitHub API)."
-            },
-            {
-                "type": "file",
-                "label": "mssql.py@187e7d4",
-                "href": "https://github.com/apache/superset/blob/187e7d4/superset/db_engine_specs/mssql.py",
-                "note": "`get_catalog_from_engine_params` and `_parse_odbc_connect_database` with the docstring stating the precedence rules and the fail-closed None result (read in the PR diff)."
+                "note": "the bug report"
             }
         ],
-        "verification": "Checked by reading the full PR body, both review threads, every human comment and inline comment, and the diff (gh pr diff 43974; files base.py, mssql.py, security/manager.py, three unit-test files). The claims about failing tests come from the reviewers' reported runs. The tests weren't re-run locally."
+        "verification": "Checked against the merged pull request and its review."
     },
     {
         "id": "load-test-redis-pool-mass-logout",
@@ -676,101 +630,112 @@ export const records: EngineeringRecord[] = [
         "verification": "Six recorded runs on one laptop."
     },
     {
-        "id": "vitest-mergetests-from-extend-chain-to-flat-map",
-        "kind": "decision",
-        "project": "Vitest",
-        "title": "Vitest: how my mergeTests design changed in review",
-        "summary": "It began as a few lines around extend() and grew into its own merging and validation. The PR was closed without being merged.",
-        "date": "2026-02-18",
-        "dateSource": "Commit ddf97bf (2026-02-18) and the author's PR comment of 2026-02-18 announcing direct registration merging, after the maintainer's review of 2026-02-15; reworked in 60bb43a (2026-03-09); head 30ddf39 (2026-03-10). PR #9662 is still open.",
-        "provenance": "reconstructed",
+        "id": "superset-new-metric-disappeared-after-saving",
+        "kind": "investigation",
+        "project": "Apache Superset",
+        "title": "A new metric disappeared after saving, then really got deleted",
+        "summary": "It was saved the first time. The browser just never heard about it.",
+        "date": "2026-12-02",
+        "dateSource": "PR #46446 merged (2026-12-02)",
+        "provenance": "recorded",
+        "rationaleSource": "stated",
+        "origin": "open-source",
+        "authors": [
+            "Ujjwaljain16"
+        ],
+        "featured": true,
+        "question": "Why do metrics people just added go missing?",
+        "method": "I followed one save from the editor to the database and back.",
+        "result": "The metric had been saved. But Superset didn't count a save that only added something as a new version, so the browser was told nothing had changed and kept its old list. The next save sent that old list back, and the new metric was deleted. It looked random, because editing an existing metric in the same save hid it. Now adding a metric or column counts as a change.",
+        "measured": false,
+        "verdict": "confirmed",
+        "evidence": [
+            {
+                "type": "pr",
+                "label": "superset #46446",
+                "href": "https://github.com/apache/superset/pull/46446",
+                "note": "the cause and the fix"
+            },
+            {
+                "type": "issue",
+                "label": "superset #46406",
+                "href": "https://github.com/apache/superset/issues/46406",
+                "note": "the bug report"
+            }
+        ],
+        "verification": "Checked against the merged pull request."
+    },
+    {
+        "id": "superset-cached-chart-shared-across-access",
+        "kind": "investigation",
+        "project": "Apache Superset",
+        "title": "Two people with different access could get the same cached chart",
+        "summary": "Whoever opened a shared chart first decided what the next person saw.",
+        "date": "2026-09-29",
+        "dateSource": "PR #43985 merged (2026-09-29)",
+        "provenance": "recorded",
         "rationaleSource": "stated",
         "origin": "open-source",
         "authors": [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "context": "Issue #9483 asked for a Playwright-style mergeTests that combines fixtures from several extended tests. In Vitest 4.1.0, a test built with test.extend() holds a TestFixtures object. Inside it there's a Map of registrations (each with scope, auto, deps and a `parent` link to the base implementation of the same-named fixture), a WeakMap of per-suite overrides used by test.override, and WeakMaps of file and worker contexts. Looking up a fixture for a suite walks up the suite chain to the nearest override. My PR #9662 was never merged. It was open when this record was written, and on 2026-10-05 a bot closed it automatically under the project's new policy of accepting pull requests only from maintainers and approved contributors. The bot's comment says that isn't a judgement of the work and that a maintainer can reopen it. Maintainer sheremet-va posted seven CHANGES_REQUESTED reviews from 2026-02-15 to 2026-02-22. My last push is 2026-03-10, and no maintainer response follows.",
-        "decision": "The design went through four stages. Stage 1 (d189936, 2026-02-14; also what I pitched in the issue, and still what the PR body says): mergeTests(a, b) = a.extend(b's resolved fixtures), about 4 statements. Stage 2 (fa60ae8, 02-16): a loop calling currentTest.extend(next.getFixtures().toUserFixtures()), with a comment that overrides on the current test are dropped. Stage 3 (ddf97bf, 02-18, after the maintainer asked for a merge on TestFixtures): the loop passes the TestFixtures itself, and TestFixtures.extend gets an `instanceof TestFixtures` branch that copies registrations. Stage 4 (60bb43a, 03-09; head 30ddf39): mergeTests no longer calls extend(). It builds one Map itself with last-writer-wins, throws FixtureDependencyError if the scope or auto option differs, keeps built-in fixture names from the first test, runs validateFixtures on the merged Map and wraps it in new TestFixtures(map). For types I used six fixed overloads (1 to 6 arguments) instead of a variadic signature.",
-        "alternatives": [
-            {
-                "option": "Serialise the already-parsed registrations back to user fixtures (toUserFixtures) and replay them through .extend()",
-                "whyNot": "Maintainer sheremet-va asked (2026-02-15): 'why do we need to convert already converted fixtures into user definitions and then convert them back again?' He proposed a merge function on TestFixtures that takes another Fixtures and iterates the registrations, overriding them."
-            },
-            {
-                "option": "Variadic generic signature constrained to readonly unknown[] with a structural context-extraction type via beforeEach",
-                "whyNot": "I went with this at first because TestAPI<any> rejected valid inputs (TestAPI is invariant in its context parameter). The maintainer was fine with internal casts if the public API is strict, and suggested writing many overloads, which is what the head does."
-            },
-            {
-                "option": "My stated worry that a low-level merge would 'bypass the .extend() validation pipeline'",
-                "whyNot": "The maintainer asked why, since the original extend() calls had already validated each test. The head does its own scope, auto and validateFixtures checks in mergeTests instead."
-            }
-        ],
-        "consequences": "The PR wasn't merged, so nothing shipped, and this record is about how the design moved. At the head: (1) The PR description, the issue comment, the docs (\"equivalent to calling .extend() repeatedly\"), the doc comment (\"No new validation logic is introduced\") and my blog post all still describe the extend() chain. But mergeTests no longer calls extend() and adds its own validation, and nothing else in the diff uses the `instanceof TestFixtures` branch in TestFixtures.extend. (2) The head copies each item with its own `parent`, while extend() would link a same-named override to the earlier registration. So a fixture that calls its own base could resolve differently (that's from reading the code, not running it). (3) The diff also adds validateFixtures calls to extend() and override(). (4) On 02-18 the maintainer called the earlier version hard to review, and on 02-21 asked why chain.ts was touched (it's no longer in the diff). (5) Circular dependencies are documented as not detected at merge time.",
-        "status": "partial",
+        "question": "If two people may see different rows, can they still share a cached result?",
+        "method": "I compared the rules a query runs with against what goes into its cache key.",
+        "result": "Yes, for charts made straight from a SQL Lab query, when result caching is on. The row rules were applied when the query ran but left out of the cache key, so the second person could get the first person's result. Those results never expired on their own either. Now the key includes the rules that apply to you, and a test covers it.",
+        "measured": false,
+        "verdict": "confirmed",
         "evidence": [
             {
                 "type": "pr",
-                "label": "vitest-dev/vitest/pull/9662",
-                "href": "https://github.com/vitest-dev/vitest/pull/9662",
-                "note": "PR (later closed unmerged): +1869 / -15 across 10 files and 29 commits; 7 CHANGES_REQUESTED reviews by maintainer sheremet-va (2026-02-15 to 2026-02-22), none dismissed; last contributor commit 2026-03-10."
+                "label": "superset #43985",
+                "href": "https://github.com/apache/superset/pull/43985",
+                "note": "the cause and the fix"
             },
             {
                 "type": "issue",
-                "label": "vitest-dev/vitest/issues/9483",
-                "href": "https://github.com/vitest-dev/vitest/issues/9483",
-                "note": "Feature request; still open; contains my 2026-02-14 description of the extend-based approach."
-            },
-            {
-                "type": "commit",
-                "label": "d189936",
-                "href": "https://github.com/vitest-dev/vitest/commit/d189936",
-                "note": "Stage 1: mergeTests as test.extend(testB.getFixtures().resolveFixtures()), 2026-02-14."
-            },
-            {
-                "type": "commit",
-                "label": "fa60ae8",
-                "href": "https://github.com/vitest-dev/vitest/commit/fa60ae8",
-                "note": "Stage 2: 'simplify mergeTests to use linear extension chain', 2026-02-16."
-            },
-            {
-                "type": "commit",
-                "label": "30ddf39",
-                "href": "https://github.com/vitest-dev/vitest/commit/30ddf39",
-                "note": "Head of the PR on 2026-03-10; mergeTests builds a merged Map and does not call extend()."
-            },
-            {
-                "type": "pr",
-                "label": "vitest-dev/vitest/pull/9662#discussion_r2809025114",
-                "href": "https://github.com/vitest-dev/vitest/pull/9662#discussion_r2809025114",
-                "note": "Maintainer objection to the serialise-and-replay approach."
-            },
-            {
-                "type": "file",
-                "label": "fixture.ts@v4.1.0",
-                "href": "https://github.com/vitest-dev/vitest/blob/v4.1.0/packages/runner/src/fixture.ts",
-                "note": "TestFixtures holds a flat registrations Map (copied on extend()), an _overrides WeakMap looked up along the suite chain, and per-item `parent` links to a fixture's base implementation."
-            },
-            {
-                "type": "commit",
-                "label": "ddf97bf",
-                "href": "https://github.com/vitest-dev/vitest/commit/ddf97bf",
-                "note": "Stage 3, 2026-02-18: extend loop over TestFixtures objects, `instanceof TestFixtures` branch added to TestFixtures.extend."
-            },
-            {
-                "type": "commit",
-                "label": "60bb43a",
-                "href": "https://github.com/vitest-dev/vitest/commit/60bb43a64c5dd67ec05b7e4f1f16d7aee4b70358",
-                "note": "Stage 4, 2026-03-09: mergeTests builds the merged Map itself and adds scope/auto conflict errors."
-            },
-            {
-                "type": "pr",
-                "label": "vitest-dev/vitest/pull/9662#pullrequestreview-3821150260",
-                "href": "https://github.com/vitest-dev/vitest/pull/9662#pullrequestreview-3821150260",
-                "note": "Maintainer review of 2026-02-18: the rewritten implementation is hard to review and adds parent/ancestor tracking that registrations already cover."
+                "label": "superset #33346",
+                "href": "https://github.com/apache/superset/issues/33346",
+                "note": "a related, older bug that was already fixed"
             }
         ],
-        "verification": "Checked by reading PR 9662 metadata, all 29 commit headlines, the full current diff, issue 9483, the PR issue comments and all 23 inline review comments. suite.ts was fetched at commits d189936 and fa60ae8 to read the mergeTests bodies, and fixture.ts at v4.1.0 to read TestFixtures, get(), override() and parseUserFixtures(). The contributor's blog post was read in src/data/blogPosts.ts (slug integration-complexity). gh api confirmed the PR was still OPEN on 2026-09-28. The PR branch wasn't built and its tests weren't run."
+        "verification": "Checked against the merged pull request."
+    },
+    {
+        "id": "hypergraph-second-crash-revived-a-write",
+        "kind": "investigation",
+        "project": "Metacog Hypergraph",
+        "title": "After a second crash, a database brought back a write that never finished",
+        "summary": "The first recovery was fine. The second one mixed up two writes with the same id.",
+        "date": "2026-10-14",
+        "dateSource": "PR #92 merged (2026-10-14)",
+        "provenance": "recorded",
+        "rationaleSource": "stated",
+        "origin": "open-source",
+        "authors": [
+            "Ujjwaljain16"
+        ],
+        "featured": false,
+        "question": "What if it crashes again right after recovering?",
+        "method": "I killed it in the middle of a write, reopened it, saved something else, then killed it again. That simulates a killed process, not a power cut.",
+        "result": "The first recovery skipped the unfinished write, but didn't move its starting point past it, and the next write could get the same id. After another crash, the two were read as one. A write that never finished could appear, and a saved one could be lost. Now recovery starts after everything it has already dealt with, and never reuses an id it has seen. That second part was the maintainer's idea.",
+        "measured": false,
+        "verdict": "confirmed",
+        "evidence": [
+            {
+                "type": "pr",
+                "label": "hypergraph #92",
+                "href": "https://github.com/metacoglabs/hypergraph/pull/92",
+                "note": "the fix"
+            },
+            {
+                "type": "issue",
+                "label": "hypergraph #91",
+                "href": "https://github.com/metacoglabs/hypergraph/issues/91",
+                "note": "my report, and the maintainer's suggestion"
+            }
+        ],
+        "verification": "Checked against the merged pull request and the tests in it."
     },
     {
         "id": "ab-circuit-breaker-and-approval-not-driveable",
@@ -903,71 +868,6 @@ export const records: EngineeringRecord[] = [
             }
         ],
         "verification": "Checked by reading the three commits and the \"Redis command budget\" section of docs/OPERATIONS.md, and confirming that the perf README marks the benchmark run that coincided with the exhausted quota. The usage sampler wasn't run."
-    },
-    {
-        "id": "superset-async-cache-key-hash-normalisation-closed",
-        "kind": "investigation",
-        "project": "Apache Superset",
-        "title": "I closed my Superset PR because the real bug was elsewhere",
-        "summary": "My fix stopped some of the errors but not all. The query was being changed before my code ever saw it.",
-        "date": "2026-09-12",
-        "dateSource": "PR #38227 closed by its author (the fix had landed in PR #40993, merged 2026-06-16)",
-        "provenance": "recorded",
-        "rationaleSource": "stated",
-        "origin": "open-source",
-        "authors": [
-            "Ujjwaljain16"
-        ],
-        "featured": false,
-        "question": "If `QueryObject.cache_key()` normalises line endings and whitespace in ad-hoc SQL before hashing, do the web-server and Celery keys agree? And is that where the mismatch actually starts?",
-        "method": "My PR made `cache_key()` deep-copy `to_dict()`, convert CRLF to LF and strip whitespace in ad-hoc SQL for metrics, columns and orderby, with 9 unit tests. I added `series_limit_metric` after a Copilot review comment. Then a user, kwilt, tried it on a real deployment, logged the sqlExpression from the web process and from Celery for one chart, and diffed them. They differed by a transpilation (cast(...) vs ::numeric, `not x is null` vs `x is not null`), not only whitespace. Separately, bobjo-daangn traced the write/read asymmetry in PR #40993. `get_sqla_query()` wrote the processed (Jinja-rendered, sqlglot-normalised) ORDER BY expression back into a dict shared with `QueryObject.orderby` and the cached QueryContext. So the worker computed the key from the raw expression but cached a mutated context, and the later GET recomputed a different key.",
-        "result": "My hashing-layer PR fixed only part of the cases: kwilt reported that it got rid of some of the 422 errors but not all. PR #40993 explains why a hashing-layer normalisation such as #38227 can't fix the Jinja-rendering divergence: the rendered SQL is already baked into the cached context. It changed `col = cast(AdhocMetric, col)` to `col = cast(AdhocMetric, dict(col))` in superset/models/helpers.py, so a copy gets processed instead. It was merged on 2026-06-16 and closes #37114. I closed #38227 on 2026-09-12 with a comment that #40993 had resolved the issue. Earlier (2026-06-08), I had called the transpilation divergence a different cause and asked maintainer villebro whether to extend the PR. The thread has no maintainer answer, and my PR received no human approval.",
-        "measured": true,
-        "numbers": [
-            {
-                "label": "Tests in the closed PR",
-                "value": "9 new unit test functions in tests/unit_tests/queries/query_object_test.py at the final head (Copilot's 2026-03-04 summary of an earlier commit counted 8)",
-                "source": "gh pr diff 38227 --repo apache/superset"
-            },
-            {
-                "label": "Size of the closed PR",
-                "value": "+166/-2 lines, 2 files",
-                "source": "gh pr view 38227 --json additions,deletions,changedFiles"
-            },
-            {
-                "label": "Production change in the fixing PR #40993",
-                "value": "one statement replaced in superset/models/helpers.py (a dict(col) copy; +4/-1 lines with a comment), plus 114 added test lines",
-                "source": "gh pr view 40993 --json files"
-            }
-        ],
-        "verdict": "rejected",
-        "evidence": [
-            {
-                "type": "pr",
-                "label": "apache/superset/pull/38227",
-                "href": "https://github.com/apache/superset/pull/38227",
-                "note": "Closed PR, kwilt's divergence diff of 2026-06-08 and my closing comment of 2026-09-12."
-            },
-            {
-                "type": "pr",
-                "label": "apache/superset/pull/40993",
-                "href": "https://github.com/apache/superset/pull/40993",
-                "note": "Root-cause fix by bobjo-daangn; merged 2026-06-16, merge commit 257dafeec51a62c6bac9d648b7c284020b1fe718 (`fix(query): don't mutate ad-hoc ORDER BY expressions when building queries`)."
-            },
-            {
-                "type": "issue",
-                "label": "apache/superset/issues/37114",
-                "href": "https://github.com/apache/superset/issues/37114",
-                "note": "Reports with cache-key dumps showing `\\r\\n` vs `\\n` and Jinja-rendered vs raw expressions; my proposal comment of 2026-02-24."
-            },
-            {
-                "type": "test",
-                "label": "helpers_test.py (PR #40993)",
-                "href": "https://github.com/apache/superset/pull/40993/files",
-                "note": "#40993 adds `test_get_sqla_query_does_not_mutate_adhoc_orderby`, a Jinja variant, and `test_cache_key_stable_across_query_build`, which asserts QueryObject.cache_key() is unchanged by building the query."
-            }
-        ],
-        "verification": "Checked by reading PR #38227's body, comments, reviews and inline comments, issue #37114, and PR #40993's body, diff and merge metadata via gh. The repository wasn't cloned and no tests were run. This note describes what the closed PR attempted and the project's later root-cause fix. It doesn't claim that the closed PR's author found the mutation."
     },
     {
         "id": "load-blind-vs-load-aware-falsified",
@@ -1184,67 +1084,6 @@ export const records: EngineeringRecord[] = [
         "verification": "Checked by running the tests and the pipeline snippet listed above on one machine (no database needed). The Redis connection error printed during the run is the test environment falling back to no Redis."
     },
     {
-        "id": "superset-native-filter-options-own-cache-timeout",
-        "kind": "decision",
-        "project": "Apache Superset",
-        "title": "Superset: give filter dropdowns their own cache timeout",
-        "summary": "Dropdown options can now refresh sooner than the charts do. Nothing changes until someone turns the setting on.",
-        "date": "2026-07-24",
-        "dateSource": "PR #38910 merged (merge commit 3ff5dbf)",
-        "provenance": "recorded",
-        "rationaleSource": "stated",
-        "origin": "open-source",
-        "authors": [
-            "Ujjwaljain16"
-        ],
-        "featured": false,
-        "context": "With 'dynamically search all filter values' on, a native filter's option queries go through /api/v1/chart/data, so they use the data cache timeout (issue #38219). With row-level security, the dropdown kept showing old values until DATA_CACHE_CONFIG expired, while a force-refresh showed the right ones. The reporter wanted the shorter FILTER_STATE_CACHE_CONFIG timeout.",
-        "decision": "My merged change adds `NATIVE_FILTER_OPTIONS_CACHE_TIMEOUT` (default None) to superset/config.py and rewrites `QueryContextProcessor.get_cache_timeout()` with an explicit order: custom_cache_timeout first, then the new setting if the request is a native filter option query, then the slice/dataset/database timeout, then DATA_CACHE_CONFIG, then CACHE_DEFAULT_TIMEOUT. A request counts as one of these if `native_filter_id` is set and `viz_type` starts with `filter_`. Values are compared with `is not None` so a configured 0 is honoured. The config comment says to use -1, not 0, to disable caching.",
-        "alternatives": [
-            {
-                "option": "Use FILTER_STATE_CACHE_CONFIG['CACHE_DEFAULT_TIMEOUT'] for these queries (my PR's first version, still reflected in the PR title)",
-                "whyNot": "As I explained in my 2026-06-14 comment, these are still chart-data queries on the existing data cache, so a separate cache backend was the wrong abstraction. What they need is their own freshness policy."
-            },
-            {
-                "option": "Make the new behaviour the default",
-                "whyNot": "sadpandajoe asked to keep the current behaviour as the default, behind a config option, because other code might override timeouts. I agreed. rusackas noted twice that with a default of None the stale dropdown isn't fixed until an operator sets it, and I kept None for backward compatibility."
-            },
-            {
-                "option": "Detect filter queries with `not form_data.get('metrics')`",
-                "whyNot": "rusackas pointed out that nativeFilters/utils.ts sets `metrics: ['count']` for every native filter request, so this branch could never fire in production. The tests had used a synthetic payload. I switched detection to native_filter_id plus the `filter_` viz_type prefix, and the tests now use realistic payloads."
-            }
-        ],
-        "consequences": "Operators can now give filter options a shorter TTL than chart data. A dataset-level timeout of, say, 24 hours no longer hides it, because the new setting is checked before the dataset/database timeouts. Nothing changes for existing installs until someone configures the setting. The change also fixes how a zero was treated as unset in the timeout chain. I checked it end to end on a real dynamic filter with the setting at 180 seconds: the first search was a cache miss, an immediate repeat was a hit, and after deleting the row and waiting out the TTL I got a miss and rowcount 0 (PR comment of 2026-07-13; not independently re-run). Size +246/-4 lines in 3 files; opened 2026-03-27, merged 2026-07-24.",
-        "status": "adopted",
-        "evidence": [
-            {
-                "type": "pr",
-                "label": "apache/superset/pull/38910",
-                "href": "https://github.com/apache/superset/pull/38910",
-                "note": "Thread with sadpandajoe's backward-compatibility request, rusackas's finding about `metrics: ['count']`, and my redesign comment; merged by rusackas; merge commit 3ff5dbfe81e68662974ac4d15f5eb2de60ad40e1."
-            },
-            {
-                "type": "issue",
-                "label": "apache/superset/issues/38219",
-                "href": "https://github.com/apache/superset/issues/38219",
-                "note": "'Dynamic query filters use data cache instead of filter state cache'; my reproduction and root-cause comment of 2026-03-27."
-            },
-            {
-                "type": "commit",
-                "label": "3ff5dbf",
-                "href": "https://github.com/apache/superset/commit/3ff5dbf",
-                "note": "Squash merge `fix(native-filters): use FILTER_STATE_CACHE_CONFIG timeout for dynamic filter option queries (#38910)`, 2026-07-24 (GitHub API); the subject still names the abandoned mechanism."
-            },
-            {
-                "type": "file",
-                "label": "query_context_processor.py (PR #38910)",
-                "href": "https://github.com/apache/superset/pull/38910/files",
-                "note": "`get_cache_timeout` docstring with the five-step precedence chain and `_is_native_filter_options_query` docstring explaining why `metrics` is not used."
-            }
-        ],
-        "verification": "Checked by reading the PR body, all human comments, reviews and the final diff (gh pr diff 38910), the linked issue, and the merge commit metadata. The 180-second observation is my own comment and wasn't reproduced."
-    },
-    {
         "id": "minidb-400-inserts-one-row",
         "kind": "investigation",
         "project": "MiniDB",
@@ -1343,75 +1182,6 @@ export const records: EngineeringRecord[] = [
             }
         ],
         "verification": "Run on the old and current engine, 25 Dec 2026."
-    },
-    {
-        "id": "vitest-mergetests-breadth-tests-rejected",
-        "kind": "decision",
-        "project": "Vitest",
-        "title": "Vitest: I wrote lots of tests, but not the right ones",
-        "summary": "The maintainer's review said they documented the wrong behaviour and missed what makes mergeTests different from extend().",
-        "date": "2026-02-22",
-        "dateSource": "PR #9662 (open): maintainer review comments of 2026-02-21 and 2026-02-22 on commits 1ad69af, bd0261a and f3a083c; last maintainer review 2026-02-22T15:31Z.",
-        "provenance": "recorded",
-        "rationaleSource": "inferred",
-        "origin": "open-source",
-        "authors": [
-            "Ujjwaljain16"
-        ],
-        "featured": false,
-        "context": "After the first review (2026-02-15) I pushed 25 more commits over about three weeks, and the PR grew to +1869 lines. That was 1,260 in test/cli/test/merge-tests.test.ts, 318 in test/core/test/merge-tests.test.ts and 57 in a type test, against 166 added lines of runtime source. At the version the maintainer last reviewed (f3a083c), the two runtime test files held about 1,327 lines. I rewrote both on 2026-03-09 and 03-10, and they've had no maintainer response. The pull request was never merged, and the seven CHANGES_REQUESTED reviews were never resolved. A bot closed it automatically on 2026-10-05 under the project's new policy of accepting pull requests only from maintainers and approved contributors. The bot's comment says that isn't a judgement of the work and that a maintainer can reopen it.",
-        "decision": "Going by the review record, I tested the feature mainly through volume and variety of scenarios instead of starting from the cases where mergeTests could differ from repeated extend(). My 2026-03-10 PR comment lists merge semantics, nested merges, overrides, dependency graphs, diamond inheritance, type inference, validation errors, scaling, lifecycle ordering, worker/file/test scopes, circular dependency detection, self-merge and 50+ fixture stress tests. That description of my approach is the maintainer's; I never stated it as a choice.",
-        "alternatives": [
-            {
-                "option": "Targeted cases the maintainer listed on 2026-02-21",
-                "whyNot": "I partly adopted these after his last review, and he hasn't reviewed the result. He had asked what happens when both tests define the same fixture, when fixtures depend on merged ones, when the same fixture has different types, and when it has a different scope or other settings. The head adds a scope and auto conflict check in mergeTests, plus tests for a conflicting scope, same-name fixtures with different types, and cross-merge dependencies."
-            },
-            {
-                "option": "Assert with toMatchInlineSnapshot instead of toContain",
-                "whyNot": "The maintainer said AGENTS.md forbids toContain for these tests because it hides stack traces and full output, and that since tests is an array, the whole array should be asserted. The head converted many assertions but still has 15 toContain lines in the CLI test file."
-            }
-        ],
-        "consequences": "The maintainer found real problems with the tests (2026-02-21 and 02-22), and the final review says they document wrong behaviour. The findings: (a) tests used toContain against output, which AGENTS.md forbids (15 toContain lines are still in the CLI test file at the head, next to 71 inline-snapshot assertions in the PR); (b) three comments on suite.ts say \"This is not tested\" about implementation branches; (c) \"most of the current tests are basically the same test with different values\", and only one used dependencies; (d) a test that \"will always pass\"; (e) a scope-mismatch test failed inside it.extend, not in mergeTests, which had no validation of its own; (f) a suspected `never` type to be checked with expectTypeOf. On 2026-03-10 I apologised, added scope and auto conflict checks and rewrote both test files. No maintainer reply follows. The thread supports one takeaway: the tests mostly exercised paths extend() already covers, while same-name fixtures across two tests went untested until the maintainer named them.",
-        "status": "partial",
-        "evidence": [
-            {
-                "type": "pr",
-                "label": "vitest-dev/vitest/pull/9662#discussion_r2836501661",
-                "href": "https://github.com/vitest-dev/vitest/pull/9662#discussion_r2836501661",
-                "note": "Maintainer: tests are the same test with different values, no dependency coverage; lists the cases that would catch bugs."
-            },
-            {
-                "type": "pr",
-                "label": "vitest-dev/vitest/pull/9662#discussion_r2838110285",
-                "href": "https://github.com/vitest-dev/vitest/pull/9662#discussion_r2838110285",
-                "note": "Maintainer: a test that always passes."
-            },
-            {
-                "type": "pr",
-                "label": "vitest-dev/vitest/pull/9662#discussion_r2838119482",
-                "href": "https://github.com/vitest-dev/vitest/pull/9662#discussion_r2838119482",
-                "note": "Maintainer: a scope test that fails in extend, not in mergeTests."
-            },
-            {
-                "type": "pr",
-                "label": "vitest-dev/vitest/pull/9662#discussion_r2836452177",
-                "href": "https://github.com/vitest-dev/vitest/pull/9662#discussion_r2836452177",
-                "note": "Maintainer: AGENTS.md forbids toContain in test files."
-            },
-            {
-                "type": "commit",
-                "label": "30ddf39",
-                "href": "https://github.com/vitest-dev/vitest/commit/30ddf39",
-                "note": "Last commit of the PR, 2026-03-10, 'test(merge-tests): finalize structural and integration test suites with purity guards'."
-            },
-            {
-                "type": "pr",
-                "label": "vitest-dev/vitest/pull/9662#pullrequestreview-3838102156",
-                "href": "https://github.com/vitest-dev/vitest/pull/9662#pullrequestreview-3838102156",
-                "note": "Maintainer review of 2026-02-22 on f3a083c: says my tests documented the wrong behaviour."
-            }
-        ],
-        "verification": "Checked by reading all 23 inline review comments (author, path, line, commit) and the review states through gh api, reading the diff to compute per-file line counts (gh pr view 9662 --json files), and counting the source additions in fixture.ts, index.ts, suite.ts and public/index.ts (68 + 1 + 96 + 1 = 166). The tests weren't run."
     },
     {
         "id": "spentsmart-pay-friends-with-a-qr",
@@ -1736,175 +1506,6 @@ export const records: EngineeringRecord[] = [
             }
         ],
         "verification": "Checked by reading section 4 of decisions.md at 59fd0d9, and confirming with the GitHub API that commits 05b818d and 2ccb766 exist with those subjects (23 Nov 2026) and that order/saga_test.go exists at 59fd0d9. The test's assertions are as I described them; the test wasn't run here."
-    },
-    {
-        "id": "vitest-tsc-help-text-when-no-tsconfig",
-        "kind": "investigation",
-        "project": "Vitest",
-        "title": "Why Vitest printed the whole TypeScript help page as an error",
-        "summary": "TypeScript prints its help page when it's run with no config file to find. Vitest passed that on as the error.",
-        "date": "2025-12-23",
-        "dateSource": "PR #9214 merged 2025-12-23T17:15:53Z (squash commit 7b10ab4)",
-        "provenance": "recorded",
-        "rationaleSource": "inferred",
-        "origin": "open-source",
-        "authors": [
-            "Ujjwaljain16"
-        ],
-        "featured": false,
-        "question": "In issue #8981, running 'vitest run --typecheck' in a project with no tsconfig.json printed 'Typecheck Error' followed by the whole tsc help text. What makes tsc print its help, and how should Vitest report it?",
-        "method": "The place to look is Typechecker.spawn() in packages/vitest/src/typecheck/typechecker.ts. It passes --noEmit --pretty false --incremental --tsBuildInfoFile <path>, and only appends '-p <tsconfig>' if typecheck.tsconfig is set (same code at v4.0.8 and v4.0.17). Vitest also captured only stdout. My PR adds a check in prepareResults() that throws a descriptive error if the tsc output contains 'The TypeScript Compiler - Version' or 'COMMON COMMANDS', and it captures stderr as well. Review required a different test, so I replaced a mocked unit test with runInlineTests and a fake checker executable that prints tsc's help header. The underlying question was later re-run with the real compiler (see result).",
-        "result": "The help text appears when tsc runs without -p and finds no tsconfig in the directory or its parents. The re-run used typescript 5.9.3 (the version in the issue) in an empty directory with no tsconfig in any parent. With the arguments Vitest uses, and no -p, it prints \"tsc: The TypeScript Compiler - Version 5.9.3 ... COMMON COMMANDS\" (141 lines) and exits with code 1. With -p ./nope.json tsc prints TS5058, and with -p to a tsconfig containing {} it prints TS18003. Two contributor statements in the threads don't match this. The issue comment says tsc \"exits with code 0\" (it was 1 here), and the 2025-12-17 review reply says Vitest always calls tsc with -p (the source adds -p only if typecheck.tsconfig is set). The merged test therefore uses a stub checker that prints the help header, which the maintainer liked. Review took four CHANGES_REQUESTED rounds and 20 commits: a stray snapshot file, a fully mocked test rejected under AGENTS.md, then createFile and static imports. The issue proposed checking that the tsconfig exists. The PR detects two marker strings instead, and its text doesn't explain that choice.",
-        "measured": true,
-        "numbers": [
-            {
-                "label": "tsc 5.9.3, Vitest arguments, no -p, no tsconfig",
-                "value": "prints \"The TypeScript Compiler - Version 5.9.3\" and COMMON COMMANDS (141 lines); exit code 1",
-                "source": "Re-run: node node_modules/typescript/bin/tsc --noEmit --pretty false --incremental --tsBuildInfoFile ./x.tsbuildinfo in an empty temp directory"
-            },
-            {
-                "label": "tsc with -p ./nope.json",
-                "value": "error TS5058: The specified path does not exist",
-                "source": "Same re-run"
-            },
-            {
-                "label": "tsc with -p tsconfig.json containing {}",
-                "value": "error TS18003: No inputs were found in config file",
-                "source": "Same re-run"
-            },
-            {
-                "label": "PR size",
-                "value": "+103 / -2 lines; 20 commits; 3 files",
-                "source": "gh pr view 9214 --repo vitest-dev/vitest --json additions,deletions,commits,changedFiles"
-            }
-        ],
-        "verdict": "adopted",
-        "evidence": [
-            {
-                "type": "pr",
-                "label": "vitest-dev/vitest/pull/9214",
-                "href": "https://github.com/vitest-dev/vitest/pull/9214",
-                "note": "Merged PR; review thread on the test strategy and the exchange about why an integration test is hard."
-            },
-            {
-                "type": "issue",
-                "label": "vitest-dev/vitest/issues/8981",
-                "href": "https://github.com/vitest-dev/vitest/issues/8981",
-                "note": "Original report with tsc 5.9.3 help output and the reporter's proposal."
-            },
-            {
-                "type": "commit",
-                "label": "7b10ab4",
-                "href": "https://github.com/vitest-dev/vitest/commit/7b10ab4cd7d23d3c520fd1f6956ce99108f70a04",
-                "note": "Squash commit 'fix(typecheck): improve error message when tsc outputs help text (#9214)', author date 2025-12-23; contained in v4.0.17 (published 2026-01-12)."
-            },
-            {
-                "type": "file",
-                "label": "typechecker.ts@v4.0.17",
-                "href": "https://github.com/vitest-dev/vitest/blob/v4.0.17/packages/vitest/src/typecheck/typechecker.ts",
-                "note": "Contains the help-text check (line 130 onward) and the conditional -p argument (lines 314-316)."
-            },
-            {
-                "type": "test",
-                "label": "typecheck-error.test.ts",
-                "href": "https://github.com/vitest-dev/vitest/blob/HEAD/test/typescript/test/typecheck-error.test.ts",
-                "note": "Stub-executable test added by the PR; exists on main."
-            }
-        ],
-        "verification": "Checked by reading the PR, the issue, all inline review comments and the review states with gh, then fetching typechecker.ts at v4.0.8 and v4.0.17 and reading spawn(). typescript@5.9.3 was installed into a temporary directory to run the three tsc invocations listed above. typecheck-error.test.ts and the help-text check were confirmed to exist on main. The Vitest test wasn't run."
-    },
-    {
-        "id": "appwrite-mfa-recovery-code-case-mismatch",
-        "kind": "investigation",
-        "project": "Appwrite",
-        "title": "Appwrite rejected valid recovery codes over one lower-cased word",
-        "summary": "The code compared \"recoveryCode\" with a lower-cased copy of itself, so they never matched. My fix shipped in 1.9.0.",
-        "date": "2025-12-11",
-        "dateSource": "PR #10925 merged 2025-12-11T14:28:06Z (merge commit 35fe622)",
-        "provenance": "recorded",
-        "rationaleSource": "stated",
-        "origin": "open-source",
-        "authors": [
-            "Ujjwaljain16"
-        ],
-        "featured": false,
-        "question": "Why did PUT /v1/account/mfa/challenge answer 'Invalid token passed in the request' for valid recovery codes on self-hosted Appwrite 1.8.0 (issue #10740)?",
-        "method": "The server log in the issue pointed at app/controllers/api/account.php line 4972, the USER_INVALID_TOKEN throw in the reporter's build. I read the handler and compared the value stored on the challenge with the value it gets checked against. POST /account/mfa/challenge stores 'type' => $factor, and the factor whitelist accepts Type::RECOVERY_CODE unmodified, which is 'recoveryCode' (src/Appwrite/Auth/MFA/Type.php at tag 1.8.0). But the verification handler compared the stored type to \\strtolower(Type::RECOVERY_CODE), i.e. 'recoverycode', both in an inner === check and as a key of a PHP match() expression. match() compares strictly, so the recovery branch could never be taken and the request fell through to default => false. My fix removed both strtolower() calls, and a new E2E test, testMFARecoveryCodeChallenge, exercises the whole path.",
-        "result": "The stored type and the type it was compared with differed only in case, which was confirmed by reading the 1.8.0 tag. The E2E test creates recovery codes (201) and a 'recoveryCode' challenge (201), verifies a valid code (200, factors contains 'recoveryCode'), then checks that reusing the code (401) and sending an invalid code (401) are both rejected. The run I pasted in the PR was of an earlier version of the test; the merged one has 12 assertions. The PR doesn't show the test failing before the fix, so that half of the regression claim rests on reading the code. At the maintainer's request, the PR also changed POST /account/mfa/recovery-codes and POST /account/mfa/challenge to return 201 instead of 200. It took four rounds of review, and the first one flagged failing tests. An earlier test version had a ~75-line session fallback that CodeRabbit criticised, and it was replaced by reusing the ordinary session. The fix didn't make 1.8.1 (2025-12-23), whose Challenges/Update.php still has \\strtolower(Type::RECOVERY_CODE), and a user reported the failure on 1.8.1 on 2026-01-01. The first tag with the fix is 1.9.0-rc.1 (2026-03-24), and the first stable release is 1.9.0 (2026-04-01).",
-        "measured": true,
-        "numbers": [
-            {
-                "label": "Author-pasted test run (earlier revision of the test)",
-                "value": "OK (1 test, 28 assertions), 2274 ms",
-                "source": "my PR #10925 comment, 2025-12-10 (not re-run)"
-            },
-            {
-                "label": "Assertions in the merged test",
-                "value": "12",
-                "source": "gh pr diff 10925, testMFARecoveryCodeChallenge"
-            },
-            {
-                "label": "Change size",
-                "value": "+87 / -4 lines, 2 files",
-                "source": "gh pr view 10925 --repo appwrite/appwrite --json additions,deletions"
-            },
-            {
-                "label": "Fix contained in 1.8.1",
-                "value": "no (compare status: diverged, 801 ahead / 29 behind; Challenges/Update.php at 1.8.1 still uses \\strtolower)",
-                "source": "gh api repos/appwrite/appwrite/compare/35fe622...1.8.1 and file at tag 1.8.1"
-            },
-            {
-                "label": "First tag containing the fix",
-                "value": "1.9.0-rc.1 (2026-03-24); first stable release 1.9.0 (2026-04-01)",
-                "source": "gh api repos/appwrite/appwrite/compare/35fe622...1.9.0-rc.1 (ahead) and .../1.9.0 (ahead)"
-            }
-        ],
-        "verdict": "adopted",
-        "evidence": [
-            {
-                "type": "pr",
-                "label": "appwrite/appwrite/pull/10925",
-                "href": "https://github.com/appwrite/appwrite/pull/10925",
-                "note": "Merged PR: description states the root cause, review thread shows the maintainer's requests (reuse session, return 201, run formatter)."
-            },
-            {
-                "type": "issue",
-                "label": "appwrite/appwrite/issues/10740",
-                "href": "https://github.com/appwrite/appwrite/issues/10740",
-                "note": "Bug report with the log line, and my root-cause comment dated 2025-12-06 before any code was written."
-            },
-            {
-                "type": "commit",
-                "label": "35fe622",
-                "href": "https://github.com/appwrite/appwrite/commit/35fe622548c1dfb0de02ae7847c3e14d5ea0f56c",
-                "note": "Merge commit (two parents, committed by the maintainer) on 2025-12-11; subject 'Merge pull request #10925 from Ujjwaljain16/fix-10740-mfa-recovery-code-validation'."
-            },
-            {
-                "type": "file",
-                "label": "account.php@1.8.0",
-                "href": "https://github.com/appwrite/appwrite/blob/1.8.0/app/controllers/api/account.php",
-                "note": "Lines 4945 and 4967 hold the two \\strtolower(Type::RECOVERY_CODE) uses; line 4658 shows the factor whitelist uses the unmodified constant."
-            },
-            {
-                "type": "test",
-                "label": "AccountCustomClientTest.php::testMFARecoveryCodeChallenge",
-                "href": "https://github.com/appwrite/appwrite/blob/HEAD/tests/e2e/Services/Account/AccountCustomClientTest.php",
-                "note": "Regression test added by the PR."
-            },
-            {
-                "type": "file",
-                "label": "Challenges/Update.php@1.8.1",
-                "href": "https://github.com/appwrite/appwrite/blob/1.8.1/src/Appwrite/Platform/Modules/Account/Http/Account/MFA/Challenges/Update.php",
-                "note": "Lines 112 and 134 still use \\strtolower(Type::RECOVERY_CODE): the bug is present in 1.8.1 after the code moved out of account.php."
-            },
-            {
-                "type": "file",
-                "label": "Challenges/Update.php@1.9.0-rc.1",
-                "href": "https://github.com/appwrite/appwrite/blob/1.9.0-rc.1/src/Appwrite/Platform/Modules/Account/Http/Account/MFA/Challenges/Update.php",
-                "note": "Lines 113 and 135 compare against Type::RECOVERY_CODE directly: first tag with the fix (published 2026-03-24)."
-            }
-        ],
-        "verification": "Checked by running gh pr view/diff/comments and gh api for PR 10925 and issue 10740, then downloading app/controllers/api/account.php and Type.php at tag 1.8.0 through the GitHub contents API and reading the challenge-creation and verification handlers. gh api compare was run between 35fe622 and tags 1.8.1 and 1.9.0, and the release dates for 1.8.1 and 1.9.0 were read. The Appwrite E2E suite wasn't run. Commits were confirmed to exist through the GitHub API (repos/appwrite/appwrite/commits/<sha>), not with a local clone, because the repository is large."
     },
     {
         "id": "campus-public-verification-failed-on-every-credential",
@@ -3205,7 +2806,7 @@ export const records: EngineeringRecord[] = [
         "kind": "decision",
         "id": "warrant-gate-verdict-capability",
         "title": "An AI agent can't mark its own work as done",
-        "summary": "It can say it's finished, but only Warrant's own check can make it count.",
+        "summary": "In my test, agents said \"done\" 136 times, and 77 of those were wrong. Only Warrant's own check can make a task count.",
         "date": "2026-10-16",
         "dateSource": "already in the repository's first GitHub Actions run (16 Oct 2026)",
         "provenance": "recorded",

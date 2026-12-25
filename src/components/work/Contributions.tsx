@@ -80,7 +80,7 @@ export function Contributions({ repos }: { repos: Repo[] }) {
                 </p>
                 <div className="split-body">
                     <p className="pr-title">{chosen.title}</p>
-                    <p className="pr-text">{chosen.text}</p>
+                    {chosen.text && <p className="pr-text">{chosen.text}</p>}
                     <a href={chosen.url} target="_blank" rel="noopener noreferrer" className="text-link">
                         Read it on GitHub
                     </a>

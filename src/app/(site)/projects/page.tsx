@@ -3,7 +3,7 @@ import { ViewTransition } from "react";
 import { AreaFilter } from "@/components/projects/AreaFilter";
 import { ArrowIcon } from "@/components/site/icons";
 import { AREAS, STATUS_LABEL, alsoBuilt, orderedProjects, projects, splitPeriod } from "@/data/projects";
-import { archive, hue, measurementFor, remaining } from "@/data/work";
+import { archive, hue, leadMeasurement, remaining } from "@/data/work";
 import { pageMetadata } from "@/lib/seo";
 
 export const metadata = pageMetadata({
@@ -29,7 +29,7 @@ export default function ProjectsPage() {
                 <ul className="archive">
                     {orderedProjects.map((p) => {
                         const { line, result } = archive[p.id];
-                        const m = measurementFor(p.id);
+                        const m = leadMeasurement(p.id);
                         return (
                             <li key={p.id} data-areas={p.areas.join(" ")}>
                                 <article className={`archive-row ${hue(p.id)}`}>

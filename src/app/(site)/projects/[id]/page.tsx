@@ -16,7 +16,7 @@ import { MissChart } from "@/components/work/Miss";
 import { ChangeExhibit } from "@/components/work/MoreExhibits";
 import { changes } from "@/data/changes";
 import { charts } from "@/data/charts";
-import { hue, measurementFor, miss, previews } from "@/data/work";
+import { hue, leadMeasurement, miss, previews } from "@/data/work";
 import { diagrams } from "@/data/diagrams";
 import { lastCommitBranch, lastCommitDate } from "@/data/openSource";
 import { records } from "@/data/records";
@@ -106,7 +106,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
     const committed = lastCommitDate(project.repo);
     const branch = lastCommitBranch(project.repo);
     const [primary, ...secondary] = project.links;
-    const m = measurementFor(project.id);
+    const m = leadMeasurement(project.id);
     // Charts of the records behind this project, shown where the result is explained.
     const resultCharts = related.flatMap((r) => (charts[r.id] ?? []).map((chart, i) => ({ chart, id: `${r.id}-${i}` })));
     const chartFigure = ({ chart, id: chartId }: (typeof resultCharts)[number]) => (
