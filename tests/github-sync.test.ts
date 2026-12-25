@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanTitle, formatStars, normalize, projectName, render, summaryFromBody } from "../scripts/lib/github-sync.mjs";
+import { cleanTitle, formatStars, normalize, projectName, render } from "../scripts/lib/github-sync.mjs";
 import { mergedPRs, openPRs, orphanedCurated } from "@/data/openSource";
 import { nowItems, nowSyncedAt } from "@/data/now";
 
@@ -12,11 +12,9 @@ function node(over: Record<string, unknown> = {}) {
         url: "https://github.com/acme/widgets/pull/1",
         state: "MERGED",
         isDraft: false,
-        createdAt: "2026-11-01T00:00:00Z",
         updatedAt: "2026-11-10T00:00:00Z",
         mergedAt: "2026-11-10T00:00:00Z",
         reviewDecision: "APPROVED",
-        bodyText: "A real description that is long enough to be used as the summary line.",
         repository: { nameWithOwner: "acme/widgets", stargazerCount: 1500, isPrivate: false, owner: { login: "acme" } },
         ...over,
     };
@@ -51,32 +49,6 @@ describe("projectName", () => {
     });
 });
 
-describe("summaryFromBody", () => {
-    it("skips a Kubernetes-style template down to the description", () => {
-        const body = "What type of PR is this?\n/kind bug\n/area conformance-machinery\nWhat this PR does / why we need it:\nthe helper dereferenced a nil pointer when the list was empty, so it panicked instead of returning false\nWhich issue(s) this PR fixes:\nFixes #1";
-        expect(summaryFromBody(body)).toBe("The helper dereferenced a nil pointer when the list was empty, so it panicked instead of returning false");
-    });
-    it("starts after a SUMMARY heading and ignores a leading Fixes line", () => {
-        const body = "Fixes #12.\nSUMMARY\nThe cache key ignored row-level security, so two viewers could share one result.\nTESTING INSTRUCTIONS\nRun it.";
-        expect(summaryFromBody(body)).toBe("The cache key ignored row-level security, so two viewers could share one result.");
-    });
-    it("trims a long paragraph at a sentence end", () => {
-        const sentence = "The first checkpoint after recovery put the old position back and that left a half written transaction in the replay window.";
-        const out = summaryFromBody(`${sentence} ${"More detail follows here that goes on. ".repeat(20)}`);
-        expect(out.length).toBeLessThanOrEqual(300);
-        expect(out.endsWith(".")).toBe(true);
-    });
-    it("never returns text from a body with personal details", () => {
-        expect(summaryFromBody("Name: Someone\nRoll Number: 24bcs10173\nThis submission covers the lab in full detail here.")).toBe("");
-        expect(summaryFromBody("Contact me at someone@example.com about this change which is described at some length.")).toBe("");
-    });
-    it("returns an empty string when there is nothing usable", () => {
-        expect(summaryFromBody("")).toBe("");
-        expect(summaryFromBody("Fixes #3")).toBe("");
-        expect(summaryFromBody("/kind bug")).toBe("");
-    });
-});
-
 describe("normalize", () => {
     it("lists merged pull requests newest first with cleaned titles and rounded stars", () => {
         const { merged } = normalize(
@@ -101,27 +73,21 @@ describe("normalize", () => {
         expect(merged.map((p: { number: number }) => p.number)).toEqual([14]);
     });
 
-    it("lists only fresh, non-draft open pull requests, with a factual note", () => {
+    it("lists only fresh, non-draft open pull requests, and says where each one stands", () => {
         const base = { state: "OPEN", mergedAt: null, reviewDecision: "REVIEW_REQUIRED" };
         const { open, merged } = normalize(
             [
                 node({ ...base, number: 20 }),
                 node({ ...base, number: 21, isDraft: true }),
                 node({ ...base, number: 22, updatedAt: "2026-08-01T00:00:00Z" }),
-                node({ ...base, number: 23, reviewDecision: "CHANGES_REQUESTED" }),
+                node({ ...base, number: 23, reviewDecision: "APPROVED" }),
+                node({ ...base, number: 24, reviewDecision: "CHANGES_REQUESTED" }),
             ],
             NOW,
         );
         expect(merged).toEqual([]);
-        expect(open.map((p: { number: number }) => p.number)).toEqual([23, 20]);
-        expect(open[1].note).toBe("Opened Nov 1, 2026, last activity Nov 10, 2026. Waiting for review.");
-        expect(open[0].note).toContain("Changes requested.");
-    });
-
-    it("says the date once when a pull request was opened and last active on the same day", () => {
-        const base = { state: "OPEN", mergedAt: null, reviewDecision: "REVIEW_REQUIRED" };
-        const { open } = normalize([node({ ...base, number: 30, updatedAt: "2026-11-01T18:00:00Z" })], NOW);
-        expect(open[0].note).toBe("Opened Nov 1, 2026. Waiting for review.");
+        expect(open.map((p: { number: number }) => p.number)).toEqual([24, 23, 20]);
+        expect(open.map((p: { note: string }) => p.note)).toEqual(["In review", "Approved, waiting to merge", "In review"]);
     });
 
     it("renders byte-identical text for identical data, so an unchanged day makes no commit", () => {

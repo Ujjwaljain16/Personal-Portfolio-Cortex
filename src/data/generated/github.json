@@ -1,6 +1,15 @@
 {
-    "syncedAt": "2026-12-24T16:15:59.530Z",
+    "syncedAt": "2026-12-25T09:46:11.064Z",
     "merged": [
+        {
+            "repo": "apache/superset",
+            "project": "Apache Superset",
+            "stars": "76k",
+            "number": 48373,
+            "title": "Resolve relative ranges on the dataset timezone's clock",
+            "url": "https://github.com/apache/superset/pull/48373",
+            "merged": "2026-12-25"
+        },
         {
             "repo": "apache/superset",
             "project": "Apache Superset",
@@ -8,8 +17,7 @@
             "number": 47541,
             "title": "Cancel running Trino chart queries when Stop is clicked",
             "url": "https://github.com/apache/superset/pull/47541",
-            "merged": "2026-12-17",
-            "summary": "Refs #35347. This is the Trino follow-up to #44552. Clicking Stop in Explore stops the chart update, but the Trino query keeps running because its query ID isn't available until execute() has already started waiting for results."
+            "merged": "2026-12-17"
         },
         {
             "repo": "apache/superset",
@@ -18,8 +26,7 @@
             "number": 46163,
             "title": "Apply a deletion policy to user references",
             "url": "https://github.com/apache/superset/pull/46163",
-            "merged": "2026-12-08",
-            "summary": "I picked this issue because deleting a user from Settings → List Users fails as soon as they have created something, like a dashboard, and the error shown in the UI doesn't explain what's wrong."
+            "merged": "2026-12-08"
         },
         {
             "repo": "apache/superset",
@@ -28,8 +35,7 @@
             "number": 46446,
             "title": "Let a save that only adds metrics or columns move the dataset version",
             "url": "https://github.com/apache/superset/pull/46446",
-            "merged": "2026-12-02",
-            "summary": "While looking into #46406 i found that newly added dataset metrics vanish from the editor right after saving, even though they're in the db, and the next save then deletes them for real."
+            "merged": "2026-12-02"
         },
         {
             "repo": "metacoglabs/hypergraph",
@@ -38,8 +44,7 @@
             "number": 106,
             "title": "Make a retried request id wait for the original commit",
             "url": "https://github.com/metacoglabs/hypergraph/pull/106",
-            "merged": "2026-11-23",
-            "summary": "A retry with the same requestId as a commit that was still being fsynced got DUPLICATE straight away. The original wasn't durable or published yet, so if its sync then failed, the client had been told \"done\" for something that was lost."
+            "merged": "2026-11-23"
         },
         {
             "repo": "kubernetes-sigs/gateway-api",
@@ -48,8 +53,7 @@
             "number": 5401,
             "title": "conformance: avoid nil Group panic in listener status matchers",
             "url": "https://github.com/kubernetes-sigs/gateway-api/pull/5401",
-            "merged": "2026-10-22",
-            "summary": "gatewayListenersMatch and listenerSetListenersMatch default an omitted Group on each expected supported kind, but they did it inside the loop over the actual kinds if the actual list is empty the loop never runs, Group stays nil and the \"not found\" log line dereferences it and…"
+            "merged": "2026-10-22"
         },
         {
             "repo": "kubernetes-sigs/gateway-api",
@@ -58,8 +62,7 @@
             "number": 5398,
             "title": "conformance: fix parentRefToString printing a pointer address",
             "url": "https://github.com/kubernetes-sigs/gateway-api/pull/5398",
-            "merged": "2026-10-21",
-            "summary": "parentRefToString checks *p.Namespace != \"\" correctly, but then formats p.Namespace, the pointer, so %v prints an address"
+            "merged": "2026-10-21"
         },
         {
             "repo": "metacoglabs/hypergraph",
@@ -68,8 +71,7 @@
             "number": 92,
             "title": "Publish the recovered log end as the first checkpoint's lsn",
             "url": "https://github.com/metacoglabs/hypergraph/pull/92",
-            "merged": "2026-10-14",
-            "summary": "If recovery doesn't replay any commit, the first checkpoint after it put the old lsn back. That left the WAL records of a transaction that never committed inside the replay window."
+            "merged": "2026-10-14"
         },
         {
             "repo": "apache/superset",
@@ -78,8 +80,7 @@
             "number": 44248,
             "title": "Fall back to the lean Dockerfile target when publishing a pre-#44100 release",
             "url": "https://github.com/apache/superset/pull/44248",
-            "merged": "2026-09-29",
-            "summary": "#44220 reported that the (now-removed) scheduled Docker base-image refresh failed for every published release with:"
+            "merged": "2026-09-29"
         },
         {
             "repo": "apache/superset",
@@ -88,8 +89,7 @@
             "number": 43985,
             "title": "Vary SQL Lab ad-hoc query cache key by effective RLS predicates",
             "url": "https://github.com/apache/superset/pull/43985",
-            "merged": "2026-09-29",
-            "summary": "Query.get_extra_cache_keys() (superset/models/sql_lab.py) — the method that"
+            "merged": "2026-09-29"
         },
         {
             "repo": "apache/superset",
@@ -98,8 +98,7 @@
             "number": 44142,
             "title": "Delete deprecated permissions left over after upgrades",
             "url": "https://github.com/apache/superset/pull/44142",
-            "merged": "2026-09-23",
-            "summary": "Deprecated permissions are never cleaned up after an upgrade (#33272). superset init → sync_role_definitions creates missing permissions and runs clean_perms, but clean_perms only ever deletes PermissionView rows whose Permission/ViewMenu foreign keys are NULL — it never removes…"
+            "merged": "2026-09-23"
         },
         {
             "repo": "apache/superset",
@@ -108,8 +107,7 @@
             "number": 44237,
             "title": "Add configurable display format for time filters",
             "url": "https://github.com/apache/superset/pull/44237",
-            "merged": "2026-09-22",
-            "summary": "Native Time Range filters currently display evaluated ranges using raw ISO-style values (e.g. 2019-01-14), with no way to configure how they're shown."
+            "merged": "2026-09-22"
         },
         {
             "repo": "apache/superset",
@@ -118,8 +116,7 @@
             "number": 43974,
             "title": "Handle self-referential catalog qualifiers",
             "url": "https://github.com/apache/superset/pull/43974",
-            "merged": "2026-09-16",
-            "summary": "DB engine specs without catalog support (e.g. MssqlEngineSpec, which has supports_catalog = False) do not model a catalog-qualified permission/dataset identity."
+            "merged": "2026-09-16"
         },
         {
             "repo": "apache/superset",
@@ -128,8 +125,7 @@
             "number": 38910,
             "title": "Use FILTER_STATE_CACHE_CONFIG timeout for dynamic filter option queries",
             "url": "https://github.com/apache/superset/pull/38910",
-            "merged": "2026-07-24",
-            "summary": "Dynamic native filter option queries currently go through /api/v1/chart/data, which causes them to use DATA_CACHE_CONFIG. This leads to stale dropdown values, especially in cases involving frequently changing data or RLS."
+            "merged": "2026-07-24"
         },
         {
             "repo": "apache/superset",
@@ -138,8 +134,7 @@
             "number": 37978,
             "title": "Restore arrow key navigation in modal inputs opened from dropdown",
             "url": "https://github.com/apache/superset/pull/37978",
-            "merged": "2026-07-11",
-            "summary": "Fixes an issue where keyboard navigation keys (Arrow Left/Right/Up/Down, Home, End) did not work inside input fields in modals opened from the dashboard header dropdown (e.g., “Save as” dashboard modal and “Theme & CSS” modal)."
+            "merged": "2026-07-11"
         },
         {
             "repo": "apache/superset",
@@ -148,8 +143,7 @@
             "number": 38229,
             "title": "Safely render database URIs in startup warnings",
             "url": "https://github.com/apache/superset/pull/38229",
-            "merged": "2026-06-22",
-            "summary": "This PR improves startup warning output by explicitly rendering database URIs with hidden passwords when metadata database connection checks fail."
+            "merged": "2026-06-22"
         },
         {
             "repo": "apache/superset",
@@ -158,8 +152,7 @@
             "number": 37982,
             "title": "Resolve SECRET_KEY lazily to fix silent re-encrypt-secrets failures",
             "url": "https://github.com/apache/superset/pull/37982",
-            "merged": "2026-02-20",
-            "summary": "Fixes an issue where superset re-encrypt-secrets could silently fail to rotate encrypted database secrets."
+            "merged": "2026-02-20"
         },
         {
             "repo": "vitest-dev/vitest",
@@ -168,8 +161,7 @@
             "number": 9214,
             "title": "Improve error message when tsc outputs help text",
             "url": "https://github.com/vitest-dev/vitest/pull/9214",
-            "merged": "2025-12-23",
-            "summary": "Please don't delete this checklist! Before submitting the PR, please make sure you do the following:"
+            "merged": "2025-12-23"
         },
         {
             "repo": "vitest-dev/vitest",
@@ -178,8 +170,7 @@
             "number": 9213,
             "title": "Respect nested test.only within describe.only (fix #9021)",
             "url": "https://github.com/vitest-dev/vitest/pull/9213",
-            "merged": "2025-12-17",
-            "summary": "When test.only is nested inside describe.only, only the test.only test should run, matching Mocha's behavior. Previously, all tests within the describe.only block would execute."
+            "merged": "2025-12-17"
         },
         {
             "repo": "appwrite/appwrite",
@@ -188,8 +179,7 @@
             "number": 10925,
             "title": "Resolve MFA recovery code validation in 1.8.0",
             "url": "https://github.com/appwrite/appwrite/pull/10925",
-            "merged": "2025-12-11",
-            "summary": "Fixes #10740 - Recovery codes not working after update to Appwrite 1.8.0"
+            "merged": "2025-12-11"
         }
     ],
     "open": [
@@ -200,16 +190,7 @@
             "number": 48382,
             "title": "Make concurrent user deletes take turns",
             "url": "https://github.com/apache/superset/pull/48382",
-            "note": "Opened Dec 22, 2026, last activity Dec 24, 2026. Approved, waiting to merge."
-        },
-        {
-            "repo": "apache/superset",
-            "project": "Apache Superset",
-            "stars": "76k",
-            "number": 48373,
-            "title": "Resolve relative ranges on the dataset timezone's clock",
-            "url": "https://github.com/apache/superset/pull/48373",
-            "note": "Opened Dec 22, 2026, last activity Dec 24, 2026. Approved, waiting to merge."
+            "note": "Approved, waiting to merge"
         },
         {
             "repo": "apache/airavata-custos",
@@ -218,7 +199,7 @@
             "number": 774,
             "title": "Keep the SLURM usage window until every job is recorded",
             "url": "https://github.com/apache/airavata-custos/pull/774",
-            "note": "Opened Nov 24, 2026. Waiting for review."
+            "note": "In review"
         },
         {
             "repo": "apache/airavata-custos",
@@ -227,7 +208,7 @@
             "number": 772,
             "title": "Retry failed AMIE packets from the admin API",
             "url": "https://github.com/apache/airavata-custos/pull/772",
-            "note": "Opened Nov 24, 2026. Waiting for review."
+            "note": "In review"
         },
         {
             "repo": "seebom-labs/BOMHort",
@@ -236,20 +217,20 @@
             "number": 700,
             "title": "Walk protobom scoped edges and PACKAGE_OF / OPTIONAL_COMPONENT_OF backward",
             "url": "https://github.com/seebom-labs/BOMHort/pull/700",
-            "note": "Opened Dec 6, 2026, last activity Dec 8, 2026. Waiting for review."
+            "note": "In review"
         }
     ],
     "repos": {
         "Ujjwaljain16/RecoveryOS": {
-            "committed": "2026-10-15",
+            "committed": "2026-12-25",
             "archived": false
         },
         "Ujjwaljain16/firebreak": {
-            "committed": "2026-12-24",
+            "committed": "2026-12-25",
             "archived": false
         },
         "Ujjwaljain16/Warrant": {
-            "committed": "2026-12-18",
+            "committed": "2026-12-25",
             "archived": false
         },
         "Ujjwaljain16/MiniDB": {
@@ -257,7 +238,7 @@
             "archived": false
         },
         "Ujjwaljain16/Fuze": {
-            "committed": "2026-12-23",
+            "committed": "2026-12-25",
             "archived": false
         },
         "Ujjwaljain16/SSE-Observatory": {
@@ -265,23 +246,23 @@
             "archived": false
         },
         "Ujjwaljain16/FlashFlow": {
-            "committed": "2026-12-18",
+            "committed": "2026-12-24",
             "archived": false
         },
         "Ujjwaljain16/TypeAheadX": {
-            "committed": "2026-12-18",
+            "committed": "2026-12-25",
             "archived": false
         },
         "Ujjwaljain16/AgentBrake": {
-            "committed": "2026-12-18",
+            "committed": "2026-12-25",
             "archived": false
         },
         "Ujjwaljain16/CampusSync": {
-            "committed": "2026-12-18",
+            "committed": "2026-12-25",
             "archived": false
         },
         "Ujjwaljain16/campusslot": {
-            "committed": "2026-12-18",
+            "committed": "2026-12-25",
             "archived": false
         },
         "Ujjwaljain16/VaultTabs": {

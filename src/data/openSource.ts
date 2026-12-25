@@ -7,8 +7,7 @@ import github from "./generated/github.json" with { type: "json" };
  * writes `generated/github.json` (merged, open, and the newest commit date of each repository). Never edit that file.
  *
  * What is written by hand is only `CURATED` below: a better summary (or title) for a pull request, keyed by its URL.
- * Without an entry, a pull request shows its own title and the first paragraph of its own description, so a new
- * contribution appears on the site with no work and is never described in words that are not mine or the PR's.
+ * Without an entry, a pull request shows its title alone, so a new contribution appears on the site with no work.
  */
 
 export interface MergedPR {
@@ -17,7 +16,7 @@ export interface MergedPR {
     stars: string;
     number: number;
     title: string;
-    /** Hand-written if curated, else the PR description's first paragraph, else empty. */
+    /** Hand-written, or empty. */
     summary: string;
     merged: string; // YYYY-MM-DD
     url: string;
@@ -37,77 +36,76 @@ export interface OpenPR {
 
 /** Hand-written summaries and titles for pull requests worth explaining better than their own description does. */
 const CURATED: Record<string, { title?: string; summary: string }> = {
-    // Apache Superset #46163
+    "https://github.com/apache/superset/pull/48373": {
+        summary: "On a dataset with its own timezone, \"today\" and \"now\" followed the server's clock. Now its charts follow the dataset's.",
+    },
+    "https://github.com/apache/superset/pull/47541": {
+        summary: "Clicking Stop on a chart left the Trino query running. Now the query gets cancelled too.",
+    },
     "https://github.com/apache/superset/pull/46163": {
-        summary:
-            "You couldn't delete a user who had created anything, even one dashboard, and the error didn't say why. I picked it up and fixed it.",
+        summary: "You couldn't delete a user who had created anything, even one dashboard. Now you can: shared work stays, personal leftovers go, and the last admin can't be deleted.",
     },
-    // Metacog Hypergraph #92
-    "https://github.com/metacoglabs/hypergraph/pull/92": {
-        summary:
-            "After a crash, a transaction that never committed could come back after a second crash and even delete committed data, because the first checkpoint put the old lsn back. The checkpointer now starts from the lsn recovery computed, and recovery raises the next transaction id above any id in the log. Three regression tests fail on main and pass; the bug was reported as #91.",
+    "https://github.com/apache/superset/pull/46446": {
+        title: "Keep newly added metrics from vanishing after a save",
+        summary: "A metric you'd just added could vanish from the editor, and the next save deleted it for real. Now it stays.",
     },
-    // Apache Superset #44248
     "https://github.com/apache/superset/pull/44248": {
-        summary:
-            "Publishing an image for a release cut before the superset Dockerfile stage existed failed with \"target stage could not be found\". The release workflow now checks the target supersetbot would use against the checked-out Dockerfile and builds from lean when only that stage is missing; any other mismatch still fails.",
+        title: "Publish Docker images for older releases again",
+        summary: "Publishing images for an older release failed, because the workflow expected a build stage that release never had. Now it uses the one it did have.",
     },
-    // Apache Superset #43985
     "https://github.com/apache/superset/pull/43985": {
-        summary:
-            "A SQL Lab query used as a chart datasource added no row-level-security material to its cache key, so two viewers with different RLS on the underlying tables could share a cached result. The key now includes the applicable predicates, with a regression test; a test for the already-fixed query path is added too.",
+        title: "Keep cached SQL Lab charts separate for people with different access",
+        summary: "Charts made straight from a SQL Lab query could share one cached result between people allowed to see different rows. Now they don't.",
     },
-    // Apache Superset #44142
     "https://github.com/apache/superset/pull/44142": {
-        summary:
-            "Added migrations and security-manager logic that remove deprecated permissions left behind by upgrades, with tests and upgrade notes.",
+        summary: "Superset kept permissions for features it had dropped. This cleans up 39: 29 move to their replacement and 10 are deleted.",
     },
-    // Apache Superset #44237
     "https://github.com/apache/superset/pull/44237": {
-        summary:
-            "Added a filter-level display format for native time filters, reusing the D3 time-format setup.",
+        summary: "You can now choose how a dashboard's time filter shows its dates.",
     },
-    // Apache Superset #43974
     "https://github.com/apache/superset/pull/43974": {
-        summary:
-            "Fixed permission lookups for names like db.dbo.table on engines without catalog support, across the DB engine specs and the security manager.",
+        title: "Let SQL Server queries name their own database",
+        summary: "People were refused for naming the database they were already connected to. Now it works when the connection's settings say which database that is.",
     },
-    // Apache Superset #38910
     "https://github.com/apache/superset/pull/38910": {
-        summary:
-            "Dynamic native-filter option queries now use the filter-state cache timeout, fixing stale dropdown values.",
+        title: "Give filter dropdowns their own cache timeout",
+        summary: "Dropdowns could show old values for as long as charts stayed cached. Admins can now set a shorter time for them.",
     },
-    // Apache Superset #37978
     "https://github.com/apache/superset/pull/37978": {
         title: "Restore arrow key navigation in modal inputs opened from a dropdown",
-        summary:
-            "Stopped keyboard events bubbling to the menu handler so arrow, Home and End keys work in those inputs.",
+        summary: "In dialogs opened from a dashboard's menu, the arrow, Home and End keys didn't move the text cursor. Now they do.",
     },
-    // Apache Superset #38229
     "https://github.com/apache/superset/pull/38229": {
-        summary:
-            "Masked database passwords when metadata database URIs are printed in startup warnings and by test-db.",
+        summary: "If Superset couldn't reach its own database at startup, the warning printed the password. Now it's masked.",
     },
-    // Apache Superset #37982
     "https://github.com/apache/superset/pull/37982": {
-        summary:
-            "Made EncryptedType resolve SECRET_KEY lazily, fixing silent failures of the re-encrypt-secrets command during key rotation. Added an integration test.",
+        title: "Always use the current SECRET_KEY",
+        summary: "Superset could keep using an old key after it changed. This fixed one of two bugs that broke key rotation.",
     },
-    // Vitest #9214
+    "https://github.com/metacoglabs/hypergraph/pull/106": {
+        summary: "A retried write could be told \"already done\" before the first try was safely saved. Now the retry waits.",
+    },
+    "https://github.com/metacoglabs/hypergraph/pull/92": {
+        title: "Recover correctly after two crashes in a row",
+        summary: "A second crash could bring back a write that never finished, or lose one that did. I reported it, then fixed it.",
+    },
+    "https://github.com/kubernetes-sigs/gateway-api/pull/5401": {
+        title: "Stop a test helper from crashing on an empty list",
+        summary: "It could crash where it should have reported a failed check. Now it reports it.",
+    },
+    "https://github.com/kubernetes-sigs/gateway-api/pull/5398": {
+        title: "Print the namespace, not a memory address",
+        summary: "Test messages showed a memory address where a Gateway's namespace should be.",
+    },
     "https://github.com/vitest-dev/vitest/pull/9214": {
-        summary:
-            "Detects when tsc prints its help text (no tsconfig found) and raises a clear error instead of dumping over a hundred lines. With tests.",
+        summary: "With no tsconfig, Vitest's type check printed TypeScript's whole help page as the error. Now it tells you what's missing.",
     },
-    // Vitest #9213
     "https://github.com/vitest-dev/vitest/pull/9213": {
         title: "Respect nested test.only within describe.only",
-        summary:
-            "A test.only nested inside describe.only now runs only the .only tests, matching Mocha. Added a regression test. First released in v4.0.17.",
+        summary: "A test marked .only inside a .only group still ran the whole group. Now it runs just that test.",
     },
-    // Appwrite #10925
     "https://github.com/appwrite/appwrite/pull/10925": {
-        summary:
-            "MFA recovery codes were rejected as invalid because a type constant was lower-cased. Fixed it and added an end-to-end test. First released in v1.9.0-rc.1 (not in 1.8.1).",
+        summary: "Valid MFA recovery codes were always rejected in 1.8.0, because of one lower-cased word. Fixed in 1.9.0.",
     },
 };
 
@@ -121,7 +119,7 @@ export const mergedPRs: MergedPR[] = github.merged.map((pr) => {
         stars: pr.stars,
         number: pr.number,
         title: curated?.title ?? pr.title,
-        summary: curated?.summary ?? pr.summary,
+        summary: curated?.summary ?? "",
         merged: pr.merged,
         url: pr.url,
     };

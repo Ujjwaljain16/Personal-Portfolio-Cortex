@@ -56,7 +56,7 @@ async function graphql(query, variables = {}) {
 async function fetchPullRequests() {
     const query = `query($login:String!,$after:String){ user(login:$login){ pullRequests(first:50, after:$after,
       states:[MERGED,OPEN], orderBy:{field:CREATED_AT,direction:DESC}){ pageInfo{hasNextPage endCursor}
-      nodes{ number title url state isDraft createdAt updatedAt mergedAt reviewDecision bodyText
+      nodes{ number title url state isDraft updatedAt mergedAt reviewDecision
         repository{ nameWithOwner stargazerCount isPrivate owner{login} } } } } }`;
     const nodes = [];
     let after = null;
