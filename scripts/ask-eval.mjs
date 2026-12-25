@@ -268,8 +268,8 @@ const CASES = [
         name: "Grounding: Firebreak's accuracy",
         q: "firebreak how accurate is it really?",
         checks: [
-            ["the first run", has(/25/)],
-            ["the rerun that scored lower", has(/73 ?%/)],
+            ["the nine runs", has(/8 (right|of|out of)|8\/9/i)],
+            ["the harder incidents", has(/\b(1|one) (of|out of|right)|1\/4|got (1|one)\b/i)],
         ],
     },
     {

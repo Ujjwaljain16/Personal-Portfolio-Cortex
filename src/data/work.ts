@@ -55,14 +55,14 @@ export const measurements: Measurement[] = [
     },
     {
         projectId: "firebreak",
-        what: "One agent matched a team of six at a tenth of the tokens",
+        what: "One agent matched a team of six on far fewer tokens, until I modelled real outages",
         cut: "fewer tokens for the same score",
         // Thousands of tokens.
         before: 86,
         after: 8.7,
         beforeText: "86k",
         afterText: "8.7k",
-        context: "The same nine runs of three hard incidents, on one laptop. Each named the right service in 8 of 9 (paired difference 0, interval −33 to +33 points). Median tokens, as estimated by the model gateway.",
+        context: "Nine runs of three tricky incidents. Each got 8 right.",
         href: "/projects/firebreak#evidence",
     },
     {
@@ -130,7 +130,7 @@ export const previews: Record<string, { pitch: string; decision: string; limit: 
     },
     firebreak: {
         pitch: "When an alert fires, someone has to dig through metrics, logs and traces. Firebreak does the digging, shows its evidence, and asks before it fixes anything.",
-        decision: "I also built a team of specialist agents. It scored the same as one agent for ten times the tokens, so I kept one agent as the default.",
+        decision: "A team of six agents cost ten times the tokens, so one agent goes first. I can have the team step in when its answer looks weak.",
         limit: "I've only tested it on faults I injected into a small app, never on a real incident.",
         follow: "Follow an alert",
     },
@@ -197,7 +197,7 @@ export const archive: Record<string, { line: string; result?: [value: string, co
     fuze: { line: "Finds the saved pages that are relevant to what I'm working on.", result: ["3,026 → 1,661 ms", "median search time on the live app"] },
     campussync: { line: "Signed certificates that anyone can check.", result: ["1,172 → 0.2 ms", "credential lookup, offline benchmark"] },
     campusslot: { line: "A room-booking service, and the platform that keeps it running.", result: ["535 → 27", "failed requests from the same bad release"] },
-    firebreak: { line: "Investigates an alert, cites its evidence, and asks before it fixes.", result: ["8.7k, not 86k tokens", "one agent matched a team of six"] },
+    firebreak: { line: "Investigates an alert, cites its evidence, and asks before it fixes.", result: ["8.7k, not 86k tokens", "one agent vs a team of six, same nine runs"] },
     warrant: { line: "An AI agent's work counts only after the host has checked it.", result: ["100% → 3.9%", "of 77 wrong “done” claims accepted"] },
     "sse-observatory": { line: "Says why an event stream is stuck, late or losing events.", result: ["600 → 31 ms", "timer delay (p95) in a 20,000-event burst"] },
     minidb: { line: "A relational database from scratch, built by two people.", result: ["1.0–2.3×", "speed-up, against the 5–10× I aimed for"] },

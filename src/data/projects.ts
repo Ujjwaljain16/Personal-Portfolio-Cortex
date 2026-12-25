@@ -34,6 +34,8 @@ export interface Evidence {
     text: string;
     /** Path inside `repo` (resolved to a GitHub blob link). */
     source?: string;
+    /** Sources shown under a plain label instead of their path. */
+    links?: { label: string; source: string }[];
 }
 
 export interface ProjectLink {
@@ -190,76 +192,54 @@ export const projects: Project[] = [
         name: "Firebreak",
         tier: "flagship",
         tagline: "When something breaks at 3am, someone has to dig through metrics, logs and traces. Firebreak does the digging, shows its evidence, and asks before it fixes anything.",
-        status: "ongoing",
+        status: "finished",
         headline: {
             value: "8.7k vs 86k",
-            label: "median tokens per incident: one agent matched a team of six at a tenth of the tokens, each right in 8 of 9 runs on three hard injected incidents",
+            label: "median tokens per incident, one agent against a team of six, on the same nine runs. Each got 8 right; on harder incidents the team did better",
         },
         origin: "Personal project",
         period: "Nov 2026 – Dec 2026",
         problem: "I wanted an agent that points to the evidence it actually fetched, and suggests a fix that waits for a person. To know whether it was any good, I also needed incidents where I already knew the answer.",
         approach: [
-            "The agent runs on LangGraph with read-only tools over Prometheus, Loki and Tempo, and it has to cite evidence it fetched. I also built a team version, with a Lead, four specialists querying metrics, logs, traces and deploys at once, and a Verifier, so I could compare the two on the same alerts.",
-            "Fixes go through a policy engine. In staging, a rollback waits for a person, who sees its blast radius, the query that has to recover, what happens if it fails and a 15-minute expiry. After acting, Firebreak re-checks the alert's own condition three times. A fix that doesn't help is undone and the run goes to a person.",
-            "Runs survive crashes through Postgres leases, checkpoints and an exactly-once action ledger. I tested that by hard-killing real worker processes and comparing the resumed run with an uninterrupted one.",
-            "Telemetry comes in through direct HTTP clients or Grafana's MCP server (read-only, with a pinned tool manifest that disables any tool that is missing or re-shaped, and one session per call). If a backend dies mid-investigation, the result is forced to inconclusive, keeps only the findings it cited and names the lost backend, so it never says \"all fine\" just because it couldn't look.",
-            "The gym is a small microservice app I inject faults into: latency, errors, bad deploys, pool exhaustion and a Redis outage. I know the right answer each time, so I can score every prompt and design change.",
-            "It finds similar past incidents by embedding them. The default install uses a hashing embedder that needs no model; sentence-transformers is an opt-in extra.",
+            "The agent can only read. Its answer has to cite evidence it actually fetched, and if a data source dies halfway, it says it doesn't know.",
+            "Fixes take a separate path. In staging and production, a person sees what will change and has 15 minutes to approve it. Firebreak then checks that the alert has cleared, and undoes a rollback that didn't help.",
+            "I test it on a small app that I break on purpose, so I always know the right answer.",
         ],
         evidence: [
             {
-                text: "On 25 injected incidents (5 scenarios, 5 runs each) the agent named the right service every time, against 76% for a rule-based heuristic. A later rerun scored 73% without incident memory. I wouldn't lean on that gap too hard. It's likely but not shown at 95% (+24 points, interval +0 to +64), almost all of it comes from one scenario, and I had tuned the prompt on this same suite.",
-                source: "evals/reports/20261125T2252Z-m2.md",
+                text: "On nine runs of three tricky incidents, one agent and the team each got 8 right. On four modelled on real outages, the team got 4 and one agent got 1. Calling the team only for weak answers would have got 3, for about half the team's tokens.",
+                links: [
+                    { label: "See the nine runs", source: "evals/reports/20261128T0511Z-m3.md" },
+                    { label: "The other four", source: "decisions.md#d-153-the-adaptive-agent-hands-over-within-a-050-margin-chosen-on-old-runs-and-held-out-on-gym-real" },
+                ],
             },
             {
-                text: "A team of six agents scored the same as one: 8 of 9 each on three harder scenarios. It used about 10 times the tokens (8.7k against 86k per incident at the median) and took 6 times as long (61 s against 382 s), so I kept the single agent.",
-                source: "evals/reports/20261128T0511Z-m3.md",
+                text: "I killed the worker 200 times, half during investigations and half during fixes. Every run ended the same as if I hadn't, and no fix was lost or repeated. These used recorded model answers and a stand-in for the live app.",
+                links: [
+                    { label: "Kills while investigating", source: "evals/chaos/20261225T0640Z-kills-seed20261128.jsonl" },
+                    { label: "Kills while fixing", source: "evals/chaos/20261225T0640Z-remediation-kills-seed20261128.jsonl" },
+                ],
             },
             {
-                text: "I hard-killed real worker processes at 100 points during investigations and resumed them, and none ended differently (replayed from recordings, no live model). During fixes, no change was repeated or lost at 100 of 100 kill points. A different seed did go wrong at 2 of 100; I fixed the race and that seed then passed.",
-                source: "evals/chaos/20261128T0821Z-kills-seed20261128.jsonl",
+                text: "On the live test app, it rolled back a bad deploy and restarted a service, once each. When a rollback didn't help, it undid it and called a person. The diagnoses were recorded.",
+                links: [
+                    { label: "What happened, step by step", source: "decisions.md#d-141-m78-replayed-diagnoses-fixed-two-live-gym-incidents-and-undid-a-fix-that-didnt-help" },
+                ],
             },
             {
-                text: "I then built three harder scenarios meant to defeat rule-based methods, and froze them before scoring the agent. Two classical baselines each scored 0 of 15 on a Linux CI run. On a control set they scored 72% and 48%, so they aren't simply broken.",
-                source: "decisions.md",
-            },
-            {
-                text: "A property test over approvals and policy found 0 unsafe actions in 3,000 generated cases.",
-                source: "decisions.md",
-            },
-            {
-                text: "On the live test app, rolling back a bad deploy and restarting a service each happened exactly once, and a rollback that didn't help was undone and handed to a person. The diagnoses were replayed and no approval was needed, so this doesn't test the approval step.",
-                source: "decisions.md",
-            },
-            {
-                text: "Reading telemetry through Grafana's MCP server showed no clear accuracy difference over 48 paired runs, and costs about 40 ms more per tool call at the median.",
-                source: "tests/integration/test_mcp_parity.py",
-            },
-            {
-                text: "When I killed the Grafana MCP server mid-investigation, the agent handed over as inconclusive and kept the finding it had cited. That's one live run.",
-                source: "tests/unit/test_outage.py",
-            },
-            {
-                text: "Its memory found a past run with the same cause in the top 3 for 46 of 47 recorded runs, but only 16 of 32 when the match had to come from a different scenario.",
-                source: "decisions.md",
+                text: "I killed its telemetry server mid-investigation. It kept what it had found and said it couldn't be sure. I've done that once.",
+                links: [
+                    { label: "How it handles that", source: "decisions.md#d-077-the-tool-outage-one-mcp-session-per-call-a-deterministic-escalation-outcome-scoring" },
+                ],
             },
         ],
-        limitations: [
-            "My samples are small: 3 to 5 scenarios per suite and 1 to 5 runs each, on one laptop. Most confidence intervals include zero.",
-            "I couldn't reproduce the 100% on the first suite: a later rerun scored 73% without incident memory, and 100% with memory seeded from those same incidents.",
-            "The gym is a small synthetic app with injected faults. I haven't tried Firebreak on real production traffic or a real incident, and I've only shown fixes working there, with replayed diagnoses.",
-        ],
+        limitations: ["It has only seen faults I caused, in a small app on my laptop.", "I haven't run enough tests for small score differences to mean much."],
         tech: ["Python", "LangGraph", "FastAPI", "PostgreSQL", "Claude", "MCP", "OpenTelemetry", "Prometheus", "Loki", "Tempo", "Docker"],
         areas: ["ai", "backend"],
-        next: [
-            "Merge the Verifier fix (an open pull request) and re-measure the team against the single agent.",
-            "Run a live model through a fix from start to finish; so far fixes have run on the gym with replayed diagnoses.",
-            "Repeat the 25-of-25 result on a suite the prompt was not tuned on, with more scenarios and runs.",
-        ],
+        next: ["Let a live model take an incident all the way from alert to fix."],
         repo: "Ujjwaljain16/firebreak",
         links: [
             { label: "Source on GitHub", href: gh("Ujjwaljain16/firebreak") },
-            { label: "Tags (v1.0.0 to v1.3.0)", href: "https://github.com/Ujjwaljain16/firebreak/tags" },
             { label: "Decision log", href: "https://github.com/Ujjwaljain16/firebreak/blob/main/decisions.md" },
             { label: "Trace: one agent", href: "https://smith.langchain.com/public/b604ec44-e010-468c-8ac9-9aef66947d4c/r/01a2282f-f737-73a3-8d71-ca55126ec54f" },
             { label: "Trace: the team", href: "https://smith.langchain.com/public/3a8065d1-043a-4fd7-8e56-bc8d0289c589/r/01a2209c-39e5-7331-b0bb-db77ca712d2d" },

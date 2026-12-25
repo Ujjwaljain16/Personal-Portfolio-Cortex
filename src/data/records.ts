@@ -7024,7 +7024,134 @@ export const records: EngineeringRecord[] = [
                 "note": "Generated from the recorded runs; CI regenerates it and fails on any difference."
             }
         ]
-    }
+    },
+    {
+        "id": "firebreak-one-agent-first-team-when-unsure",
+        "kind": "decision",
+        "project": "Firebreak",
+        "projectId": "firebreak",
+        "provenance": "recorded",
+        "rationaleSource": "stated",
+        "origin": "personal",
+        "authors": [
+            "Ujjwaljain16"
+        ],
+        "title": "One agent first, the team only when it's unsure",
+        "summary": "The team is better on hard incidents, but it costs about nine times the tokens.",
+        "date": "2026-12-24",
+        "dateSource": "commit 6517560 (2026-12-24)",
+        "featured": false,
+        "context": "On my first tests a team of six agents was no better than one. Then I modelled four incidents on real outages, and the team got all 4 while one agent got 1.",
+        "decision": "One agent answers first. If its top two causes are too close to call, it can hand over to the team. It's a mode you switch on; by default one agent still works alone.",
+        "alternatives": [
+            {
+                "option": "Always use the team",
+                "whyNot": "It got all four right, but for about 8.5 times the tokens."
+            },
+            {
+                "option": "Go by how confident the agent says it is",
+                "whyNot": "It's too sure of itself."
+            }
+        ],
+        "consequences": "I picked the cut-off from 24 old runs and then tried it on the four new incidents. Working from recorded answers, it would have got 3 of 4 for about half the team's tokens. It still missed one, where the agent said nothing was wrong. That's a small sample, so it's a better default, not a proven best.",
+        "status": "adopted",
+        "evidence": [
+            {
+                "type": "commit",
+                "label": "6517560",
+                "href": "https://github.com/Ujjwaljain16/firebreak/commit/6517560",
+                "note": "the adaptive agent hands over within a 0.50 margin"
+            },
+            {
+                "type": "doc",
+                "label": "Decision log, D-153",
+                "href": "https://github.com/Ujjwaljain16/firebreak/blob/main/decisions.md#d-153-the-adaptive-agent-hands-over-within-a-050-margin-chosen-on-old-runs-and-held-out-on-gym-real",
+                "note": "how the cut-off was chosen, and the four held-out incidents"
+            }
+        ],
+        "verification": "Read against D-153, D-150 and D-136 in the decision log. The combined result is worked out from recorded runs, not a live run."
+    },
+    {
+        "id": "firebreak-memory-helped-without-recall",
+        "kind": "investigation",
+        "project": "Firebreak",
+        "projectId": "firebreak",
+        "provenance": "recorded",
+        "rationaleSource": "stated",
+        "origin": "personal",
+        "authors": [
+            "Ujjwaljain16"
+        ],
+        "title": "Memory fixed the answers without finding the right memory",
+        "summary": "The agent started getting one incident right, though it was never shown the past incident that matched.",
+        "date": "2026-12-23",
+        "dateSource": "commit 738694d (2026-12-23); the runs are from 2026-12-22",
+        "featured": false,
+        "question": "Does remembering past incidents help it solve new ones?",
+        "method": "I gave the agent notes from past incidents and reran the same tests with and without them.",
+        "result": "It helped, but not the way I expected. On one incident it went from 0 of 3 to 3 of 3, yet the matching past incident never came up. The likely reason: the old notes all named the service at fault, so it learned to answer that way instead of naming the part underneath. One line in the prompt might do the same. I haven't tested that. These were also the same incidents the notes came from, which makes it an easy test.",
+        "measured": true,
+        "numbers": [
+            {
+                "label": "The cache outage, without memory / with memory",
+                "value": "0 of 3 / 3 of 3",
+                "source": "evals/reports/20261222T2054Z-gym-v0-memory-exp7.md"
+            }
+        ],
+        "verdict": "partial",
+        "evidence": [
+            {
+                "type": "commit",
+                "label": "738694d",
+                "href": "https://github.com/Ujjwaljain16/firebreak/commit/738694d",
+                "note": "the write-up of the experiment"
+            },
+            {
+                "type": "benchmark",
+                "label": "The full comparison",
+                "href": "https://github.com/Ujjwaljain16/firebreak/blob/main/evals/reports/20261222T2054Z-gym-v0-memory-exp7.md",
+                "note": "every score with and without memory"
+            }
+        ],
+        "verification": "Read against D-099 and its report, which holds the 0/3 and 3/3 counts. The explanation is a likely reading, not a proven one."
+    },
+    {
+        "id": "firebreak-repeated-alert-stopped-the-queue",
+        "kind": "investigation",
+        "project": "Firebreak",
+        "projectId": "firebreak",
+        "provenance": "recorded",
+        "rationaleSource": "stated",
+        "origin": "personal",
+        "authors": [
+            "Ujjwaljain16"
+        ],
+        "title": "One repeated alert could stop the whole queue",
+        "summary": "The worker crashed on it, restarted, and crashed on it again.",
+        "date": "2026-12-25",
+        "dateSource": "commit f8f6574 (2026-12-25), merged in pull request #108",
+        "featured": false,
+        "question": "What happens if the same alert fires again while a fix is waiting for approval?",
+        "method": "I spotted it while going back over the queue code, then wrote tests that repeat an alert during each kind of wait.",
+        "result": "It started a second run for the same problem. When the first one woke up, the database refused to have two open at once, and the worker died. It died again on every restart, with everything else stuck behind it. Now a waiting run still counts as open, so a repeat joins it, and one failed claim no longer kills the worker. I only saw this in tests, never in real use.",
+        "measured": false,
+        "verdict": "confirmed",
+        "evidence": [
+            {
+                "type": "pr",
+                "label": "Pull request #108",
+                "href": "https://github.com/Ujjwaljain16/firebreak/pull/108",
+                "note": "the fix and its tests"
+            },
+            {
+                "type": "doc",
+                "label": "Decision log, D-154",
+                "href": "https://github.com/Ujjwaljain16/firebreak/blob/main/decisions.md#d-154-a-parked-run-still-counts-as-its-groups-open-run",
+                "note": "why a waiting run still counts as open"
+            }
+        ],
+        "verification": "Read against D-154 and commit f8f6574. The log says the new tests fail on the old code."
+    },
 ];
 
 export const decisions = records.filter((r) => r.kind === "decision");

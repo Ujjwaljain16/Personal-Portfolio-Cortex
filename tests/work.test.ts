@@ -101,9 +101,9 @@ describe("the home page", () => {
 describe("numbers inside the exhibits", () => {
     it("repeat Firebreak's team comparison from its evidence", () => {
         const text = getProject("firebreak")!.evidence.map((e) => e.text).join(" ");
-        expect(text).toContain(`${agents.right} of ${agents.runs} each on three harder scenarios`);
-        expect(text).toContain("(8.7k against 86k per incident at the median)");
-        expect(text).toContain(`(${agents.oneSeconds} s against ${agents.teamSeconds} s)`);
+        expect(text).toContain(`On nine runs of three tricky incidents, one agent and the team each got ${agents.right} right.`);
+        expect(agents.runs).toBe(9);
+        expect(measurements.find((m) => m.projectId === "firebreak")!.context).toContain(`Each got ${agents.right} right`);
     });
 
     it("agree with the measurement they explain", () => {

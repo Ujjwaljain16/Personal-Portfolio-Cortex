@@ -52,12 +52,6 @@ export const nowItems: NowItem[] = [
         linkLabel: "Pull request",
     })),
     {
-        status: "Building",
-        text: "Firebreak, which investigates an alert, shows its evidence, and asks before it fixes anything." + lastCommit("Ujjwaljain16/firebreak"),
-        href: "/projects/firebreak",
-        linkLabel: "Project page",
-    },
-    {
         status: "Just fixed",
         text: "MiniDB's undo. Aborting a transaction now reverses its changes, and a second crash during recovery doesn't bring them back.",
         href: "/decisions#minidb-aries-lite-no-clrs-lsn-as-wal-offset",

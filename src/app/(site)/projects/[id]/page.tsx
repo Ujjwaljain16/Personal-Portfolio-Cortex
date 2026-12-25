@@ -132,11 +132,22 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
         { id: "stack", label: "Stack", show: project.tech.length > 0 },
     ].filter((x) => x.show);
 
+    // One leftover item isn't worth hiding.
+    const evidenceShown = project.evidence.length === EVIDENCE_SHOWN + 1 ? EVIDENCE_SHOWN + 1 : EVIDENCE_SHOWN;
     const evidence = (items: typeof project.evidence) => (
         <ul className="plain-list measure">
             {items.map((e) => (
                 <li key={e.text}>
                     <p>{e.text}</p>
+                    {e.links && (
+                        <p className="mt-3 flex flex-wrap gap-x-6 gap-y-2">
+                            {e.links.map((l) => (
+                                <a key={l.source} href={sourceUrl(project.repo, l.source)} target="_blank" rel="noopener noreferrer" className="text-link">
+                                    {l.label}
+                                </a>
+                            ))}
+                        </p>
+                    )}
                     {e.source && (
                         <a href={sourceUrl(project.repo, e.source)} target="_blank" rel="noopener noreferrer" className="source-chip mt-3" title="Open the source file on GitHub">
                             <FileText className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -306,11 +317,11 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
                 )}
 
                 <Split id="evidence" title="Proof">
-                    {evidence(project.evidence.slice(0, EVIDENCE_SHOWN))}
-                    {project.evidence.length > EVIDENCE_SHOWN && (
+                    {evidence(project.evidence.slice(0, evidenceShown))}
+                    {project.evidence.length > evidenceShown && (
                         <details className="fold">
-                            <summary>{project.evidence.length - EVIDENCE_SHOWN} more</summary>
-                            {evidence(project.evidence.slice(EVIDENCE_SHOWN))}
+                            <summary>{project.evidence.length - evidenceShown} more</summary>
+                            {evidence(project.evidence.slice(evidenceShown))}
                         </details>
                     )}
                 </Split>
