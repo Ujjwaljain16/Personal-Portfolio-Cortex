@@ -85,7 +85,7 @@ export const measurements: Measurement[] = [
         after: 31,
         beforeText: "600 ms",
         afterText: "31 ms",
-        context: "Local browser benchmark. The first figure is approximate, and a later re-run on another setup did not reproduce the table exactly.",
+        context: "Measured in my own browser. The 600 is approximate; a later re-run of the fixed version gave 20 ms.",
         href: "/investigations#sse-doctor-overhead-and-the-resorting-bug",
     },
 ];
@@ -142,8 +142,8 @@ export const previews: Record<string, { pitch: string; decision: string; limit: 
     },
     "sse-observatory": {
         pitch: "Devtools show you the events, but not why a stream got stuck. This tells you why, and turns the answer into a test.",
-        decision: "I profiled my own tool and found it re-sorting a 256-sample window on every query. I now keep the window sorted as samples arrive, and the stall is gone.",
-        limit: "I still haven't shown that it stays under 2% CPU, which was my goal.",
+        decision: "I profiled my own tool and found it sorting the same 256 samples again for every new event. Now each one goes straight into its place.",
+        limit: "I wanted it to use under 2% CPU. It's a bit over.",
         follow: "Follow an event",
     },
 };

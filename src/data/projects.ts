@@ -111,8 +111,8 @@ export interface AlsoBuilt {
 
 const gh =(repo: string) => `https://github.com/${repo}`;
 
-/** SSE-Observatory v2.0.0: the commit main points at since the release on 15 Nov 2026 (merge of PR #68). Evidence is pinned to it. */
-const SSE_RELEASE = "7519e4852fe8ccc90c75daeb2625ce5436fdf324";
+/** SSE-Observatory's main after v2.1.0, with the last 90-minute memory run. */
+const SSE_MAIN = "db2b360373578ee74e56175e10442ff327d93f09";
 
 /** AgentBrake v4: the commit on main since 17 Nov 2026. Its new files are pinned to it. */
 const AGENTBRAKE_V4 = "28071e182080c4123f664fc1420fbb2124a650dc";
@@ -489,76 +489,31 @@ export const projects: Project[] = [
         tagline: "Live feeds, like chat replies or scores, often arrive over a Server-Sent Events (SSE) stream. When one stalls, the browser shows you that it stopped, not why. This tells you why.",
         status: "shipped",
         origin: "Personal project",
-        period: "Feb 2026 – present · v1.0.0 tagged 20 Oct 2026, v2.0.0 released 15 Nov 2026",
-        problem: "A stream can stall, arrive in bursts, skip events or reconnect badly, and devtools won't say which. Even once you've seen the bug, it's hard to share, because the capture holds secrets, and hard to keep fixed.",
+        period: "Feb 2026 – present · v2.1.0 released 23 Nov 2026",
+        problem: "A stream can stall, arrive in bursts, skip events or keep reconnecting, and devtools won't tell you which. It's also hard to show anyone else, because the recording can hold secrets.",
         approach: [
-            "I started with a viewer (v1). It has an SSE client that resumes with Last-Event-ID and backs off with jitter, a query language compiled to closures, and interceptors that run in a worker with a 100 ms timeout. A SharedWorker keeps one upstream connection per stream, however many tabs are open.",
-            "Then came the Stream Doctor (v2): fifteen diagnostic rules over what the client observed. Each finding keeps the facts, with pointers to the records that show them, apart from a \"Likely:\" deduction and its alternatives. A check that couldn't run is reported as \"not evaluated\", never as healthy.",
-            "You can save a capture with its secrets redacted, share a report, export curl, or generate a scenario file from it. I test the rules against a failure lab of 23 captures, each with the findings it must and must not raise.",
-            "sse-doctor is the command-line version, with probe, analyze, report, compare, env-diff, validate, repro, test, replay and selftest, and exit codes that CI can act on. validate answers \"did the fix work?\", and says \"inconclusive\" rather than \"fixed\" when it can't tell.",
-            "In production the proxy is closed by default. It has a same-origin check, an SSRF guard that checks every DNS answer and pins the connection to the address it validated, no redirects, and caps on bytes, time and concurrency.",
+            "It started as a viewer for live streams. Then I added the Stream Doctor: fifteen checks that look at what arrived and when, and explain what probably went wrong.",
+            "It keeps what it saw apart from what it's guessing. If a check couldn't run, it says so.",
+            "You can export a report with secrets redacted, or turn the problem into a test that runs in CI. sse-doctor does the same from the command line.",
         ],
         evidence: [
-            {
-                text: "Every question sorted all 256 samples again, which held up the page. After the fix, timers fired 31 ms late (p95) in a 20,000-event burst instead of about 600 ms. A later re-run on another setup didn't match that table exactly, and I haven't shown the target of under 2% CPU at 500 events/s.",
-                source: `README.md@${SSE_RELEASE}`,
-            },
-            {
-                text: "I didn't want the tests to just agree with my own code, so they check it against the official parsing rules, the test server's own log and the specification's examples.",
-                source: `docs/technical/testing-campaign.md@${SSE_RELEASE}`,
-            },
-            {
-                text: "About 2,400 tests pass in CI, plus 176 in real browsers.",
-                source: `docs/technical/testing-campaign.md@${SSE_RELEASE}`,
-            },
-            {
-                text: "I built v2 on its own branch from 21 Oct 2026 and released it on 15 Nov 2026. Pull request #68 merged it to main, the tag v2.0.0 and a GitHub release are published, and the hosted demo runs it.",
-            },
-            {
-                text: "You can install the command-line tool from npm as sse-doctor: 2.0.0 came out on 15 Nov 2026 and 2.0.1 on 16 Nov 2026, both built from commits that are now on main. I published them by hand, so unlike AgentBrake's releases they carry no provenance attestation.",
-            },
-            {
-                text: "The docs cover all fifteen rules, the list of what couldn't be checked, and why facts and deductions are never mixed.",
-                source: `docs/technical/diagnostics.md@${SSE_RELEASE}`,
-            },
-            {
-                text: "Every command and its exit codes are written down (0 passed, 1 finding, 2 usage, 3 could not run, 4 inconclusive), including how validate decides.",
-                source: `docs/guide/cli.md@${SSE_RELEASE}`,
-            },
-            {
-                text: "The proxy used to be an open relay, so I rewrote it: closed by default, an SSRF guard that checks DNS answers and pins the connection, and caps on bytes, time and concurrency.",
-                source: `lib/proxy/guard.js@${SSE_RELEASE}`,
-            },
-            {
-                text: "Tests cover the guard's private-address cases, frame integrity, caps and disconnects.",
-                source: `src/tests/proxyGuard.test.ts@${SSE_RELEASE}`,
-            },
-            {
-                text: "CI runs lint, typecheck, tests and the build on Ubuntu and Windows, plus a dependency audit, a Docker build and start, and Playwright on Chromium with a separate Firefox and WebKit job.",
-                source: `.github/workflows/ci.yml@${SSE_RELEASE}`,
-            },
+            { text: "In a burst of 20,000 events, the page went from running about 600 ms late to 31 ms (p95).", links: [{ label: "See the measurements", source: "README.md@45a9ca8ede1cf4107ba27fe783f19a0045839867" }] },
+            { text: "I left it running for 90 minutes at 200 events a second. Memory stayed between 10 and 20 MB, after I fixed a leak an earlier run had found.", links: [{ label: "See the long runs", source: `docs/technical/limitations.md@${SSE_MAIN}` }] },
+            { text: "I test the checks on 30 recorded streams, some broken and some healthy, so it also has to stay quiet when nothing's wrong.", links: [{ label: "See the streams", source: `public/lab/index.json@${SSE_MAIN}` }] },
         ],
-        limitations: [
-            "I haven't shown that the Doctor meets its CPU target (under 2% at 500 events/s): the main thread is busy 70 to 98% of the time in every measured variant.",
-            "It judges one stream from one browser's point of view, so it can say that bytes stopped, not which layer stopped them.",
-            "I haven't tested Safari, mobile, real screen readers or a real CDN, and one browser test is still flaky.",
-        ],
+        limitations: ["It sees the stream from one place, so it can tell you the data stopped, not who stopped it.", "I wanted the checks to use under 2% of a CPU core at 500 events a second. In my last test they added about 3%, or 11% with the panel open."],
         tech: ["TypeScript", "React", "Vite", "Web Workers", "SharedWorker", "IndexedDB", "Express", "Node.js CLI", "Vitest", "fast-check", "Playwright"],
         areas: ["tools"],
-        next: [
-            "Finish what my testing campaign left open: I haven't run the full paired benchmark harness or the heap-slope soak gate, and real v1 recordings are still missing.",
-            "Get CPU use under 2%, or drop that target.",
-        ],
+        next: ["Try it on a real iPhone and with a real screen reader."],
         repo: "Ujjwaljain16/SSE-Observatory",
         links: [
             { label: "Live demo", href: "https://sse-observatory.vercel.app" },
             { label: "Source on GitHub", href: gh("Ujjwaljain16/SSE-Observatory") },
-            { label: "Release v2.0.0", href: `${gh("Ujjwaljain16/SSE-Observatory")}/releases/tag/v2.0.0` },
             { label: "sse-doctor on npm", href: "https://www.npmjs.com/package/sse-doctor" },
         ],
         headline: {
             value: "600 → 31 ms",
-            label: "p95 timer lateness under a 20,000-event burst, after profiling found the Doctor re-sorting its window on every query",
+            label: "how late the page ran in a 20,000-event burst (p95), after I stopped re-sorting on every new event",
         },
     },
 
@@ -745,6 +700,13 @@ export const projects: Project[] = [
     },
     {
         id: "campussync",
+        demo: {
+            mp4: "/projects/campussync/demo.mp4",
+            webm: "/projects/campussync/demo.webm",
+            poster: "/projects/campussync/demo-poster.jpg",
+            caption:
+                "A certificate gets uploaded, approved, shared and checked. Then the approval is taken back, and the same link says it's not valid. Recorded on my laptop with made-up people and certificates.",
+        },
         name: "CampusSync",
         tier: "flagship",
         tagline: "Anyone can fake a certificate PDF. CampusSync turns a faculty-approved one into a signed credential that anyone can check.",

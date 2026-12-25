@@ -379,7 +379,7 @@ function Sse() {
             run="Set off both timers"
             ms={m.before}
             said={`Both timers fired: about ${m.beforeText} late before, ${m.afterText} late after.`}
-            note="Illustrative sample values. Timer delays use recorded benchmark results, drawn to scale; the first is approximate."
+            note="The sample bars are made up. The delays are real measurements, drawn to scale; the first is approximate."
         >
             <div className="pair is-sorting">
                 <figure>
@@ -387,7 +387,7 @@ function Sse() {
                         <path d={bars(false)} className="cell-on" />
                     </svg>
                     <figcaption>
-                        <strong>Before.</strong> Every question sorted all 256 samples again, which held up the page.
+                        <strong>Before.</strong> Every new event made it sort all 256 samples again.
                     </figcaption>
                 </figure>
                 <figure>

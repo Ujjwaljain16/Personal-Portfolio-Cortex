@@ -169,17 +169,15 @@ describe("sourceUrl and sourceLabel", () => {
     });
 });
 
-describe("SSE-Observatory v2 content", () => {
-    it("says v2.0.0 is released, links the release, and keeps the unfinished and unmeasured things in the limitations", async () => {
+describe("SSE-Observatory content", () => {
+    it("says v2.1.0 is released, links npm, and admits the missed CPU target", async () => {
         const { getProject } = await import("@/data/projects");
         const p = getProject("sse-observatory")!;
-        expect(p.period).toMatch(/v2\.0\.0 released/);
-        expect(p.links.some((l) => /releases\/tag\/v2\.0\.0$/.test(l.href))).toBe(true);
+        expect(p.period).toMatch(/v2\.1\.0 released/);
         const limits = p.limitations.join(" ");
-        // sse-doctor has been on npm since 15 Nov 2026: the page links it and no longer calls it unpublished.
+        // sse-doctor has been on npm since 15 Nov 2026: the page links it and doesn't call it unpublished.
         expect(p.links.some((l) => l.href.endsWith("/package/sse-doctor"))).toBe(true);
         expect(limits).not.toMatch(/not published to npm/i);
-        expect(limits).toMatch(/still flaky/i);
-        expect(p.evidence.map((e) => e.text).join(" ")).toMatch(/haven't shown the target of under 2% CPU/i);
+        expect(limits).toMatch(/under 2% of a CPU core .* about 3%, or 11%/i);
     });
 });

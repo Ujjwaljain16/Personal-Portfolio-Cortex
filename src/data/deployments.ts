@@ -65,7 +65,7 @@ export const deployments: Deployment[] = [
         repo: "SSE-Observatory",
         summary: "Hosted demo of the SSE debugger on Vercel",
         impact:
-            "A hosted demo on Vercel serves v2.0.0, the release merged to main on 15 Nov 2026. The command-line part is published separately to npm as sse-doctor.",
+            "The live demo runs v2.1.0. The command-line version is on npm as sse-doctor.",
         category: "live",
         runtime: "Web App",
         host: "Vercel",
@@ -132,9 +132,9 @@ export const deployments: Deployment[] = [
     {
         id: "deploy-008",
         repo: "SSE-Observatory",
-        summary: "sse-doctor, the command-line diagnosis tool, published to npm (2.0.1)",
+        summary: "sse-doctor, the command-line diagnosis tool, published to npm (2.1.0)",
         impact:
-            "Published to npm as sse-doctor: 2.0.0 on 15 Nov 2026 and 2.0.1 on 16 Nov 2026, both built from commits now on main. It finds out why an SSE stream is stuck, late or losing events and turns the diagnosis into a repeatable test. The releases were published by hand and carry no provenance attestation.",
+            "On npm as sse-doctor; 2.1.0 came out on 24 Nov 2026. It finds out why an SSE stream is stuck, late or losing events and turns the answer into a repeatable test.",
         category: "runtime",
         runtime: "CLI",
         host: "npm",

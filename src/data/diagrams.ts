@@ -70,13 +70,13 @@ export const diagrams: Record<string, Diagram> = {
         ],
     },
     "sse-observatory": {
-        caption: "One upstream connection is shared by every tab; user code only ever runs in a worker that can be killed.",
+        caption: "The browser app and the command-line tool share the same checks.",
         steps: [
-            { title: "Express proxy", detail: "CORS and auth headers, SSRF guard, rate limiting, one-time tickets." },
-            { title: "SharedWorker", detail: "One SSE connection multiplexed across tabs, with reconnect backoff." },
-            { title: "Interceptor workers", detail: "Sandboxed pool with a 100 ms timeout; hung workers are terminated." },
-            { title: "Query language", detail: "Recursive descent, compiled to closures (AND, OR, parentheses)." },
-            { title: "Timeline and replay", detail: "Canvas timeline with seek, step and return to live." },
+            { title: "Your stream", detail: "Straight from the browser, or through a small proxy when the browser blocks it." },
+            { title: "One shared connection", detail: "Every tab on the same stream uses it, and it reconnects where it left off." },
+            { title: "Record what happened", detail: "Timings, sizes, headers and reconnects." },
+            { title: "Fifteen checks", detail: "What they saw, what probably caused it, or that they couldn't tell." },
+            { title: "Share it or test it", detail: "A redacted report, or a test that catches the bug if it comes back." },
         ],
     },
     flashflow: {

@@ -69,7 +69,7 @@ export const playbook: Principle[] = [
     },
     {
         title: "Keep what was measured apart from what is deduced",
-        detail: "Evidence and conclusions are shown separately, and a check that could not run is reported as not evaluated, never as healthy.",
+        detail: "If a check couldn't run, I say so instead of showing it as healthy.",
         recordIds: ["sse-evidence-apart-from-deduction"],
     },
 ];

@@ -50,7 +50,7 @@ const cases: { about: string; questions: string[]; facts: RegExp[] }[] = [
     {
         about: "SSE-Observatory's limits",
         questions: ["How reliable is the 600 to 31 ms figure in SSE-Observatory?", "can I trust your timer delay benchmark"],
-        facts: [/first figure is approximate, and a later re-run on another setup did not reproduce/],
+        facts: [/The 600 is approximate; a later re-run of the fixed version gave 20 ms/],
     },
     {
         about: "open-source counts",

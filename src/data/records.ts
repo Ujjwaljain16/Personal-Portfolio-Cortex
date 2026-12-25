@@ -1332,64 +1332,6 @@ export const records: EngineeringRecord[] = [
         "verification": "Checked by reading seed.ts, validate_metrics.ts, metrics.ts and worker/index.ts (reconciliation also skips revenge flags), then running the Python check (output: trades 388 labelled 10 TP 0 FP 14 FN 10 TN 364)."
     },
     {
-        "id": "sse-ticket-design-pivot",
-        "kind": "decision",
-        "project": "SSE-Observatory",
-        "projectId": "sse-observatory",
-        "title": "I added proxy tickets, then dropped them 50 minutes later",
-        "summary": "That left auth tokens in the URL for seven months. The October rewrite moved them into the request body.",
-        "date": "2026-03-07",
-        "dateSource": "commit c343a28 (19:13), following 3b6deed (18:22), 7578190 (19:04), 522838d (19:09)",
-        "provenance": "recorded",
-        "rationaleSource": "inferred",
-        "origin": "personal",
-        "authors": [
-            "Ujjwaljain16"
-        ],
-        "featured": false,
-        "context": "Authorization tokens for the upstream SSE endpoint were passed as an ?auth= query parameter in the proxy URL (the February vite.config.ts proxy already did this). My first Mar 7 proxy commit (3b6deed) introduced 'tickets': a client POSTs {url, token} to /api/sse/ticket and then opens /api/sse?ticket=... . The app is deployed on Vercel, where function instances don't share an in-memory Map.",
-        "decision": "3b6deed added two ticket implementations at once. server.js (Express) keeps tickets in a Map with a 30 s expiry and one-time use. api/sse/_ticket.js (Vercel) encrypts {url, token, exp} with AES-256-GCM so any function instance can decrypt it. 522838d replaced the random fallback secret with VERCEL_GIT_COMMIT_SHA and then a fixed string, with the comment 'to ensure consistency across Lambdas'. 7578190 added an origin check to the ticket endpoint. Then at 19:13, c343a28 changed obtainSSEProxyTicket() to stop calling /api/sse/ticket and go back to returning `/api/sse?url=...&auth=...`, with the message 'switch to direct origin-locked proxy for better production stability'. Access control moved to an Origin/Referer check, and ticket decoding was kept as 'Legacy support'.",
-        "alternatives": [
-            {
-                "option": "Keep tokens in the query string (the February design)",
-                "whyNot": "Tickets replaced this in 3b6deed, and c343a28 brought it back. The only reason given is 'better production stability'; the repository doesn't say what failed."
-            },
-            {
-                "option": "In-memory ticket Map on every deployment",
-                "whyNot": "Only server.js uses this. The Vercel functions use encrypted stateless tickets instead. The 522838d comment cites consistency across Lambdas, and the lack of shared memory between instances is inferred from that."
-            }
-        ],
-        "consequences": "For seven months auth tokens were back in the URL query string, and only an Origin/Referer check guarded the proxy, which limits browsers but not other clients. That's fixed now. The rewrite on 20 Oct 2026 removed the ticket endpoints and the old relay, and the app now sends the token in the body of a POST request, never in a URL.",
-        "status": "superseded",
-        "evidence": [
-            {
-                "type": "commit",
-                "label": "3b6deed",
-                "href": "https://github.com/Ujjwaljain16/SSE-Observatory/commit/3b6deed",
-                "note": "Adds tickets: a Map in server.js and AES-256-GCM in api/sse/_ticket.js (secret from PROXY_SECRET, random per-process fallback)."
-            },
-            {
-                "type": "commit",
-                "label": "522838d",
-                "href": "https://github.com/Ujjwaljain16/SSE-Observatory/commit/522838d",
-                "note": "Secret changed to PROXY_SECRET || VERCEL_GIT_COMMIT_SHA || fixed string, comment 'ensure consistency across Lambdas'."
-            },
-            {
-                "type": "commit",
-                "label": "c343a28",
-                "href": "https://github.com/Ujjwaljain16/SSE-Observatory/commit/c343a28",
-                "note": "Removes the POST /api/sse/ticket call from src/utils/sseProxyUrl.ts, adds an Origin/Referer check to api/sse/index.js and keeps ticket decoding as 'Legacy support'."
-            },
-            {
-                "type": "file",
-                "label": "server.js@0e8c14b",
-                "href": "https://github.com/Ujjwaljain16/SSE-Observatory/blob/0e8c14b/server.js",
-                "note": "The Express ticket Map and /api/sse/ticket handler, before the October rewrite removed them."
-            }
-        ],
-        "verification": "Checked by reading the diffs of 3b6deed, 522838d, 7578190 and c343a28 and the files at HEAD, and by searching src/, README.md and docs/ for uses of the ticket endpoint. On reasons: the one for c343a28 is stated, while the token-leak motive for introducing tickets is inferred."
-    },
-    {
         "id": "vitest-mergetests-from-extend-chain-to-flat-map",
         "kind": "decision",
         "project": "Vitest",
@@ -2806,243 +2748,6 @@ export const records: EngineeringRecord[] = [
             }
         ],
         "verification": "Checked by parsing results.json with python (values above), extracting the text of both HTML reports from git, and diffing the k6 script across 9c441bb and 9d73342. Not re-run (no k6, Docker daemon down)."
-    },
-    {
-        "id": "sse-sharedworker-multiplexing",
-        "kind": "decision",
-        "project": "SSE-Observatory",
-        "projectId": "sse-observatory",
-        "title": "One live connection shared by every tab",
-        "summary": "Every tab used to open its own connection. Now three tabs on the same URL and token use one.",
-        "date": "2026-03-07",
-        "dateSource": "commit f899859 (06:47, one of many per-file commits made within two minutes on 2026-03-07, so the true writing date is unknown but between 2026-02-10 and 2026-03-07); the earlier per-tab hook is 7ddaced (2026-02-10)",
-        "provenance": "reconstructed",
-        "rationaleSource": "stated",
-        "origin": "personal",
-        "authors": [
-            "Ujjwaljain16"
-        ],
-        "featured": false,
-        "context": "My first version (7ddaced, 2026-02-10) opened one EventSource per browser tab inside useEventStream, so watching the same endpoint in several tabs opened several upstream connections. README.md section 9 (added in 76046c7, a few hours after the worker) puts the concern as 'establishing 5 separate SSE connections drains server resources'.",
-        "decision": "src/workers/sharedSSEWorker.ts now owns the EventSource, with connections keyed by `${url}::${token}`. Each tab is a MessagePort. The worker broadcasts events to all ports and keeps the last 50 events (MAX_BUFFER), which it sends to late joiners as a 'catchup' message. It closes a connection 60 s after its last port leaves (zombie timer). Pings from any tab refresh one lastPing time per connection, and a 30 s sweep closes connections whose tabs stopped pinging. useSharedStream.ts is documented as a 'drop-in replacement' for useEventStream, and falls back to the per-tab hook if SharedWorker is unavailable or the worker fails.",
-        "alternatives": [
-            {
-                "option": "One EventSource per tab (useEventStream, the original design)",
-                "whyNot": "I kept this only as the fallback path. It multiplies upstream connections by the number of tabs, which is the reason README section 9 gives for the change."
-            }
-        ],
-        "consequences": "Measured end to end, three tabs on the same url and token produce one upstream request, and a different token produces a second (see investigation sse-sharedworker-one-upstream-connection). The catch-up buffer is only 50 events, and the connection key includes the token in clear text. Reconnect logic still lives in the React hook (3 attempts, delay 2000 ms x attempt number), not in the worker. That contradicts docs/technical/architecture.md, which says the worker handles 'Exponential Backoff reconnects'. The existing e2e test e2e/multiStream.spec.ts checks filter isolation between tabs but doesn't count upstream connections.",
-        "status": "adopted",
-        "evidence": [
-            {
-                "type": "commit",
-                "label": "7ddaced",
-                "href": "https://github.com/Ujjwaljain16/SSE-Observatory/commit/7ddaced",
-                "note": "Original per-tab useEventStream with its own EventSource (2026-02-10)."
-            },
-            {
-                "type": "commit",
-                "label": "f899859",
-                "href": "https://github.com/Ujjwaljain16/SSE-Observatory/commit/f899859",
-                "note": "Adds src/workers/sharedSSEWorker.ts (connections Map, MAX_BUFFER=50, ZOMBIE_TIMEOUT_MS=60000, catchup message)."
-            },
-            {
-                "type": "file",
-                "label": "useSharedStream.ts@0e8c14b",
-                "href": "https://github.com/Ujjwaljain16/SSE-Observatory/blob/0e8c14b/src/hooks/useSharedStream.ts",
-                "note": "Header comment: drop-in replacement, falls back to useEventStream when SharedWorker is unsupported."
-            },
-            {
-                "type": "doc",
-                "label": "README.md@0e8c14b",
-                "href": "https://github.com/Ujjwaljain16/SSE-Observatory/blob/0e8c14b/README.md",
-                "note": "States the motivation."
-            },
-            {
-                "type": "test",
-                "label": "sharedSSEWorker.test.ts@0e8c14b",
-                "href": "https://github.com/Ujjwaljain16/SSE-Observatory/blob/0e8c14b/src/workers/__tests__/sharedSSEWorker.test.ts",
-                "note": "Six tests including zombie cleanup and 'should not duplicate events during reconnect storm'; all pass when run."
-            }
-        ],
-        "verification": "Checked by reading sharedSSEWorker.ts, useSharedStream.ts and README section 9, going through the git history of both files, running vitest (22 files, 103 passed, 1 skipped), and running the multi-tab measurement described in sse-sharedworker-one-upstream-connection."
-    },
-    {
-        "id": "sse-vite-middleware-to-express-proxy",
-        "kind": "decision",
-        "project": "SSE-Observatory",
-        "projectId": "sse-observatory",
-        "title": "Move the proxy out of the dev server so it can deploy",
-        "summary": "It worked, but left me with two proxies that behaved differently. The October rewrite gave them one shared core.",
-        "date": "2026-03-07",
-        "dateSource": "commits c503d1a (removes the Vite plugin, adds proxy '/api' to :3000) and 3b6deed (adds Express server.js), 18:21-18:22",
-        "provenance": "reconstructed",
-        "rationaleSource": "inferred",
-        "origin": "personal",
-        "authors": [
-            "Ujjwaljain16"
-        ],
-        "featured": false,
-        "context": "To connect to third-party SSE endpoints, the browser needs a relay that isn't blocked by CORS. On 2026-02-10 (a0c9c33 / 0c9d824) I had two: a plugin inside vite.config.ts, and a plain-http server.js on port 3001 (removed in 4a47828 on 2026-03-07). b9abae6 (06:46, 2026-03-07) was still growing the Vite middleware, so that it also served the mock-session endpoints. The project had a vercel.json from its first commit, and that same evening's commits (a43c2a7, 25d610d, a25fbda) were Vercel deployment work. A dev-server plugin doesn't exist on Vercel.",
-        "decision": "c503d1a deletes the plugin from vite.config.ts and sets up a Vite proxy from '/api' to the backend. 3b6deed adds a new Express server.js: helmet, cors, compression, express-rate-limit at 100 requests / 15 min on /api, a DNS-based private-IP check, mock session endpoints, and static serving of dist/. It also adds api/sse/*.js Vercel functions with the same proxy logic. Vite now only forwards /api/* to the backend.",
-        "alternatives": [
-            {
-                "option": "Keep the Vite middleware plugin (the state up to b9abae6)",
-                "whyNot": "No reason is stated. The likely one, inferred from the same-day commits a43c2a7 ('persistent mock server via vercel kv'), 25d610d ('vercel config') and a25fbda ('optimize for vercel streaming'), is that a dev-server plugin can't serve a deployed site."
-            },
-            {
-                "option": "Standalone plain-http server.js from the February version (removed in 4a47828)",
-                "whyNot": "The Express version replaced it, and no reason was recorded."
-            }
-        ],
-        "consequences": "That left the proxy in two implementations, server.js and api/sse/index.js, until the October rewrite gave them one shared core. They used different ticket schemes, and server.js applied its origin and private-address checks only in production mode. Local development broke first: c4810f4 and bb1b61d ('solve ECONNREFUSED') changed the Vite target to http://127.0.0.1:3000 and bound Express to 127.0.0.1. The Vite proxy target is hard-coded to port 3000, and every EventSource, including URLs on localhost:4000, goes through /api/sse (obtainSSEProxyTicket has no local-port exemption, unlike buildSSEProxyUrl). In one run where an unrelated process held port 3000, all 16 runnable e2e tests failed at 'Connected'; with server.js on the target port they passed. src/tests/proxy.test.ts is titled 'Vite Proxy & Architecture Simulation' but exercises a mock http server, not the proxy, and comments in sseProxyUrl.ts still call it the Vite proxy.",
-        "status": "adopted",
-        "evidence": [
-            {
-                "type": "commit",
-                "label": "b9abae6",
-                "href": "https://github.com/Ujjwaljain16/SSE-Observatory/commit/b9abae6",
-                "note": "Vite plugin still implements /api/sse and /api/mock/* (06:46, 2026-03-07)."
-            },
-            {
-                "type": "commit",
-                "label": "c503d1a",
-                "href": "https://github.com/Ujjwaljain16/SSE-Observatory/commit/c503d1a",
-                "note": "Removes sseProxyPlugin from vite.config.ts; adds proxy '/api' -> :3000."
-            },
-            {
-                "type": "commit",
-                "label": "3b6deed",
-                "href": "https://github.com/Ujjwaljain16/SSE-Observatory/commit/3b6deed",
-                "note": "Adds Express server.js and api/sse/{index,ticket,_ticket}.js."
-            },
-            {
-                "type": "commit",
-                "label": "c4810f4",
-                "href": "https://github.com/Ujjwaljain16/SSE-Observatory/commit/c4810f4",
-                "note": "Vite target localhost:3000 -> 127.0.0.1:3000 (ECONNREFUSED fix); bb1b61d does the same for the Express bind."
-            },
-            {
-                "type": "commit",
-                "label": "0c9d824",
-                "href": "https://github.com/Ujjwaljain16/SSE-Observatory/commit/0c9d824",
-                "note": "February version: server.js and Vite plugin both present (a0c9c33 has the plugin in vite.config.ts)."
-            }
-        ],
-        "verification": "Checked by reading vite.config.ts at 45f7a64, b9abae6, c503d1a and HEAD, and server.js and api/sse/index.js at HEAD, then running playwright with Vite + server.js on :3055 (16 passed) and with the proxy pointing at a foreign process on :3000 (16 failed)."
-    },
-    {
-        "id": "sse-sharedworker-one-upstream-connection",
-        "kind": "investigation",
-        "project": "SSE-Observatory",
-        "projectId": "sse-observatory",
-        "title": "Three tabs on the same URL share one upstream connection through the SharedWorker",
-        "summary": "I counted connections at the server. A tab with a different token gets its own.",
-        "date": "2026-03-07",
-        "dateSource": "commit f899859 (code under test); measurement re-run 2026-09-28 on HEAD 0e8c14b",
-        "provenance": "reconstructed",
-        "rationaleSource": "inferred",
-        "origin": "personal",
-        "authors": [
-            "Ujjwaljain16"
-        ],
-        "featured": false,
-        "question": "When several tabs in the same browser context connect to the same URL, does the app open just one upstream SSE request? And does a different token get its own?",
-        "method": "A counting SSE server on 127.0.0.1:4100 recorded total and currently open requests. The app ran in Chromium 145.0.7632.6 driven by Playwright 1.58.2, with Vite serving the UI on :3001, the repository's server.js as the /api backend, and all tabs in one browser context. Tabs were opened one at a time. Each one filled in the URL and pressed connect, and the server counters were read 1.5 s later. The repository's own e2e suite doesn't measure this. The measurement was made on 2026-09-28 against commit 0e8c14b, and the code under test dates from f899859.",
-        "result": "Three tabs on the same URL used one upstream request, and a different token opened a second one. Counting total / open upstream requests, 1 tab gave 1 / 1, 2 tabs on the same URL were still 1 / 1, and so were 3 tabs, with each of the three showing 9 event rows. A fourth tab with the same URL and a different token made it 2 total / 2 open. After the browser closed it was 2 total / 0 open, so the counting server saw both connections close. So multiplexing works through the full path browser -> Vite -> Express -> upstream, and the key includes the token.",
-        "measured": true,
-        "numbers": [
-            {
-                "label": "upstream requests with 1, 2 and 3 tabs on the same url+token",
-                "value": "1, 1, 1 (open connections 1, 1, 1)",
-                "source": "Measurement run, 2026-09-28 (probe script not published)"
-            },
-            {
-                "label": "upstream requests after a 4th tab with a different token",
-                "value": "2 total, 2 open",
-                "source": "Same run"
-            },
-            {
-                "label": "open upstream connections after browser closed",
-                "value": "0",
-                "source": "Same run"
-            }
-        ],
-        "verdict": "confirmed",
-        "evidence": [
-            {
-                "type": "commit",
-                "label": "f899859",
-                "href": "https://github.com/Ujjwaljain16/SSE-Observatory/commit/f899859",
-                "note": "sharedSSEWorker.ts keyed by makeKey(url, token)."
-            },
-            {
-                "type": "test",
-                "label": "multiStream.spec.ts@0e8c14b",
-                "href": "https://github.com/Ujjwaljain16/SSE-Observatory/blob/0e8c14b/e2e/multiStream.spec.ts",
-                "note": "Existing test asserts only per-tab filter isolation."
-            }
-        ],
-        "verification": "Checked by running the script against HEAD, with the servers started from that same session. Only those PIDs were stopped afterwards."
-    },
-    {
-        "id": "sse-interceptor-sandbox-timeout-vs-isolation",
-        "kind": "investigation",
-        "project": "SSE-Observatory",
-        "projectId": "sse-observatory",
-        "title": "My sandbox stops infinite loops but not malicious code",
-        "summary": "A runaway loop is killed after about 100 ms. But code that wants to get around the wrapper can, so it only guards against accidents.",
-        "date": "2026-03-07",
-        "dateSource": "commit 61d2488 (code under test); measurement run 2026-09-28",
-        "provenance": "reconstructed",
-        "rationaleSource": "inferred",
-        "origin": "personal",
-        "authors": [
-            "Ujjwaljain16"
-        ],
-        "featured": false,
-        "question": "Does terminating a worker really stop a synchronous infinite loop within the 100 ms budget, and does the wrapper that shadows globals prevent network access?",
-        "method": "The repository's own tests can't answer this: setup.ts replaces Worker with a MockWorker whose terminate() does nothing, the loop test is it.skip and the e2e test is test.skip. So the wrapper from interceptorWorker.ts (same list of shadowed names) was copied into a Blob Worker and run inside the app page in Chromium 145.0.7632.6, using the same setTimeout + terminate() logic as the pool. Six interceptor bodies went through it. The loop cases were repeated in Node 22.19 worker_threads, along with a main-thread Promise.race as a control. This is a replica of the wrapper, not the built app bundle.",
-        "result": "The kill works, but the wrapper only guards against accidents, so untrusted interceptor code shouldn't be treated as contained. In Chromium, `while(true){}` was killed at about 105-107 ms, and a normal interceptor returned in about 3.5-4 ms including worker creation. Calling fetch directly failed because the name is shadowed. But other ways of reaching the same global APIs from inside the wrapper still worked, so shadowing by name doesn't isolate anything. In Node, the loop was killed in 103-115 ms across runs and a memory-abuse loop in 109-115 ms. The control, a main-thread Promise.race against a 1500 ms synchronous loop, resolved 'done' after 1500 ms. That confirms the header comment that Promise.race can't interrupt synchronous code.",
-        "measured": true,
-        "numbers": [
-            {
-                "label": "sync infinite loop, Chromium 145, 100 ms timer + terminate()",
-                "value": "killed at about 105-107 ms",
-                "source": "Measurement runs, 2026-09-28 (replica of the wrapper; probe script not published)"
-            },
-            {
-                "label": "normal interceptor round trip incl. worker creation, Chromium",
-                "value": "about 3.5-4 ms",
-                "source": "Same runs"
-            },
-            {
-                "label": "sync loop / memory-abuse loop killed, Node 22.19 worker_threads",
-                "value": "103-115 ms / 109-115 ms across runs",
-                "source": "Same runs"
-            },
-            {
-                "label": "main-thread Promise.race against 1500 ms sync loop",
-                "value": "resolved 'done' after 1500 ms",
-                "source": "Same runs"
-            }
-        ],
-        "verdict": "partial",
-        "evidence": [
-            {
-                "type": "commit",
-                "label": "61d2488",
-                "href": "https://github.com/Ujjwaljain16/SSE-Observatory/commit/61d2488",
-                "note": "Design and header comment claiming fetch is shadowed and terminate() kills loops."
-            },
-            {
-                "type": "file",
-                "label": "setup.ts@0e8c14b",
-                "href": "https://github.com/Ujjwaljain16/SSE-Observatory/blob/0e8c14b/src/test/setup.ts",
-                "note": "MockWorker with empty terminate()."
-            }
-        ],
-        "verification": "Checked by running the replica in Chromium and in Node on 2026-09-28. The shadow list matches interceptorWorker.ts, but the built app bundle wasn't tested."
     },
     {
         "id": "vitest-mergetests-breadth-tests-rejected",
@@ -4717,6 +4422,98 @@ export const records: EngineeringRecord[] = [
         "verification": "Read against ADR-005 and its tests in the repository."
     },
     {
+        "id": "sse-memory-test-passed-while-leaking",
+        "kind": "investigation",
+        "project": "SSE-Observatory",
+        "projectId": "sse-observatory",
+        "featured": false,
+        "provenance": "recorded",
+        "rationaleSource": "stated",
+        "origin": "personal",
+        "authors": [
+            "Ujjwaljain16"
+        ],
+        "title": "My memory test passed while the page was leaking",
+        "summary": "Ten minutes looked flat, so I said it was. Ninety minutes showed memory growing five times over.",
+        "date": "2026-11-21",
+        "dateSource": "commit e76a5a8 (2026-11-21), merged in pull request #102",
+        "question": "Can you leave it running all day?",
+        "method": "I ran it at 200 events a second, first for 10 minutes and then for 90.",
+        "result": "The short test never made the browser clear out its garbage, so I couldn't really tell. The long one did, and memory went from 10.5 to 53.9 MB. Even that passed, because it grew slightly slower than the limit I'd set. Comparing two snapshots of memory found the leak: the event list remembered the height of every row it had ever drawn. After the fix, another 90 minutes stayed between 10 and 20 MB.",
+        "measured": true,
+        "numbers": [
+            {
+                "label": "Memory over 90 minutes, before the fix",
+                "value": "10.5 to 53.9 MB",
+                "source": "docs/technical/limitations.md"
+            },
+            {
+                "label": "Memory over 90 minutes, after the fix",
+                "value": "10.2 to 19.6 MB",
+                "source": "docs/technical/limitations.md"
+            }
+        ],
+        "verdict": "confirmed",
+        "evidence": [
+            {
+                "type": "pr",
+                "label": "Pull request #102",
+                "href": "https://github.com/Ujjwaljain16/SSE-Observatory/pull/102",
+                "note": "the fix"
+            },
+            {
+                "type": "commit",
+                "label": "e76a5a8",
+                "href": "https://github.com/Ujjwaljain16/SSE-Observatory/commit/e76a5a8",
+                "note": "forgets rows that left the list"
+            },
+            {
+                "type": "doc",
+                "label": "Both long runs",
+                "href": "https://github.com/Ujjwaljain16/SSE-Observatory/blob/db2b360373578ee74e56175e10442ff327d93f09/docs/technical/limitations.md",
+                "note": "memory before and after"
+            }
+        ],
+        "verification": "The figures come from the recorded runs in the repository."
+    },
+    {
+        "id": "sse-resume-cursor-skipped-an-event",
+        "kind": "investigation",
+        "project": "SSE-Observatory",
+        "projectId": "sse-observatory",
+        "featured": false,
+        "provenance": "recorded",
+        "rationaleSource": "stated",
+        "origin": "personal",
+        "authors": [
+            "Ujjwaljain16"
+        ],
+        "title": "My stream debugger could lose an event itself",
+        "summary": "If the connection dropped halfway through an event, it reconnected as if it had the whole thing. The server skipped it, and nothing looked wrong.",
+        "date": "2026-11-14",
+        "dateSource": "commit 4228c4f (2026-11-14 UTC)",
+        "question": "Does my client follow the rules, or just agree with itself?",
+        "method": "I wrote tests from the official spec instead of from my own code.",
+        "result": "It didn't. Each event has an id, and after a drop you tell the server the last one you got. I saved the id as soon as I read it, but the spec says to wait until the whole event has arrived. So a drop in between lost that event for good, with no error. Now it waits. I only saw this in tests, not with a real user.",
+        "measured": false,
+        "verdict": "confirmed",
+        "evidence": [
+            {
+                "type": "commit",
+                "label": "4228c4f",
+                "href": "https://github.com/Ujjwaljain16/SSE-Observatory/commit/4228c4f",
+                "note": "saves the id only once the event is complete"
+            },
+            {
+                "type": "doc",
+                "label": "Bugs the tests found",
+                "href": "https://github.com/Ujjwaljain16/SSE-Observatory/blob/db2b360373578ee74e56175e10442ff327d93f09/docs/technical/testing-campaign.md",
+                "note": "number 11 in the list"
+            }
+        ],
+        "verification": "Read against the commit and the testing notes."
+    },
+    {
         "project": "SSE-Observatory",
         "projectId": "sse-observatory",
         "origin": "personal",
@@ -4728,64 +4525,42 @@ export const records: EngineeringRecord[] = [
         "rationaleSource": "stated",
         "id": "sse-doctor-overhead-and-the-resorting-bug",
         "kind": "investigation",
-        "title": "Profiling cut my debugger's worst UI lag from 600 to 31 ms",
-        "summary": "Every question sorted all 256 samples again, which held up the page. Now they stay sorted as they arrive.",
+        "title": "My debugger was slowing down the page it was debugging",
+        "summary": "Under a burst of 20,000 events the page ran about 600 ms late. One sort, repeated for every new event, was most of the cost. Now it's 31 ms.",
         "date": "2026-10-21",
         "dateSource": "commits 588ea6f and 45a9ca8 (2026-10-21)",
-        "question": "What does the Stream Doctor cost the page at about 500 events per second and under a 20,000-event burst, and is the plan's target of \"under 2% CPU at 500 events/s\" true?",
-        "method": "I ran `npm run bench -- --doctor all --runs 5` against a production build in Chrome in October 2026 and took medians of five runs. There were three arms: recording off (the viewer alone), recording on with the Doctor panel closed (the normal state), and panel open. The first measurement of the build was far worse, so I took a profile.",
-        "result": "Under the burst, the first build had a timer lateness (p95) of about 600 ms and a worst frame near 900 ms. The profile showed why: every time a rule asked for a quantile, the code re-sorted a 256-sample window, and that took about three of eight seconds of main-thread time. Keeping the window sorted as samples arrive got rid of it. Now, under the 20,000-event burst, p95 timer lateness is 16 / 31 / 36 ms with the Doctor off / closed / open, with 0 / 7 / 10 long frames. At about 500 events/s it's 8 / 8 / 9 ms with no long frames. The 2% CPU target is stated as not demonstrated. The main thread is busy 70 to 98% of the time in every variant, the run-to-run spread is about ten points, and the SharedWorker's own work isn't in the figure. The roughly 13 microseconds per record is an analytic basis for the target, not a measurement of it.",
+        "question": "How much does my own tool slow a page down?",
+        "method": "I hit the page with 20,000 events at once and measured how late its timers fired. The first result was bad enough that I took a profile.",
+        "result": "One sort took about 3 of every 8 seconds. Each new event made my code sort its last 256 samples all over again. Now each sample goes straight into its place. Without my tool the same burst gives 16 ms, so it still costs something. The 600 is rounded, and I didn't save that run. When I measured the fixed version again later, I got 20 ms.",
         "measured": true,
         "numbers": [
             {
-                "label": "timer lateness p95, 20k-event burst, Doctor off / closed / open",
-                "value": "16 / 31 / 36 ms",
-                "source": "README.md, \"What the Stream Doctor costs\" (production build, Chrome, medians of 5 runs, Oct 2026)"
+                "label": "How late timers fired in the burst (p95), before / after",
+                "value": "about 600 ms / 31 ms",
+                "source": "README.md at 45a9ca8; the first figure was not saved as a result file"
             },
             {
-                "label": "timer lateness p95 before the fix, same burst",
-                "value": "about 600 ms (worst frame near 900 ms)",
-                "source": "Commit 588ea6f message and README.md; not saved as a result file"
-            },
-            {
-                "label": "heap growth, burst, Doctor off / closed / open",
-                "value": "+19 / +52 / +86 MB",
-                "source": "README.md, same table"
-            },
-            {
-                "label": "timer lateness p95, about 500 events/s, Doctor off / closed / open",
-                "value": "8 / 8 / 9 ms, 0 long frames",
-                "source": "README.md, same table"
+                "label": "The same burst without the tool",
+                "value": "16 ms",
+                "source": "README.md at 45a9ca8"
             }
         ],
-        "verdict": "partial",
+        "verdict": "confirmed",
         "evidence": [
             {
                 "type": "commit",
                 "label": "588ea6f",
                 "href": "https://github.com/Ujjwaljain16/SSE-Observatory/commit/588ea6f",
-                "note": "Keeps the rolling window sorted as samples arrive instead of re-sorting for every quantile (burst timer lateness p95 600 ms to 31 ms)."
-            },
-            {
-                "type": "commit",
-                "label": "45a9ca8",
-                "href": "https://github.com/Ujjwaljain16/SSE-Observatory/commit/45a9ca8",
-                "note": "Adds the measured cost table to the README and states the 2% target as not demonstrated."
+                "note": "the fix"
             },
             {
                 "type": "doc",
-                "label": "README.md",
-                "href": "https://github.com/Ujjwaljain16/SSE-Observatory/blob/20ab806ee1949ff58acbfad11d8d679a53094ef6/README.md",
-                "note": "The performance section holds the tables, the method and what the benchmark does not show."
-            },
-            {
-                "type": "benchmark",
-                "label": "scripts/bench.mjs",
-                "href": "https://github.com/Ujjwaljain16/SSE-Observatory/blob/20ab806ee1949ff58acbfad11d8d679a53094ef6/scripts/bench.mjs",
-                "note": "The benchmark behind `npm run bench`."
+                "label": "What it cost then",
+                "href": "https://github.com/Ujjwaljain16/SSE-Observatory/blob/45a9ca8ede1cf4107ba27fe783f19a0045839867/README.md",
+                "note": "the measurements after the fix"
             }
         ],
-        "verification": "Checked by reading both commits and the README's performance section at the v2 head (20ab806), and confirming that the benchmark script exists there. I did not re-run the benchmark. The first measurement exists only as text in the commit message and README, not as a saved result file, and the README doesn't say which laptop was used. A re-run on 15 Nov 2026 didn't reproduce the table exactly; see the record on the re-run."
+        "verification": "The figures come from the project's README at the time of the fix."
     },
     {
         "project": "SSE-Observatory",
@@ -4799,89 +4574,35 @@ export const records: EngineeringRecord[] = [
         "rationaleSource": "stated",
         "id": "sse-close-the-open-relay",
         "kind": "decision",
-        "title": "I closed an open relay on my live site",
-        "summary": "Anyone could have used my site to fetch other addresses. Now the proxy is off by default and checks where every request is going.",
+        "title": "My live demo would fetch any address for anyone",
+        "summary": "I'd built a proxy to get around browser limits and left it unprotected. Now it only passes along event streams and refuses private addresses.",
         "date": "2026-10-19",
         "dateSource": "commit d8542b5 (2026-10-19); it is on main, so it is part of v1.0.0",
-        "context": "My hosted site relayed SSE through an unprotected proxy (api/sse.js) and had ticket endpoints that could be forged. This commit is the live-site hotfix that closed both.",
-        "decision": "I removed the legacy relay and the unused ticket endpoints. One shared proxy core now serves both the Express server and the Vercel functions. In production it's closed by default (you need an allow-list or an explicit open switch). It has a same-origin check, and an SSRF guard that checks every DNS answer and pins the connection to the address it validated. It follows no redirects, takes http and https only, and allows no credentials in URLs. The upstream must answer 200 text/event-stream, and there are caps on bytes, duration and concurrency. The mock API is off in production unless enabled.",
+        "context": "Browsers block a page from reading most streams on other sites, so the demo passes them through a small proxy. The first one had no checks at all.",
+        "decision": "I deleted it and wrote one proxy that both servers share. It checks that a browser request comes from my page, checks every address a name points to, follows no redirects, and limits size, time and connections.",
         "alternatives": [
             {
-                "option": "Leave the legacy relay in place and harden it only at the edges",
-                "whyNot": "The commit describes the relay as unprotected and removes it. Its replacement is one guarded core that both servers use, instead of two code paths to keep safe."
+                "option": "Patch the old one",
+                "whyNot": "There were two code paths, and I'd have had to keep both safe."
             }
         ],
-        "consequences": "The hosted demo can't proxy arbitrary hosts unless it's configured to. Its mock replay is off too: the mock API answered 404 on the hosted site when checked on 15 Nov 2026. The commit message doesn't list other options that were considered, so none are claimed here.",
+        "consequences": "The demo still has to reach public streams, or it isn't a demo. So it isn't fully shut, and the limits do the work.",
         "status": "adopted",
         "evidence": [
             {
                 "type": "commit",
                 "label": "d8542b5",
                 "href": "https://github.com/Ujjwaljain16/SSE-Observatory/commit/d8542b5",
-                "note": "Removes the open relay and adds the shared guarded proxy core, with tests."
+                "note": "removes the old relay and adds the shared proxy"
             },
             {
-                "type": "file",
-                "label": "lib/proxy/guard.js",
-                "href": "https://github.com/Ujjwaljain16/SSE-Observatory/blob/20ab806ee1949ff58acbfad11d8d679a53094ef6/lib/proxy/guard.js",
-                "note": "The SSRF guard and address checks."
-            },
-            {
-                "type": "test",
-                "label": "src/tests/proxyGuard.test.ts",
-                "href": "https://github.com/Ujjwaljain16/SSE-Observatory/blob/20ab806ee1949ff58acbfad11d8d679a53094ef6/src/tests/proxyGuard.test.ts",
-                "note": "Tests for the guard."
+                "type": "doc",
+                "label": "The proxy's checks",
+                "href": "https://github.com/Ujjwaljain16/SSE-Observatory/blob/db2b360373578ee74e56175e10442ff327d93f09/lib/proxy/guard.js",
+                "note": "where a request is allowed or refused"
             }
         ],
-        "verification": "Checked by reading the commit message and confirming that the guard and its test file exist at the v2 head. I didn't run the tests. The statement that the mock API is off in production comes from an HTTP request to the hosted demo on 15 Nov 2026, which returned 404."
-    },
-    {
-        "project": "SSE-Observatory",
-        "projectId": "sse-observatory",
-        "origin": "personal",
-        "authors": [
-            "Ujjwaljain16"
-        ],
-        "featured": false,
-        "provenance": "recorded",
-        "rationaleSource": "stated",
-        "id": "sse-payload-shapes-not-values",
-        "kind": "decision",
-        "title": "Remember the shape of each payload, never its values",
-        "summary": "When a feed changes format, I can show what changed without keeping anyone's data. Writing it also turned up a bug in my redactor.",
-        "date": "2026-11-14",
-        "dateSource": "commit 3128b1b (2026-11-14); released in v2.0.0",
-        "context": "To notice that an event's format changed, you need the format of events from long ago. But the recording is bounded, and old payload text rolls out of it.",
-        "decision": "For every JSON payload of 4 KB or less, the recorder keeps its shape in the event's extracted data. A shape is a sorted list of field paths and kinds, such as `$:o|id:n|price:n`, and never a value. Redaction leaves shapes alone. You can turn this off with the profile setting `\"shapes\": false`, which is also a checkbox in the Privacy panel. The rule that uses shapes (R16) takes the first 20 events of a name as a baseline. It reports fields that are gone, new or of another kind only when most recent events share a different shape.",
-        "alternatives": [
-            {
-                "option": "Raise the size limit from 4 KB to 16 KB",
-                "whyNot": "Going by the commit's micro-benchmark, a 16 KB payload would cost about 150 microseconds per event, against about 2 to 19 microseconds up to 2 KB."
-            }
-        ],
-        "consequences": "Parsing and describing a payload adds about 2 microseconds per event for a small one, 8 for 700 bytes and 19 for 2 KB, and the rule adds under 1 microsecond per record. Those numbers come from a Node micro-benchmark, not a browser. Field names are recorded unless the switch is off, and a field named `password` is a name. Writing this also exposed a bug, which I fixed in the same commit: the redactor had been reading `password:s` as a secret pair and mangling shapes.",
-        "status": "adopted",
-        "evidence": [
-            {
-                "type": "commit",
-                "label": "3128b1b",
-                "href": "https://github.com/Ujjwaljain16/SSE-Observatory/commit/3128b1b",
-                "note": "Adds payload shapes, the R16 schema-drift rule and the fleet strip."
-            },
-            {
-                "type": "file",
-                "label": "src/core/observe/payloadShape.ts",
-                "href": "https://github.com/Ujjwaljain16/SSE-Observatory/blob/20ab806ee1949ff58acbfad11d8d679a53094ef6/src/core/observe/payloadShape.ts",
-                "note": "Builds the shape of a payload."
-            },
-            {
-                "type": "file",
-                "label": "src/core/diagnostics/rules/r16SchemaDrift.ts",
-                "href": "https://github.com/Ujjwaljain16/SSE-Observatory/blob/20ab806ee1949ff58acbfad11d8d679a53094ef6/src/core/diagnostics/rules/r16SchemaDrift.ts",
-                "note": "The rule that compares shapes against a baseline."
-            }
-        ],
-        "verification": "Checked by reading the commit message and confirming that both files exist at the v2 head (20ab806). The micro-benchmark wasn't re-run, and its script and the machine it ran on aren't recorded. This is part of v2.0.0: the v2 branch and main are identical at the release commit 7519e48 (checked on GitHub, 15 Nov 2026)."
+        "verification": "Read against the commit and the proxy's code."
     },
     {
         "project": "SSE-Observatory",
@@ -4899,100 +4620,41 @@ export const records: EngineeringRecord[] = [
         "summary": "A browser can't see everything, so some checks can't run. Those say \"not evaluated\" instead of passing quietly.",
         "date": "2026-10-20",
         "dateSource": "commit 95636a0 (2026-10-20), the first commit of the diagnostics document",
-        "context": "A browser can see that events stopped arriving, but not which layer stopped them. A diagnostic tool that states a guess as a fact, or stays quiet about something it couldn't check, is worse than none.",
-        "decision": "Every finding lists its facts, with pointers to the records that show them. The deduction is separate and always reads \"Likely:\", with a confidence and the other explanations that fit the same facts. If a rule needs something the capture doesn't have (hidden response headers, no declared sequence), it's listed as \"not evaluated\", never as healthy. Gaps and duplicates are only judged for a sequence the profile declares. Time-based checks use the capture's own clock, so analysing a capture offline gives the same answer the live panel showed.",
+        "context": "A browser can see that events stopped arriving, but not who stopped them. A debugger that guesses and calls it a fact is worse than none.",
+        "decision": "Every finding shows what was seen first, then what probably caused it, always marked \"Likely\". If a check couldn't run, it says so.",
         "alternatives": [
             {
-                "option": "Name the layer that caused a problem from one browser capture",
-                "whyNot": "A browser sees that bytes stopped arriving, not which hop stopped them. So findings say \"likely\" and list the alternatives."
+                "option": "Name the culprit outright",
+                "whyNot": "From one browser you can't tell which part of the chain stopped the data."
             },
             {
-                "option": "Detect gaps on ids that merely look sequential",
-                "whyNot": "Ids that look sequential prove nothing, so only a declared sequence is judged."
-            },
-            {
-                "option": "Add AI explanations",
-                "whyNot": "I left these out until findings are reproducible, evidence-backed and identical across the browser, the command line and tests."
+                "option": "Let an AI explain it",
+                "whyNot": "I want the same stream to give the same answer every time first."
             }
         ],
-        "consequences": "Some checks come back \"not evaluated\", and the findings are hedged on purpose. The documentation says plainly that a cross-origin browser sees only a few response headers, so rules that need others can't run.",
+        "consequences": "Some answers are less satisfying. It's also easy to get wrong: my own \"is it fixed?\" command could say yes when the check simply hadn't run. Now it says inconclusive.",
         "status": "adopted",
         "evidence": [
+            {
+                "type": "doc",
+                "label": "How findings work",
+                "href": "https://github.com/Ujjwaljain16/SSE-Observatory/blob/db2b360373578ee74e56175e10442ff327d93f09/docs/technical/diagnostics.md",
+                "note": "the checks, and what each needs"
+            },
             {
                 "type": "commit",
                 "label": "95636a0",
                 "href": "https://github.com/Ujjwaljain16/SSE-Observatory/commit/95636a0",
-                "note": "Adds the diagnostics document: rules, sequence contracts, confidence and limits."
+                "note": "the first version of these rules"
             },
-            {
-                "type": "doc",
-                "label": "docs/technical/diagnostics.md",
-                "href": "https://github.com/Ujjwaljain16/SSE-Observatory/blob/20ab806ee1949ff58acbfad11d8d679a53094ef6/docs/technical/diagnostics.md",
-                "note": "The three rules, the list of fifteen rules and their limits."
-            },
-            {
-                "type": "doc",
-                "label": "docs/technical/roadmap-later.md",
-                "href": "https://github.com/Ujjwaljain16/SSE-Observatory/blob/20ab806ee1949ff58acbfad11d8d679a53094ef6/docs/technical/roadmap-later.md",
-                "note": "Its \"Not in v2\" table gives the reasons the options above were left out. The row for env-diff is out of date: that command shipped in PR #46."
-            },
-            {
-                "type": "file",
-                "label": "src/core/diagnostics/finding.ts",
-                "href": "https://github.com/Ujjwaljain16/SSE-Observatory/blob/20ab806ee1949ff58acbfad11d8d679a53094ef6/src/core/diagnostics/finding.ts",
-                "note": "The finding type."
-            }
-        ],
-        "verification": "Checked by reading the three documents and confirming that finding.ts exists at the v2 head (20ab806). I didn't check by test that every finding follows the wording rules."
-    },
-    {
-        "project": "SSE-Observatory",
-        "projectId": "sse-observatory",
-        "origin": "personal",
-        "authors": [
-            "Ujjwaljain16"
-        ],
-        "featured": false,
-        "provenance": "recorded",
-        "rationaleSource": "stated",
-        "id": "sse-validate-never-says-fixed-on-another-profile",
-        "kind": "investigation",
-        "title": "My \"is it fixed?\" command could say yes without knowing",
-        "summary": "A problem can disappear because the check couldn't run. In that case it now says \"inconclusive\".",
-        "date": "2026-11-14",
-        "dateSource": "commit b9395c9 (2026-11-14); released in v2.0.0",
-        "question": "After a fix, `sse-doctor validate <capture> <url>` reads the fixed stream and says whether the capture's finding is gone. Can it say \"fixed\" when the finding vanished for some reason other than the fix?",
-        "method": "A test of the command turned up a case. Without the declared sequence, the skipped-events check can't judge anything, but its rule still counted as evaluated, so its silence looked like a fix. The same thing applies when the stream is read under a different profile than the capture.",
-        "result": "It could say \"fixed\" without knowing, so the command now answers \"inconclusive\" (exit code 4) in those cases and never \"fixed\". That covers two situations: the check that raises the finding couldn't run, or the stream was read under a different profile than the capture. The exit codes are 0 fixed as far as this reading shows, 1 not fixed, 2 the capture does not show the finding, 3 the stream never answered, and 4 inconclusive. If the reading raises other findings, they're listed but not judged.",
-        "measured": false,
-        "verdict": "confirmed",
-        "evidence": [
             {
                 "type": "commit",
                 "label": "b9395c9",
                 "href": "https://github.com/Ujjwaljain16/SSE-Observatory/commit/b9395c9",
-                "note": "Adds validate (and the flight recorder); its message describes the false \"fixed\" found by a test and the guard."
-            },
-            {
-                "type": "file",
-                "label": "src/cli/commandsValidate.ts",
-                "href": "https://github.com/Ujjwaljain16/SSE-Observatory/blob/20ab806ee1949ff58acbfad11d8d679a53094ef6/src/cli/commandsValidate.ts",
-                "note": "The command."
-            },
-            {
-                "type": "test",
-                "label": "src/cli/__tests__/validate.test.ts",
-                "href": "https://github.com/Ujjwaljain16/SSE-Observatory/blob/20ab806ee1949ff58acbfad11d8d679a53094ef6/src/cli/__tests__/validate.test.ts",
-                "note": "Tests for the verdicts."
-            },
-            {
-                "type": "doc",
-                "label": "docs/guide/cli.md",
-                "href": "https://github.com/Ujjwaljain16/SSE-Observatory/blob/20ab806ee1949ff58acbfad11d8d679a53094ef6/docs/guide/cli.md",
-                "note": "The \"Checking a fix\" section lists the verdicts and the profile guard."
+                "note": "the command that checks a fix"
             }
         ],
-        "verification": "Checked by reading the commit message, the command's file and the CLI guide at the v2 head (20ab806). I did not run the tests or the command. It is part of v2.0.0: the v2 branch and main are identical at the release commit 7519e48 (checked on GitHub, 15 Nov 2026)."
+        "verification": "Read against the diagnostics document and both commits."
     },
     {
         "project": "AgentBrake",
@@ -5224,154 +4886,6 @@ export const records: EngineeringRecord[] = [
             }
         ],
         "verification": "Checked by reading the code at commit 28071e1. On 15 Nov 2026, before it was committed, I ran `npx jest` in the working tree myself: 202 tests, 201 passed, 1 skipped. CI's Linux run on the commit passed all 202. I read the generated results table but did not re-run the Gauntlet, and I did not check by re-running that two runs give identical output."
-    },
-    {
-        "project": "SSE-Observatory",
-        "projectId": "sse-observatory",
-        "origin": "personal",
-        "authors": [
-            "Ujjwaljain16"
-        ],
-        "featured": false,
-        "provenance": "recorded",
-        "rationaleSource": "stated",
-        "id": "sse-testing-campaign-and-what-it-found",
-        "kind": "investigation",
-        "title": "Testing against independent oracles found defects my existing tests had missed",
-        "summary": "It turned up 21 defects, all fixed since. I tested against the official rules instead of my own code's idea of them.",
-        "date": "2026-11-14",
-        "dateSource": "the campaign's commits (2026-11-14); the report was assessed at the v2.0.0 release on 15 Nov 2026",
-        "question": "The project already had unit, property and end-to-end tests. If a campaign checks the code against independent sources of truth, and runs the built command line as a real process, does it find defects those tests missed?",
-        "method": "The campaign document describes the method. The oracles were independent of the code: the WHATWG parsing algorithm written out literally, the fixture server's own log, a strict XML parser, and the specification's own examples. The built command line ran as a real process, tables pinned every threshold at its edge, and a sweep of every export path searched for planted secrets in five encodings. Each defect gets a failing test before its fix.",
-        "result": "The document's defect table lists 21 defects, each with the commit that fixed it. For example, the proxy's frame tracker said \"not at an event boundary\" after an empty first chunk. A stream cut inside a half-received character ended with no unterminated-frame warning. A throwing observer escaped as an uncaught exception from a timer, which ends a Node process. Reports let raw control characters from a server into the file. The SSE parser moved its resume cursor when it read an `id:` line, not when the event was dispatched. So a stream cut inside an event made the client resume after an event it never completed, and the server skipped it with no error. The secret sweep found 4 defects, and one was a real leak. A secret key such as `password` or `token` inside an object or list under a harmless name was kept in every shared capture and report, because the scan matched the whole inner object as one value. The document also lists what's still open and what wasn't covered. Its release report says 2,402 tests passed and 30 skipped (they run only in the nightly and release-candidate workflows), with 84.4% statement and 72.8% branch coverage in CI on Node 20, and 176 of 176 browser tests on an idle machine.",
-        "measured": true,
-        "numbers": [
-            {
-                "label": "defects in the campaign's table",
-                "value": "21",
-                "source": "docs/technical/testing-campaign.md at the v2.0.0 release commit, \"Defects found and fixed\""
-            },
-            {
-                "label": "tests passed / skipped in the release report",
-                "value": "2,402 / 30",
-                "source": "docs/technical/testing-campaign.md, \"Release readiness\""
-            },
-            {
-                "label": "statement / branch coverage in CI (Node 20)",
-                "value": "84.4% / 72.8%",
-                "source": "docs/technical/testing-campaign.md, \"Release readiness\""
-            },
-            {
-                "label": "defects found by the secret-export sweep",
-                "value": "4",
-                "source": "docs/technical/testing-campaign.md, slice E1"
-            }
-        ],
-        "verdict": "confirmed",
-        "evidence": [
-            {
-                "type": "pr",
-                "label": "Pull request #68",
-                "href": "https://github.com/Ujjwaljain16/SSE-Observatory/pull/68",
-                "note": "Merges v2, including the campaign's fixes, to main as v2.0.0."
-            },
-            {
-                "type": "commit",
-                "label": "f8ac4014",
-                "href": "https://github.com/Ujjwaljain16/SSE-Observatory/commit/f8ac4014",
-                "note": "Campaign B3: fixes the frame tracker defect (an empty first chunk)."
-            },
-            {
-                "type": "commit",
-                "label": "e00cf989",
-                "href": "https://github.com/Ujjwaljain16/SSE-Observatory/commit/e00cf989",
-                "note": "Campaign A1, A5, B5: the server's own log, the four-way comparison, and the fix for a throwing observer."
-            },
-            {
-                "type": "commit",
-                "label": "e2e0cfdb",
-                "href": "https://github.com/Ujjwaljain16/SSE-Observatory/commit/e2e0cfdb",
-                "note": "Campaign D3 and E3: scenario round trip, and hostile text through every report."
-            },
-            {
-                "type": "doc",
-                "label": "docs/technical/testing-campaign.md",
-                "href": "https://github.com/Ujjwaljain16/SSE-Observatory/blob/7519e4852fe8ccc90c75daeb2625ce5436fdf324/docs/technical/testing-campaign.md",
-                "note": "The method, the defect table with commits, what is open and what was not covered."
-            }
-        ],
-        "verification": "Checked by reading the campaign document at the v2.0.0 release commit, and confirming on GitHub that the cited commits exist and that main, the tag and the release are as the document and the project's own report say. I did not re-run the tests or the sweep. The counts above are the document's, measured in CI and on my machine."
-    },
-    {
-        "project": "SSE-Observatory",
-        "projectId": "sse-observatory",
-        "origin": "personal",
-        "authors": [
-            "Ujjwaljain16"
-        ],
-        "featured": false,
-        "provenance": "recorded",
-        "rationaleSource": "stated",
-        "id": "sse-doctor-cost-rerun-did-not-reproduce",
-        "kind": "investigation",
-        "title": "I re-measured my debugger's overhead, and my old numbers didn't hold",
-        "summary": "My README said 13 microseconds per event, but that was a first run. Once warmed up, it's about 5.",
-        "date": "2026-11-14",
-        "dateSource": "rows H1, H4 and H0/H6 of the campaign document, measured 2026-11-15 on the author's machine",
-        "question": "Do the README's Doctor-cost figures (about 13 microseconds per record, and the October browser table) hold up when measured again, and is the \"under 2% CPU at 500 events/s\" target now demonstrated?",
-        "method": "There were three measurements, and the document has the caveats for each. The first was a Node micro-benchmark of the cost per record (`npm run perf:record-cost`: Node 22.19, i5-13450HX, Windows 11, machine otherwise idle, 200,000 records, 3 warm-ups, median of 15 runs, twice). The second was a re-run of the existing browser benchmark (`node scripts/bench.mjs --doctor all --runs 5` against the production build, Chrome 157, medians of 5). The third was a 10-minute soak at 200 events per second (`npm run test:soak`).",
-        "result": "The per-record figure didn't reproduce: warm, the Doctor adds about 4.9 microseconds per record, and the README's 13 was a first-run figure. That 4.9 breaks down into engine 0.52, worker-to-page copy 0.41, and sync with 50,000 records held 3.96. The budget for 2% of one core at 1,500 records a second is 13.3 microseconds. This is a Node micro-benchmark on a steady, rule-light synthetic stream, so rule-heavy streams cost more. The October browser table didn't reproduce exactly either. Under the 20,000-event burst, p95 timer lateness was 13 / 20 / 18 ms with the Doctor off / closed / open, milder than October. At about 500 events/s with the panel open, the main thread was 91% busy against 74% with the Doctor off, and p95 timer lateness doubled (4 / 4 / 9 ms). The document calls this a difference to look at, not a measured regression, since the machine and Chrome version differ and runs vary by about ten points. The 10-minute soak passed: it stayed connected throughout, didn't crash, and showed no upward heap trend distinguishable from uncollected garbage. But the gate that needs a forced garbage collection before each sample wasn't evaluated. The README's tables were left unchanged, and the \"under 2% CPU\" target is still not demonstrated end to end.",
-        "measured": true,
-        "numbers": [
-            {
-                "label": "Doctor-added cost per record, warm, Node micro-benchmark",
-                "value": "4.9 µs (budget 13.3 µs)",
-                "source": "docs/technical/testing-campaign.md, row H1 (median of 15 runs, twice, 2026-11-15)"
-            },
-            {
-                "label": "burst timer lateness p95, Doctor off / closed / open",
-                "value": "13 / 20 / 18 ms",
-                "source": "docs/technical/testing-campaign.md, row H4 (Chrome 157, medians of 5)"
-            },
-            {
-                "label": "about 500 events/s, p95 timer lateness off / closed / open",
-                "value": "4 / 4 / 9 ms",
-                "source": "docs/technical/testing-campaign.md, row H4"
-            },
-            {
-                "label": "about 500 events/s, main thread busy off / closed / open",
-                "value": "74 / 64 / 91 %",
-                "source": "docs/technical/testing-campaign.md, row H4"
-            }
-        ],
-        "verdict": "partial",
-        "evidence": [
-            {
-                "type": "pr",
-                "label": "Pull request #68",
-                "href": "https://github.com/Ujjwaljain16/SSE-Observatory/pull/68",
-                "note": "The release that includes these results and leaves the README tables unchanged."
-            },
-            {
-                "type": "doc",
-                "label": "docs/technical/testing-campaign.md",
-                "href": "https://github.com/Ujjwaljain16/SSE-Observatory/blob/7519e4852fe8ccc90c75daeb2625ce5436fdf324/docs/technical/testing-campaign.md",
-                "note": "Rows H1, H4 and H0/H6, with caveats."
-            },
-            {
-                "type": "doc",
-                "label": "README.md",
-                "href": "https://github.com/Ujjwaljain16/SSE-Observatory/blob/7519e4852fe8ccc90c75daeb2625ce5436fdf324/README.md",
-                "note": "The October tables and the statement that the 2% target is not demonstrated."
-            },
-            {
-                "type": "benchmark",
-                "label": "scripts/bench.mjs",
-                "href": "https://github.com/Ujjwaljain16/SSE-Observatory/blob/7519e4852fe8ccc90c75daeb2625ce5436fdf324/scripts/bench.mjs",
-                "note": "The browser benchmark that was re-run."
-            }
-        ],
-        "verification": "Checked by reading the three rows of the campaign document at the v2.0.0 release commit and the README at the same commit. The raw benchmark output is in a local file that isn't in the repository, so the figures can't be checked from here, and I did not re-run any of the measurements."
     },
     {
         "project": "VaultTabs",
