@@ -41,8 +41,8 @@ export const charts: Record<string, Chart[]> = {
     "minidb-volcano-vs-vectorized-benchmark": [
         {
             kind: "ranges",
-            title: "Vectorized speedup over Volcano, by table size",
-            caption: "Six runs of the unmodified benchmark script: my re-run plus five independent ones. Each bar spans the lowest to the highest speedup seen.",
+            title: "How much faster batches were, by table size",
+            caption: "Six runs of the same benchmark. Each bar goes from the slowest run to the fastest.",
             unit: "x",
             max: 10,
             band: { from: 5, to: 10, label: "the stated goal of 5-10x" },
@@ -52,21 +52,6 @@ export const charts: Record<string, Chart[]> = {
                 { label: "100,000 rows", min: 1.02, max: 1.32 },
             ],
             source: "npx tsx benchmarks/volcano_vs_vectorized.ts, six runs (see the numbers above)",
-        },
-        {
-            kind: "ranges",
-            title: "The same 100,000-row query with parts of the engine switched off",
-            caption: "Volcano time divided by vectorized time, three runs per variant. Dots are single runs.",
-            unit: "x",
-            max: 2,
-            refs: [{ value: 1, label: "1x: no speedup" }],
-            rows: [
-                { label: "Default", min: 1.21, max: 1.22, points: [1.21, 1.22, 1.21] },
-                { label: "Per-row tracking off", min: 0.95, max: 1.17, points: [1.01, 0.95, 1.17] },
-                { label: "Row locks stubbed out", min: 1.64, max: 1.91, points: [1.64, 1.91, 1.74] },
-                { label: "Locks stubbed and tracking off", min: 1.14, max: 1.43, points: [1.33, 1.43, 1.14] },
-            ],
-            source: "Ratios computed from the millisecond figures of the four ablation runs listed in the numbers above",
         },
     ],
     "spentsmart-apk-size-across-releases": [

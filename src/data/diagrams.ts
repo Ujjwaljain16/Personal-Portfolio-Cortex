@@ -50,13 +50,13 @@ export const diagrams: Record<string, Diagram> = {
         ],
     },
     minidb: {
-        caption: "Storage at the bottom, a query path in the middle, and transactions wrapped around both.",
+        caption: "What happens to a query, from the SQL down to the disk.",
         steps: [
-            { title: "SQL", detail: "Parsed with sql-parser-cst." },
-            { title: "Binder and cost-based planner", detail: "ANALYZE statistics and EXPLAIN." },
-            { title: "Executors", detail: "Volcano-style and vectorized." },
-            { title: "Locks and write-ahead log", detail: "Strict two-phase locking, a wait-for-graph deadlock detector, ARIES-style recovery." },
-            { title: "Buffer pool and B+ tree", detail: "LRU-K buffer pool over slotted-page heap files and a disk-backed B+ tree." },
+            { title: "SQL", detail: "Turned into a tree by a parser library." },
+            { title: "Planner", detail: "Checks the names, then picks the cheapest way to get the rows." },
+            { title: "Executor", detail: "Pulls rows through the plan one at a time." },
+            { title: "Locks and log", detail: "Keep transactions apart, and bring the data back after a crash." },
+            { title: "Pages", detail: "The tables and B+ tree on disk, with the busy ones kept in memory." },
         ],
     },
     fuze: {

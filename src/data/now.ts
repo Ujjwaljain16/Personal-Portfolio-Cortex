@@ -53,8 +53,8 @@ export const nowItems: NowItem[] = [
     })),
     {
         status: "Just fixed",
-        text: "MiniDB's undo. Aborting a transaction now reverses its changes, and a second crash during recovery doesn't bring them back.",
-        href: "/decisions#minidb-aries-lite-no-clrs-lsn-as-wal-offset",
+        text: "A MiniDB bug where 400 inserts at once left you with one row, repeated 400 times.",
+        href: "/investigations#minidb-400-inserts-one-row",
         linkLabel: "What was wrong",
     },
 ];

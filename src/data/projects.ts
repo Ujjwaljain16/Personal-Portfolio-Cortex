@@ -114,6 +114,9 @@ const gh =(repo: string) => `https://github.com/${repo}`;
 /** SSE-Observatory's main after v2.1.0, with the last 90-minute memory run. */
 const SSE_MAIN = "db2b360373578ee74e56175e10442ff327d93f09";
 
+/** MiniDB's main on 24 Dec 2026. Evidence is pinned to it. */
+const MINIDB_MAIN = "cd8b6b901431a68b392a50fd0bbd9462dd4bddf3";
+
 /** RecoveryOS's main in Dec 2026. Evidence is pinned to it. */
 const RECOVERYOS_MAIN = "b35ca3972a6c7456e24e30970265ffe04068d4bf";
 
@@ -319,72 +322,35 @@ export const projects: Project[] = [
         tier: "flagship",
         tagline: "I'd rather understand a database by building one than by reading about it. So a teammate and I built one from scratch.",
         status: "prototype",
-        headline: { value: "1.0–2.3×", label: "vectorized over Volcano execution, against the 5–10\u00d7 I aimed for" },
+        headline: { value: "1.0–2.3×", label: "faster in batches, against the 5–10\u00d7 I aimed for" },
         origin: "Course capstone (two people)",
-        period: "Jun 2026",
+        period: "Jun 2026 – Dec 2026",
         problem: "I wanted to see every layer work: storage, indexes, SQL, query planning, locking and recovering from a crash.",
         approach: [
-            "Data lives in slotted-page heap files and a disk-backed B+ tree (split, merge, borrow, bulk load), behind an LRU-K buffer pool.",
-            "SQL is parsed with sql-parser-cst. From there it goes through our own binder, a cost-based planner (ANALYZE statistics, EXPLAIN) and two executors, one Volcano-style and one vectorized.",
-            "Transactions use strict two-phase locking with a wait-for-graph deadlock detector. Write-ahead logging, checkpoints and ARIES-style recovery (analysis, redo, undo) bring the database back after a crash.",
-            "To run it in the browser, I gave the engine an in-memory disk and log and made the buffer pool report each page it touches. The live demo on this site is that 99 KB (gzipped) build, running in a web worker.",
+            "Tables live in 4 KB pages on disk. A B+ tree finds a row without reading the whole table, and a buffer pool keeps the busy pages in memory. It uses LRU-K, so one big scan doesn't push out the pages you keep coming back to.",
+            "A SQL query is parsed by a library. After that it's all our own code: it checks the names, compares the cost of different plans, and runs the cheapest. EXPLAIN shows you what it picked.",
+            "Every change is written to a log before it reaches the table, so a crash can be replayed or undone. Transactions lock the rows they touch, and if two end up waiting on each other, the younger one is cancelled. Indexes aren't logged. After a crash, they're rebuilt from the tables.",
         ],
         evidence: [
-            {
-                text: "The benchmarks are scripts you can run. The vectorized executor reached about 1.0 to 2.3× over the Volcano one, not the 5 to 10× I aimed for, and the benchmark doc explains why.",
-                source: "MiniDB_Projects/Team_ARIES_Recovery/docs/BENCHMARKS.md",
-            },
-            {
-                text: "Building the live demo showed me queries that returned wrong rows without any error: index range scans (id > 1995 returned 0 of 5 rows), joins reading the wrong columns, every table sharing one heap, CREATE INDEX skipping existing rows, and ORDER BY being ignored (it's now rejected). Each one is fixed and has a regression test.",
-                source: "MiniDB_Projects/Team_ARIES_Recovery/tests/integration/sql_correctness.test.ts@326ca8312834f49a1890cdda5837c68e3aa8a15f",
-            },
-            {
-                text: "Aborting a transaction now undoes its rows and index entries, and logs each undo, so a second crash during recovery no longer brings changes back. BEGIN, COMMIT and ROLLBACK work from SQL.",
-                source: "MiniDB_Projects/Team_ARIES_Recovery/src/recovery/Undo.ts",
-            },
-            {
-                text: "I added a hash join, and the planner picks it by cost. Joining two 2,000-row tables went from 2,954 ms to 10.6 ms (in memory, one run each).",
-                source: "MiniDB_Projects/Team_ARIES_Recovery/src/execution/operators/HashJoinOp.ts",
-            },
-            {
-                text: "265 tests in 39 suites pass. They include a crash matrix that fails between a WAL flush and a page flush, a 1,000-operation SQL fuzz test against a reference model, and deadlock tests.",
-                source: "MiniDB_Projects/Team_ARIES_Recovery/tests/integration/crash_matrix.test.ts",
-            },
-            {
-                text: "I gave the engine an in-memory disk manager and write-ahead log, so the same code runs without Node's file system. The live demo runs the build of commit 326ca83.",
-                source: "MiniDB_Projects/Team_ARIES_Recovery/src/storage/MemDiskManager.ts@326ca8312834f49a1890cdda5837c68e3aa8a15f",
-            },
-            {
-                text: "The B+ tree is 791 lines, lives on disk, and handles split, merge, borrow and bulk load. Its root is saved through the catalog.",
-                source: "MiniDB_Projects/Team_ARIES_Recovery/src/index/BPlusTree.ts",
-            },
-            {
-                text: "The buffer pool writes the log up to a page's LSN before it writes the page itself, and recovery makes analysis, redo and undo passes.",
-                source: "MiniDB_Projects/Team_ARIES_Recovery/src/recovery/CrashRecovery.ts",
-            },
-            {
-                text: "The lock manager has shared and exclusive modes, FIFO queues and upgrades. When transactions deadlock, the youngest one in the cycle is aborted.",
-                source: "MiniDB_Projects/Team_ARIES_Recovery/src/concurrency/LockManager.ts",
-            },
+            { text: "Building the live demo showed me queries that gave wrong answers without any error. Asking for id > 1995 returned none of the 5 rows. I fixed each one and gave it a test.", links: [{ label: "See the tests", source: `MiniDB_Projects/Team_ARIES_Recovery/tests/integration/sql_correctness.test.ts@${MINIDB_MAIN}` }] },
+            { text: "Joining two tables of 2,000 rows went from about 3 seconds to under 20 ms, once I added a hash join.", links: [{ label: "Read the code", source: `MiniDB_Projects/Team_ARIES_Recovery/src/execution/operators/HashJoinOp.ts@${MINIDB_MAIN}` }] },
+            { text: "One test throws 1,000 random inserts, deletes and lookups at it, and compares every answer with a plain JavaScript Map.", links: [{ label: "See the test", source: `MiniDB_Projects/Team_ARIES_Recovery/tests/integration/fuzz_sql.test.ts@${MINIDB_MAIN}` }] },
         ],
         limitations: [
-            "This is a learning project, not production software. I built it with a teammate for a course.",
-            "There's no MVCC, the catalog file isn't protected by the write-ahead log, and a rollback doesn't undo CREATE TABLE or CREATE INDEX.",
-            "The hash join keeps its table in memory and can't spill to disk. ORDER BY, GROUP BY, aggregates and UPDATE aren't implemented; they're rejected with an error.",
+            "It's for learning, not for real data. I built it with a teammate for a course.",
+            "There's no UPDATE, ORDER BY, GROUP BY or totals like COUNT. It tells you so instead of ignoring them. ROLLBACK doesn't undo CREATE TABLE.",
         ],
         tech: ["TypeScript", "Node.js", "Jest", "sql-parser-cst"],
         areas: ["internals"],
         next: [
-            "Put the catalog file under the write-ahead log.",
-            "Let the hash join spill to disk when its table doesn't fit in memory.",
-            "Rebuild the live demo from the current engine, so it gets the hash join and SQL transactions.",
+            "Use the batched engine for real SQL queries, not just the benchmark.",
+            "Let big joins spill to disk.",
         ],
         repo: "Ujjwaljain16/MiniDB",
         links: [
             // Absolute because project links must be https; this is the site's own /minidb page.
             { label: "Run it in your browser", href: "https://www.ujjwaljain16.me/minidb" },
             { label: "Source on GitHub", href: gh("Ujjwaljain16/MiniDB") },
-            { label: "Demo recording (GIF, 11 MB)", href: "https://github.com/Ujjwaljain16/MiniDB/blob/HEAD/demodb.gif" },
         ],
     },
     {

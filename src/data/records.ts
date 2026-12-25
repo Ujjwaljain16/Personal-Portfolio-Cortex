@@ -620,8 +620,8 @@ export const records: EngineeringRecord[] = [
         "kind": "investigation",
         "project": "MiniDB",
         "projectId": "minidb",
-        "title": "I expected a 5-10x faster engine and got about 1-2x",
-        "summary": "The gain shrank as tables grew, from about 1.5-2.3x at 10,000 rows to 1.0-1.3x at 100,000. Locking every row was part of the reason.",
+        "title": "I aimed for 5–10x faster queries and got 2.3x at best",
+        "summary": "Reading rows in batches helped small tables. On bigger ones, most of the gain disappeared.",
         "date": "2026-06-16",
         "dateSource": "commit 7b7c4ce (benchmarks/volcano_vs_vectorized.ts, docs/BENCHMARKS.md, Architecture.md chapter 5)",
         "provenance": "recorded",
@@ -631,89 +631,49 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "question": "How much faster is the DataChunk engine than the Volcano engine on SELECT name, salary FROM employees WHERE age > 50 (10% selectivity), and why isn't it the 5-10x we expected?",
-        "method": "benchmarks/volcano_vs_vectorized.ts inserts 10k, 50k and 100k rows directly into the heap, then runs the physical plan through the Volcano Executor and through VecSeqScan/VecFilter/VecProject. Each gets 3 warm-ups and 5 timed iterations, each in its own transaction. Architecture.md blames the small gap on per-row async overhead and strict-2PL row locking. To test that, a copy of the script (not committed to the repository) was run at 100k rows only, in four variants, three times each. One was the default. One replaced TrackedOperator.next() with a pass-through, which removes the per-row performance.now() calls the Volcano tree makes. One replaced LockManager.acquireRowLock with an empty async function. The last had both changes together. No repository files were modified.",
-        "result": "Six runs of the documented script gave about 1.5-2.3x at 10k rows, 1.1-1.4x at 50k and 1.0-1.3x at 100k, so the gap is small and noisy. The documented 1.19x at 100k is inside that range. Stubbing out row locks cut vectorized time at 100k rows from roughly 183-224 ms to 57-71 ms, and Volcano from 222-270 ms to 100-116 ms. Both engines got faster, but the vectorized one gained more, so its lead grew from about 1.2x to 1.6-1.9x. The locks were hiding part of the lead, but removing them still doesn't get it to 5x. The docs also name per-row async overhead as a cause, and that was never measured on its own. Volcano is also timed with two performance.now() calls per row per operator (TrackedOperator), which is about 14-24% of its time. With that tracking off, the 100k speedup was about 0.95-1.17x. With both locks and tracking gone, the vectorized engine was only about 1.1-1.4x faster. The comparison isn't like for like either: Volcano materializes a ResultSet, while the vectorized side only counts surviving rows in the selection vector. Runs made while the machine was busy varied widely and aren't reported.",
+        "question": "Does working on rows in batches make a query 5 to 10 times faster?",
+        "method": "I ran the same query both ways, one row at a time and in batches, on 10,000, 50,000 and 100,000 rows. Then I ran it again with row locks switched off.",
+        "result": "Not even close. It was 1.5 to 2.3x faster at 10,000 rows, and 1.0 to 1.3x at 100,000. Part of the reason is that both versions still lock every row they read. With locks off, the lead grew from about 1.2x to 1.6-1.9x, but without my timing code as well it was only 1.1 to 1.4x. It isn't a perfectly fair race either: the ordinary version builds the full result, and the batched one only counts the rows that match. The batched version only runs in this benchmark. SQL queries still go one row at a time.",
         "measured": true,
         "numbers": [
             {
-                "label": "Documented, 10k rows: Volcano / Vectorized",
-                "value": "24.86 ms / 11.39 ms (2.18x)",
-                "source": "docs/BENCHMARKS.md, README section 10"
+                "label": "Speed-up at 10,000 / 50,000 / 100,000 rows, six runs",
+                "value": "1.48-2.26x / 1.12-1.44x / 1.02-1.32x",
+                "source": "benchmarks/volcano_vs_vectorized.ts"
             },
             {
-                "label": "Documented, 100k rows: Volcano / Vectorized",
-                "value": "173.25 ms / 145.02 ms (1.19x)",
-                "source": "docs/BENCHMARKS.md"
+                "label": "Speed-up at 100,000 rows with row locks off, three runs",
+                "value": "1.64-1.91x",
+                "source": "the same benchmark with row locks switched off"
             },
             {
-                "label": "Documented earlier measurements",
-                "value": "1.26x at 10k, 1.82x at 50k, 1.27x at 250k after direct page decoding",
-                "source": "docs/Architecture.md, chapter 5 section 8 (lines 3494-3509)"
-            },
-            {
-                "label": "Re-run, 10k rows",
-                "value": "Volcano 28.01 ms / Vectorized 12.38 ms (2.26x)",
-                "source": "npx tsx benchmarks/volcano_vs_vectorized.ts (my run)"
-            },
-            {
-                "label": "Re-run, 50k rows",
-                "value": "Volcano 102.86 ms / Vectorized 71.42 ms (1.44x)",
-                "source": "same run"
-            },
-            {
-                "label": "Re-run, 100k rows",
-                "value": "Volcano 218.71 ms / Vectorized 166.72 ms (1.31x)",
-                "source": "same run"
-            },
-            {
-                "label": "Independent re-runs (5 runs) of the unmodified script, speedup range",
-                "value": "10k: 1.48-2.22x; 50k: 1.12-1.35x; 100k: 1.02-1.32x",
-                "source": "npx tsx benchmarks/volcano_vs_vectorized.ts, verifier runs"
-            },
-            {
-                "label": "Ablation, 100k, default, 3 runs (Volcano / Vectorized ms)",
-                "value": "269.80/223.58, 244.18/200.02, 221.97/183.00",
-                "source": "zz_exp_locks2.ts, no env vars"
-            },
-            {
-                "label": "Ablation, 100k, per-row tracking off (Volcano / Vectorized ms)",
-                "value": "213.50/210.99, 185.11/195.50, 191.51/163.36",
-                "source": "zz_exp_locks2.ts, PLAIN=1"
-            },
-            {
-                "label": "Ablation, 100k, row locks stubbed out (Volcano / Vectorized ms)",
-                "value": "116.34/70.90, 108.27/56.72, 99.72/57.31",
-                "source": "zz_exp_locks2.ts, NOLOCK=1"
-            },
-            {
-                "label": "Ablation, 100k, locks stubbed and tracking off (Volcano / Vectorized ms)",
-                "value": "81.07/61.09, 76.91/53.94, 91.21/79.81",
-                "source": "zz_exp_locks2.ts, NOLOCK=1 PLAIN=1"
+                "label": "The same, with the timing code off too",
+                "value": "1.14-1.43x",
+                "source": "the same benchmark with both switched off"
             }
         ],
         "verdict": "inconclusive",
         "evidence": [
             {
+                "type": "benchmark",
+                "label": "The benchmark",
+                "href": "https://github.com/Ujjwaljain16/MiniDB/blob/cd8b6b901431a68b392a50fd0bbd9462dd4bddf3/MiniDB_Projects/Team_ARIES_Recovery/benchmarks/volcano_vs_vectorized.ts",
+                "note": "runs the query both ways"
+            },
+            {
+                "type": "file",
+                "label": "The batched scan",
+                "href": "https://github.com/Ujjwaljain16/MiniDB/blob/cd8b6b901431a68b392a50fd0bbd9462dd4bddf3/MiniDB_Projects/Team_ARIES_Recovery/src/vectorized/VecSeqScan.ts",
+                "note": "still locks every row"
+            },
+            {
                 "type": "commit",
                 "label": "7b7c4ce",
                 "href": "https://github.com/Ujjwaljain16/MiniDB/commit/7b7c4ce",
                 "note": "Adds the benchmark and BENCHMARKS.md 'Engineering Reality' text: 'While we didn't achieve 10x...'."
-            },
-            {
-                "type": "file",
-                "label": "Architecture.md@6a0c80d",
-                "href": "https://github.com/Ujjwaljain16/MiniDB/blob/6a0c80d/MiniDB_Projects/Team_ARIES_Recovery/docs/Architecture.md",
-                "note": "Chapter 5 sections 7-8: the lock bottleneck explanation and the 1.26x/1.82x/1.27x measurements. The 350 ms vs 20 ms Amdahl figures there are introduced with 'Suppose' and are illustrative, not measured."
-            },
-            {
-                "type": "file",
-                "label": "Executor.ts",
-                "href": "https://github.com/Ujjwaljain16/MiniDB/blob/HEAD/MiniDB_Projects/Team_ARIES_Recovery/src/execution/Executor.ts",
-                "note": "TrackedOperator wraps every operator and calls performance.now() around each next()."
             }
         ],
-        "verification": "Checked by running volcano_vs_vectorized.ts unmodified, running my ablation copies three times per variant (untracked, since removed from the clone, kept under decisions/minidb_experiments), and reading VecSeqScan.ts, SeqScanOp.ts, Executor.ts and VecProject.ts. It was a single machine with Node 22.19 on Windows 11, and other processes may have been running."
+        "verification": "Six recorded runs on one laptop."
     },
     {
         "id": "vitest-mergetests-from-extend-chain-to-flat-map",
@@ -1285,14 +1245,14 @@ export const records: EngineeringRecord[] = [
         "verification": "Checked by reading the PR body, all human comments, reviews and the final diff (gh pr diff 38910), the linked issue, and the merge commit metadata. The 180-second observation is my own comment and wasn't reproduced."
     },
     {
-        "id": "minidb-aries-lite-no-clrs-lsn-as-wal-offset",
-        "kind": "decision",
+        "id": "minidb-400-inserts-one-row",
+        "kind": "investigation",
         "project": "MiniDB",
         "projectId": "minidb",
-        "title": "Crash recovery in three passes, and the two bugs I fixed later",
-        "summary": "A second crash right after recovery lost 500 committed rows, and aborting a transaction undid nothing. Each undo is now logged, which fixed both.",
-        "date": "2026-06-16",
-        "dateSource": "commit 7b7c4ce (first non-stub CrashRecovery.ts, LogManager.ts, CheckpointManager.ts)",
+        "title": "I inserted 400 rows at once and got the same row back 400 times",
+        "summary": "Every insert was told to use the same empty page, so each one overwrote the last.",
+        "date": "2026-12-24",
+        "dateSource": "commit 7b0f3db (2026-12-24)",
         "provenance": "recorded",
         "rationaleSource": "stated",
         "origin": "course",
@@ -1300,57 +1260,49 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "context": "This course capstone includes crash recovery for a from-scratch engine. Full ARIES writes compensation log records (CLRs) while it undoes changes. The first version of this project used a simpler variant; the current one logs each undo.",
-        "decision": "This describes the first version. Recovery runs in three passes: analysis, redo, undo. Analysis reads the last checkpoint LSN from checkpoint.meta and rebuilds the active-transaction and dirty page tables. The checkpoint is a fuzzy one of those two tables, written via a temp file and rename. Redo starts at the smallest recLSN and only applies a record if page.pageLsn < record.lsn. Undo follows each loser's prevLsn chain backwards, deletes inserted rows, restores the before-image of deleted or updated ones, then appends an ABORT record. It writes no CLRs: a code comment says they are 'intentionally' skipped, and the README says 'for educational simplicity'. The LSN is simply the record's byte offset in wal.log (LogManager.append), so undo can read any record by seeking to its LSN.",
-        "alternatives": [
+        "question": "What happens when 400 inserts arrive at the same moment?",
+        "method": "I sent 400 inserts together, each with a different id, then read the table back.",
+        "result": "I got 400 rows, all with the same id, and no error. To get an empty page, the database read the next page number, waited for the disk, and only then moved the number on. Everyone who arrived during that wait got the same page. JavaScript runs on one thread, but every await is a gap where something else can run. Pages are now handed out one at a time, and the same 400 inserts give 400 different rows.",
+        "measured": true,
+        "numbers": [
             {
-                "option": "Full ARIES with compensation log records",
-                "whyNot": "README section 8 says this wasn't implemented 'for educational simplicity'."
-            },
-            {
-                "option": "Scan the log from the start to collect each loser's records (mentioned in a comment in CrashRecovery.ts)",
-                "whyNot": "The same comment drops the idea. Because the LSN is the physical byte offset, records can be read directly by position."
+                "label": "Different rows after 400 inserts at once, before / after",
+                "value": "1 / 400",
+                "source": "the same script on 36241aa and cd8b6b9"
             }
         ],
-        "consequences": "The first version had two gaps, and I fixed both on 24 Dec 2026: each undone change is now logged as a compensation record (CLR). Here is what I found. The benchmark, benchmarks/crash_recovery.ts (10,000 committed inserts, 500 uncommitted deletes, crash, recover twice) ends with 10,000 rows, and three crash-matrix tests plus two CrashRecovery unit tests pass. Undo progress isn't logged, though: pages touched by undo get pageLsn = the current log tail, and only an ABORT record marks a loser as finished. The gaps: (1) Recovery ends by writing a checkpoint that lists no active transactions. When a copy of the benchmark crashed again right after the first recovery, before pages were flushed, the second recovery found no loser, redid the 500 deletes and ended with 9,500 rows. (2) TxnManager.abort() (commit 8622bae) has a TODO for undo and only writes ABORT and releases locks, so a runtime abort rolls nothing back. An aborted insert and delete both stayed applied, before and after restart. With the fix, aborts and recovery share one undo, so an abort rolls back and a second crash no longer loses committed rows (pull request #3).",
-        "status": "partial",
+        "verdict": "confirmed",
         "evidence": [
             {
                 "type": "commit",
-                "label": "7b7c4ce",
-                "href": "https://github.com/Ujjwaljain16/MiniDB/commit/7b7c4ce",
-                "note": "Adds CrashRecovery.ts (analysis/redo/undo, 'We intentionally SKIP Compensation Log Records'), LogManager.ts (LSN = byte offset), CheckpointManager.ts, and the crash tests and benchmark."
-            },
-            {
-                "type": "commit",
-                "label": "8622bae",
-                "href": "https://github.com/Ujjwaljain16/MiniDB/commit/8622bae",
-                "note": "TxnManager.abort contains 'TODO (Phase 6): Undo all changes' and never got the implementation; the contract in 93f9d9b says abort should undo."
-            },
-            {
-                "type": "test",
-                "label": "crash_matrix.test.ts@7b7c4ce",
-                "href": "https://github.com/Ujjwaljain16/MiniDB/blob/7b7c4ce/MiniDB_Projects/Team_ARIES_Recovery/tests/integration/crash_matrix.test.ts",
-                "note": "Three tests: insert after WAL flush before page flush, delete before commit, commit record flushed but no clean commit."
+                "label": "7b0f3db",
+                "href": "https://github.com/Ujjwaljain16/MiniDB/commit/7b0f3db",
+                "note": "the fix"
             },
             {
                 "type": "file",
-                "label": "CrashRecovery.ts@7b7c4ce",
-                "href": "https://github.com/Ujjwaljain16/MiniDB/blob/7b7c4ce/MiniDB_Projects/Team_ARIES_Recovery/src/recovery/CrashRecovery.ts",
-                "note": "Analysis, redo and undo passes; comment \"We intentionally SKIP Compensation Log Records (CLRs)\"; ABORT appended after undo."
+                "label": "The old gap",
+                "href": "https://github.com/Ujjwaljain16/MiniDB/blob/36241aa5bf552d8599511b88cd61d08e25ffad0c/MiniDB_Projects/Team_ARIES_Recovery/src/storage/DiskManager.ts",
+                "note": "allocatePage, before the fix"
+            },
+            {
+                "type": "test",
+                "label": "tests/integration/concurrent_statements.test.ts",
+                "href": "https://github.com/Ujjwaljain16/MiniDB/blob/cd8b6b901431a68b392a50fd0bbd9462dd4bddf3/MiniDB_Projects/Team_ARIES_Recovery/tests/integration/concurrent_statements.test.ts",
+                "note": "sends inserts together and reads them back"
             }
         ],
-        "verification": "Checked by reading CrashRecovery.ts, LogManager.ts, CheckpointManager.ts, TxnManager.ts and the crash tests, then running benchmarks/crash_recovery.ts and the full suite. A separate script (decisions/minidb_experiments/zz_exp_abort.ts) inserts and deletes inside a transaction, calls abort(), and selects: the aborted insert stayed and the aborted delete stayed applied, before and after a restart."
+        "verification": "Run on the old and current engine, 25 Dec 2026."
     },
     {
         "id": "minidb-crash-recovery-benchmark-and-matrix",
         "kind": "investigation",
         "project": "MiniDB",
         "projectId": "minidb",
-        "title": "MiniDB got all 10,000 rows back after a simulated crash",
-        "summary": "All 10,000 committed rows survived and 500 unfinished deletes were undone. The crash was simulated by closing files, not by killing the process.",
-        "date": "2026-06-16",
-        "dateSource": "commit 7b7c4ce (benchmarks/crash_recovery.ts, tests/integration/crash_matrix.test.ts, CrashRecovery tests)",
+        "title": "My database survived one crash, but not two",
+        "summary": "The first recovery got all 10,000 rows back. A second crash right after it lost 500 of them.",
+        "date": "2026-12-24",
+        "dateSource": "commit 1076101 (2026-12-24)",
         "provenance": "recorded",
         "rationaleSource": "stated",
         "origin": "course",
@@ -1358,148 +1310,39 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "question": "After a simulated crash, does recovery keep committed data, roll back an uncommitted delete, and still get the right answer when it runs again?",
-        "method": "In benchmarks/crash_recovery.ts, T1 inserts 10,000 rows through HeapFile with WAL context and commits. T2 deletes 500 of them and never commits. The WAL is flushed but the buffer pool isn't, and then the file handles are closed (pool size 100 frames). The database is reopened (recovery runs in open()), closed and reopened again, and a sequential scan counts the rows. There are tests for this too. tests/integration/crash_matrix.test.ts has three cases: an insert after WAL flush but before page flush, a delete before commit, and a COMMIT record flushed before the clean commit finished. tests/unit/recovery/CrashRecovery.test.ts has an end-to-end case and a double-recovery case. The whole jest suite was run once.",
-        "result": "The benchmark printed 'Expected Rows: 10000 | Actual Rows: 10000' after two recoveries, as documented. The full suite passed: 26 suites, 133 tests. There's a lot this doesn't cover, though. The crash is simulated by closing file handles, not by killing a process, and the WAL is flushed first, so torn log writes aren't tested. The table (about 50 pages) fits in the 100-frame pool, so no data page was written before the crash (0 page writes in an instrumented copy) and evicting dirty pages is never exercised. No crash scenario has an index. A second crash right after recovery isn't tested either, and a copy that did this ended with 9,500 rows. Architecture.md mentions 'Scenario D: Recover() three times', but that isn't a test in crash_matrix.test.ts. Runtime aborts aren't covered. Update, 24 Dec 2026: runtime aborts now undo their changes, a second crash after recovery no longer brings undone changes back, and indexes are rebuilt after a crash (pull requests #3 and #4).",
+        "question": "If the database crashes again right after recovering, is everything still there?",
+        "method": "I saved 10,000 rows, started deleting 500 without committing, and cut the database off. Then I cut it off again as soon as it had recovered.",
+        "result": "It wasn't. The first recovery put the 500 rows back, but didn't write down that it had. So the next one replayed the deletes and ended with 9,500 rows. Now every undo goes in the log too, and the same test ends with all 10,000. Cancelling a transaction uses the same undo. I simulated the crashes by closing the files, not by killing the process.",
         "measured": true,
         "numbers": [
             {
-                "label": "Rows after two recoveries (expected / actual)",
-                "value": "10000 / 10000",
-                "source": "npx tsx benchmarks/crash_recovery.ts"
-            },
-            {
-                "label": "Full test suite",
-                "value": "26 suites, 133 tests passed",
-                "source": "npx jest --config jest.config.cjs"
-            },
-            {
-                "label": "Data page writes before the simulated crash",
-                "value": "0 (heap file about 50 pages, pool 100 frames)",
-                "source": "instrumented copy of crash_recovery.ts counting DiskManager.writePage calls"
-            },
-            {
-                "label": "Rows when the database crashes again right after the first recovery",
-                "value": "9500 (expected 10000)",
-                "source": "modified copy of the benchmark (crash instead of clean close after the first recovery)"
+                "label": "Rows after the second crash, before / after the fix (should be 10,000)",
+                "value": "9,500 / 10,000",
+                "source": "the same script on 326ca83 and cd8b6b9"
             }
         ],
-        "verdict": "adopted",
+        "verdict": "confirmed",
         "evidence": [
             {
                 "type": "commit",
-                "label": "7b7c4ce",
-                "href": "https://github.com/Ujjwaljain16/MiniDB/commit/7b7c4ce",
-                "note": "Adds crash_recovery.ts, crash_matrix.test.ts, full_system_recovery.test.ts, CrashRecovery.test.ts and the recovery code."
+                "label": "1076101",
+                "href": "https://github.com/Ujjwaljain16/MiniDB/commit/1076101",
+                "note": "logs each undo"
+            },
+            {
+                "type": "file",
+                "label": "src/recovery/Undo.ts",
+                "href": "https://github.com/Ujjwaljain16/MiniDB/blob/cd8b6b901431a68b392a50fd0bbd9462dd4bddf3/MiniDB_Projects/Team_ARIES_Recovery/src/recovery/Undo.ts",
+                "note": "the undo itself"
             },
             {
                 "type": "test",
-                "label": "crash_matrix.test.ts@7b7c4ce",
-                "href": "https://github.com/Ujjwaljain16/MiniDB/blob/7b7c4ce/MiniDB_Projects/Team_ARIES_Recovery/tests/integration/crash_matrix.test.ts",
-                "note": "Three crash scenarios with reopen and SELECT verification."
-            },
-            {
-                "type": "benchmark",
-                "label": "crash_recovery.ts@7b7c4ce",
-                "href": "https://github.com/Ujjwaljain16/MiniDB/blob/7b7c4ce/MiniDB_Projects/Team_ARIES_Recovery/benchmarks/crash_recovery.ts",
-                "note": "Scenario definition and the row-count assertion."
+                "label": "tests/integration/abort_undo.test.ts",
+                "href": "https://github.com/Ujjwaljain16/MiniDB/blob/cd8b6b901431a68b392a50fd0bbd9462dd4bddf3/MiniDB_Projects/Team_ARIES_Recovery/tests/integration/abort_undo.test.ts",
+                "note": "crashes the database twice in a row"
             }
         ],
-        "verification": "Checked by running the benchmark and the complete jest suite, and reading crash_matrix.test.ts, fuzz_sql.test.ts and the benchmark source."
-    },
-    {
-        "id": "minidb-wal-rule-in-buffer-pool-steal-no-force",
-        "kind": "decision",
-        "project": "MiniDB",
-        "projectId": "minidb",
-        "title": "Write the log before the data page",
-        "summary": "If a changed page reaches disk before its log entry, a crash can't be undone. A test checks the order, but index pages weren't covered.",
-        "date": "2026-06-15",
-        "dateSource": "commit 8601d59 (implementation); the contract was written in commit 93f9d9b; test in commit d075f71",
-        "provenance": "recorded",
-        "rationaleSource": "inferred",
-        "origin": "course",
-        "authors": [
-            "Ujjwaljain16"
-        ],
-        "featured": false,
-        "context": "The interface contracts written in the first commits (93f9d9b) specify a steal / no-force buffer policy. Dirty pages may be written before their transaction commits, and data pages don't have to be written at commit. That's only safe if the log record for a change reaches disk before the changed page does.",
-        "decision": "Every path in BufferPool that writes a dirty frame (eviction in fetchPage and newPage, flushPage, flushAll) first calls logManager.flush(frame.pageLsn), and only then diskManager.writePage. The frame's pageLsn and recLsn are set through setPageLsn(), which also writes the LSN into the page header. recLsn feeds getDirtyPageTable() for checkpoints (added in 7b7c4ce). COMMIT flushes only the log, not data pages (TxnManager.commit).",
-        "alternatives": [
-            {
-                "option": "Force data pages at commit / no-steal (the opposite policy)",
-                "whyNot": "The repository never discusses this. The IBufferPool and ILogManager contracts written in commit 93f9d9b specify the opposite: 'Undo rule (steal): log record flushed BEFORE dirty page written' and 'Redo rule (no-force): COMMIT log record flushed; data pages need not be'. No reason for choosing that policy is written down."
-            }
-        ],
-        "consequences": "A test ('enforces WAL rule on eviction') sets pageLsn 42 on a dirty page, evicts it, and asserts the log manager was flushed to 42. But the guarantee is only as good as its callers. fetchPage resets frame.pageLsn to INVALID_LSN when it loads a page, and a frame whose pageLsn was never set gets no log flush. HeapFile only logs and calls setPageLsn when it's given an ExecContext. Going by the code, index pages are outside this protocol: the B+ tree code (src/index) has no log manager or setPageLsn calls, and recovery replays only INSERT/UPDATE/DELETE records with a heap RID. The crash tests never write a data page before the crash, so they don't exercise this rule.",
-        "status": "adopted",
-        "evidence": [
-            {
-                "type": "commit",
-                "label": "8601d59",
-                "href": "https://github.com/Ujjwaljain16/MiniDB/commit/8601d59",
-                "note": "BufferPool eviction path contains the 'WAL Rule: flush log up to victim's page LSN before evicting' comment and code."
-            },
-            {
-                "type": "commit",
-                "label": "93f9d9b",
-                "href": "https://github.com/Ujjwaljain16/MiniDB/commit/93f9d9b",
-                "note": "src/common/interfaces.ts states the steal / no-force WAL rules and the IBufferPool contract."
-            },
-            {
-                "type": "test",
-                "label": "BufferPool.test.ts@d075f71",
-                "href": "https://github.com/Ujjwaljain16/MiniDB/blob/d075f71/tests/unit/storage/BufferPool.test.ts",
-                "note": "'enforces WAL rule on eviction' asserts lm.flushedLsn === 42 after a dirty page with LSN 42 is evicted."
-            }
-        ],
-        "verification": "Checked by reading BufferPool.ts, HeapFile.ts (insertTuple/deleteTuple with ctx) and TxnManager.ts at HEAD, grepping src/index for log/setPageLsn (nothing found), and running the jest suite (BufferPool tests pass)."
-    },
-    {
-        "id": "minidb-strict-2pl-wait-for-graph-youngest-victim",
-        "kind": "decision",
-        "project": "MiniDB",
-        "projectId": "minidb",
-        "title": "When transactions deadlock, abort the youngest",
-        "summary": "A background check looks for transactions waiting on each other in a circle. The price of this design is a lock on every row a query scans.",
-        "date": "2026-06-15",
-        "dateSource": "commit 8622bae",
-        "provenance": "recorded",
-        "rationaleSource": "stated",
-        "origin": "course",
-        "authors": [
-            "Ujjwaljain16"
-        ],
-        "featured": false,
-        "context": "The engine needed serializable isolation between concurrent transactions, and it had to cope with lock cycles. Locks are taken per RID.",
-        "decision": "LockManager keeps a queue per RID with S/X modes and FIFO waiters. All locks are released only in TxnManager.commit/abort, which is what makes it strict 2PL. An S-to-X upgrade goes to the front of the queue, and a second concurrent upgrader on the same RID is rejected right away with 'Deadlock avoided'. DeadlockDetector runs every 100 ms (DEADLOCK_CHECK_INTERVAL_MS). It builds a wait-for graph from the lock table, finds a cycle with a colored DFS, and aborts the transaction with the highest TxnId in the cycle (the youngest).",
-        "alternatives": [
-            {
-                "option": "MVCC",
-                "whyNot": "The README's 'Known Limitations' says the system uses strict 2PL instead of MVCC and accepts that readers block writers. Architecture.md gives the benefit as 'simple, deterministic serializability'."
-            },
-            {
-                "option": "Let a second S-to-X upgrader wait like any other request",
-                "whyNot": "Two upgraders on the same RID each hold S and wait for the other's S, which is an immediate deadlock. The code fails fast instead, and the test 'rejects concurrent upgrades to prevent deadlock' covers it."
-            }
-        ],
-        "consequences": "Unit tests cover 2- and 3-transaction cycles and assert the youngest is aborted, and an integration test asserts t2 (the younger) is the victim. Reading the code and re-running it turned up three costs. (1) Every scanned row takes a row lock in both Volcano and vectorized scans. The ablation in the record on the vectorized engine missing its 5-10x goal shows that's a large share of scan time. (2) The abort path doesn't undo the victim's writes (TxnManager.abort is a TODO). (3) benchmarks/strict_2pl_concurrency.ts, run directly with npx tsx, exits without printing the deadlock result, because the detector's interval is unref()'d and nothing else keeps the event loop alive. With a keep-alive timer added, it prints 'Cycle detected: 4 -> 3. Aborting TxnId=4' and 'Deadlock resolved!'. Update, 24 Dec 2026: aborting the victim now undoes its writes (pull request #3).",
-        "status": "adopted",
-        "evidence": [
-            {
-                "type": "commit",
-                "label": "8622bae",
-                "href": "https://github.com/Ujjwaljain16/MiniDB/commit/8622bae",
-                "note": "Adds LockManager, TxnManager, DeadlockDetector and their unit tests (2-txn and 3-txn deadlock, FIFO fairness, upgrade rejection)."
-            },
-            {
-                "type": "test",
-                "label": "deadlocks.test.ts@7b7c4ce",
-                "href": "https://github.com/Ujjwaljain16/MiniDB/blob/7b7c4ce/MiniDB_Projects/Team_ARIES_Recovery/tests/integration/deadlocks.test.ts",
-                "note": "Asserts exactly one of two deadlocked transactions is aborted and that it is the younger; second test asserts the 'Deadlock avoided' error for concurrent upgrades."
-            }
-        ],
-        "verification": "Checked by reading LockManager.ts, DeadlockDetector.ts, TxnManager.ts and the tests, running the jest suite (all concurrency tests pass), and running strict_2pl_concurrency.ts twice as documented (silent exit, exit code 0) and once under a keep-alive wrapper (deadlock resolved, victim TxnId 4)."
+        "verification": "Run on the old and current engine, 25 Dec 2026."
     },
     {
         "id": "vitest-mergetests-breadth-tests-rejected",

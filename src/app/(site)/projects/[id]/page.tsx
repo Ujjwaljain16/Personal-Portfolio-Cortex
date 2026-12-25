@@ -272,9 +272,9 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
                                     </Link>
                                 </p>
                             )}
-                            {resultCharts.length > 0 && (
+                            {!missed && resultCharts.length > 0 && (
                                 <details className="fold">
-                                    <summary>{m || missed ? "Every recorded run" : "Another measurement"}</summary>
+                                    <summary>{m ? "Every recorded run" : "Another measurement"}</summary>
                                     {resultCharts.map(chartFigure)}
                                 </details>
                             )}

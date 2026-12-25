@@ -10,7 +10,7 @@ const cases: { about: string; questions: string[]; facts: RegExp[] }[] = [
     {
         about: "MiniDB without row locks",
         questions: ["Did removing row locks close the gap in MiniDB?", "what happend to minidb speedup when u stubbed the locks", "Volcano vs vectorized at 100k rows with no locking"],
-        facts: [/row locks stubbed out[^\n]*1\.64, 1\.91, 1\.74/, /lead grew from about 1\.2x to 1\.6-1\.9x/, /async overhead[^.]*never measured on its own/],
+        facts: [/with row locks off[^\n]*1\.64-1\.91x/, /lead grew from about 1\.2x to 1\.6-1\.9x/, /without my timing code as well it was only 1\.1 to 1\.4x/],
     },
     {
         about: "MiniDB's target",
