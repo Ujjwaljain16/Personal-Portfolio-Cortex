@@ -113,42 +113,26 @@ function AgentBrake() {
     );
 }
 
-/* ---------- VaultTabs: what leaves the device at login ---------- */
+/* ---------- VaultTabs: how long a sent tab waits ---------- */
 
 function VaultTabs() {
     return (
         <Exhibit
-            run="Log in again"
-            ms={1400}
-            said="Before, the whole password reached the server. After, only the login key does."
-            note="A diagram of the design, not a measurement. The server always stores your tabs encrypted; what changed is whether it could ever hold the key to them."
+            run="Send a tab again"
+            ms={1800}
+            said="Before, a sent tab could wait up to three minutes for the other browser's next check. After, the server passes it straight on."
+            note="A drawing of the two designs, not a measurement."
         >
-            <div className="pair">
-                <figure>
-                    <div className="keys">
-                        <span className="keys-end">Your device</span>
-                        <b className="key is-open is-both">Password</b>
-                        <span className="keys-end">Server</span>
-                        <b className="key is-open is-both is-sent">Password</b>
-                    </div>
-                    <figcaption>
-                        <strong>Before: the server could have opened your tabs.</strong> One password logged you in and unlocked them.
-                    </figcaption>
-                </figure>
-                <figure>
-                    <div className="keys">
-                        <span className="keys-end">Your device</span>
-                        <b className="key">Login key</b>
-                        <b className="key is-open">Tab key</b>
-                        <span className="keys-end">Server</span>
-                        <b className="key is-sent">Login key</b>
-                        <span className="key is-missing">Never sent</span>
-                    </div>
-                    <figcaption>
-                        <strong>After: it can&apos;t.</strong> The password becomes two keys, and the one that opens your tabs stays with you.
-                    </figcaption>
-                </figure>
-            </div>
+            <Lane title="Before" detail="The tab reaches the server and waits for the browser's next check." value="Up to 3 min" style={{ "--late": "100%", "--ms": "1800ms" }}>
+                <div className="timer" aria-hidden="true">
+                    <i />
+                </div>
+            </Lane>
+            <Lane title="After" detail="The server passes it straight on." value="Right away" style={{ "--late": "6px", "--ms": "120ms" }}>
+                <div className="timer" aria-hidden="true">
+                    <i />
+                </div>
+            </Lane>
         </Exhibit>
     );
 }

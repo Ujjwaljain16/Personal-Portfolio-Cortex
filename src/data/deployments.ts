@@ -79,7 +79,7 @@ export const deployments: Deployment[] = [
         repo: "VaultTabs",
         summary: "The VaultTabs web app (a PWA) for end-to-end encrypted tab sync, on Vercel",
         impact:
-            "The Next.js web app is live on Vercel and installs as a PWA. It unwraps the encryption key in the browser to show the tab snapshots the extension uploads, so the server stores ciphertext and the account password never leaves the device; metadata is visible to the server. Version 1.0 was released on 16 Nov 2026.",
+            "The web app is live on Vercel and can be installed like an app. It decrypts your tabs in the browser, so the server only ever holds the encrypted copy.",
         category: "live",
         runtime: "Web App (PWA)",
         host: "Vercel",

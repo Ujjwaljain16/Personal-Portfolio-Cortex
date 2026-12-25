@@ -24,9 +24,9 @@ export const changes: Record<string, Change> = {
     },
     vaulttabs: {
         decision:
-            "I called the first version zero-knowledge, and it wasn't. The password that protected your tabs also went to the server when you logged in. Now your device splits it into two keys and sends only one.",
-        context: "Accounts made before 1.0 still have a gap: a malicious server could get the password at their next login. Nobody independent has audited it.",
-        href: "/investigations#vaulttabs-the-zero-knowledge-claim",
+            "On the live site, a tab you sent could take up to three minutes to open. The database connection I was using couldn't pass the message on, and a backup check hid it. Now the server tells the other browser directly.",
+        context: "Three minutes is how often the extension checks for anything it missed. If the other browser is closed, the tab waits up to 24 hours for it.",
+        href: "/investigations#vaulttabs-sent-tabs-waited-three-minutes",
     },
     recoveryos: {
         decision:

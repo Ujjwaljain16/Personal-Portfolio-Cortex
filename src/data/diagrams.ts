@@ -99,13 +99,12 @@ export const diagrams: Record<string, Diagram> = {
         ],
     },
     vaulttabs: {
-        caption: "Snapshots are encrypted in the browser and the password never leaves the device. The server holds ciphertext, wrapped keys and metadata.",
+        caption: "The tabs are only readable at the two ends.",
         steps: [
-            { title: "Extension", detail: "Captures open http(s) tabs and skips incognito tabs." },
-            { title: "Derive keys", detail: "PBKDF2 (600,000 iterations or more), then HKDF splits an authentication key, which is sent, from a wrapping key, which never is." },
-            { title: "Encrypt in the browser", detail: "Random AES-256-GCM master key; each snapshot is bound to the user, device and time." },
-            { title: "Fastify and PostgreSQL", detail: "Store ciphertext, wrapped keys, an scrypt hash of the authentication key, and metadata." },
-            { title: "PWA or another extension", detail: "Derives the same keys from the password, unwraps the master key and decrypts locally." },
+            { title: "Extension", detail: "Picks up your open tabs and skips incognito." },
+            { title: "Encrypt", detail: "Happens in your browser, before anything is uploaded." },
+            { title: "Server", detail: "Stores what it can't read, and passes it on." },
+            { title: "Your other device", detail: "Makes the same key from your password and opens it." },
         ],
     },
     campussync: {

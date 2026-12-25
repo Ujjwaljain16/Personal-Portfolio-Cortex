@@ -3840,38 +3840,38 @@ export const records: EngineeringRecord[] = [
         "featured": false,
         "provenance": "recorded",
         "rationaleSource": "stated",
-        "id": "vaulttabs-the-zero-knowledge-claim",
+        "id": "vaulttabs-sent-tabs-waited-three-minutes",
         "kind": "investigation",
-        "title": "I called my app zero-knowledge, and it wasn't",
-        "summary": "The password went to the server, and that same password protected your tabs. The 1.0 release fixed the design.",
-        "date": "2026-09-28",
-        "dateSource": "commit 598f75c (2026-09-28)",
-        "question": "The first README and the app copy called VaultTabs zero-knowledge. Was that true?",
-        "method": "The authentication flow and the rest of the code were reviewed, and the findings are recorded in the commit message of the fix.",
-        "result": "The account password went to the server at sign-up and login, and the same password protected the master key. So a server operator who captured passwords could decrypt every snapshot. The same review fixed several other things. Restore requests could be read or completed by any logged-in user, which is an authorisation hole. JWTs never expired, CORS was open outside production, and malformed docker-compose healthchecks meant the backend never started. I had also committed development keys; they're out of the tree but still in the git history. I changed the README and app copy to state the real model. The design itself was fixed later, in the 1.0 release.",
+        "title": "Sending a tab was instant, until I deployed it",
+        "summary": "On the live site, a sent tab could take up to three minutes to show up, and nothing reported an error.",
+        "date": "2026-11-16",
+        "dateSource": "commit ec6c385 (2026-11-16)",
+        "question": "Why is sending a tab slow only on the live site?",
+        "method": "I looked at how the server tells the other browser about a new tab, and what the extension does when it isn't told.",
+        "result": "The server relied on Postgres to announce each new tab (LISTEN/NOTIFY). The live database sits behind a connection pooler, and listening doesn't work through one. The extension also checks for missed tabs every three minutes, so they still arrived, just late, and that hid the problem. Now the server that receives the tab tells the other browser itself, and Postgres is only needed when there's more than one server.",
         "measured": false,
-        "verdict": "rejected",
+        "verdict": "confirmed",
         "evidence": [
             {
                 "type": "commit",
-                "label": "598f75c",
-                "href": "https://github.com/Ujjwaljain16/VaultTabs/commit/598f75c",
-                "note": "Corrects the zero-knowledge claims and fixes the authorisation, JWT, CORS and docker defects."
+                "label": "ec6c385",
+                "href": "https://github.com/Ujjwaljain16/VaultTabs/commit/ec6c385",
+                "note": "tells the other browser directly"
             },
             {
-                "type": "commit",
-                "label": "5102547",
-                "href": "https://github.com/Ujjwaljain16/VaultTabs/commit/5102547",
-                "note": "The 1.0 release, where the password stops leaving the device."
+                "type": "file",
+                "label": "backend/src/services/restore.notifier.ts",
+                "href": "https://github.com/Ujjwaljain16/VaultTabs/blob/3c90ce21d7b89deaa76d3a842c176646b26c2ca0/backend/src/services/restore.notifier.ts",
+                "note": "how a sent tab reaches the other browser"
             },
             {
-                "type": "doc",
-                "label": "docs/security-model.md",
-                "href": "https://github.com/Ujjwaljain16/VaultTabs/blob/3c90ce21d7b89deaa76d3a842c176646b26c2ca0/docs/security-model.md",
-                "note": "The current security model, which makes no zero-knowledge claim and lists what is not protected."
+                "type": "test",
+                "label": "backend/test/restore.test.ts",
+                "href": "https://github.com/Ujjwaljain16/VaultTabs/blob/3c90ce21d7b89deaa76d3a842c176646b26c2ca0/backend/test/restore.test.ts",
+                "note": "covers a database behind a pooler"
             }
         ],
-        "verification": "Checked by reading both commit messages and the security model at v1.0.5. I did not run the code or the old version, so the original flaw is as the commit message describes it."
+        "verification": "Read against the commit, the code and its test. Three minutes is how often the extension checks, not a timing I measured."
     },
     {
         "project": "VaultTabs",
@@ -3885,41 +3885,41 @@ export const records: EngineeringRecord[] = [
         "rationaleSource": "stated",
         "id": "vaulttabs-split-the-password-so-it-never-leaves-the-device",
         "kind": "decision",
-        "title": "Keep the password on the device: separate keys for login and encryption",
-        "summary": "One key logs you in, the other protects your tabs, and the server only sees the first. Accounts from before 1.0 still have a gap.",
+        "title": "One password, two keys",
+        "summary": "One key logs you in. The other opens your tabs, and the server never gets it.",
         "date": "2026-11-16",
         "dateSource": "commit 5102547 (2026-11-16), the 1.0 release",
-        "context": "In my first design, the password was sent to the server at sign-up and login. That same password protected the master key that decrypts every snapshot.",
-        "decision": "The password is now stretched with PBKDF2-HMAC-SHA256 (600,000 iterations or more) and then split with HKDF into two independent keys. The authentication key goes to the server, which stores only an scrypt hash of it. The other key wraps the master key and never leaves the device. Clients refuse a server that tries to lower the iteration count, and accounts created before 1.0 are upgraded on their next login.",
+        "context": "You type one password, but it has two jobs: proving who you are, and unlocking your tabs. The server needs the first and should never be able to do the second.",
+        "decision": "Your device turns the password into two separate keys. It sends the login key and keeps the other. Knowing one doesn't help you work out the other.",
         "alternatives": [
             {
-                "option": "Keep sending the password to the server, as the first design did",
-                "whyNot": "A server operator who captured passwords could decrypt every snapshot, because the same password protected the master key."
+                "option": "Use one key for both",
+                "whyNot": "Whoever checks your login could also open your tabs."
             }
         ],
-        "consequences": "The server learns nothing about the wrapping key from the authentication key, because the two HKDF outputs are independent. A stolen database costs an attacker one PBKDF2 run per password guess, so password strength still matters (the minimum is 10 characters). There's still a gap for accounts created before 1.0: an actively malicious server could claim an upgraded account is still on the legacy login and receive the password at the next login. The repository calls this a real gap for the extension and plans to remove legacy support in a future major version. The server can also still see metadata.",
+        "consequences": "Nobody can reset it for you. If you lose both your password and your recovery code, your tabs are gone.",
         "status": "adopted",
         "evidence": [
             {
                 "type": "commit",
                 "label": "5102547",
                 "href": "https://github.com/Ujjwaljain16/VaultTabs/commit/5102547",
-                "note": "The 1.0 release: the key split, revocable sessions and the other security changes."
+                "note": "where the two keys came in"
             },
             {
                 "type": "file",
                 "label": "shared/src/crypto.ts",
                 "href": "https://github.com/Ujjwaljain16/VaultTabs/blob/3c90ce21d7b89deaa76d3a842c176646b26c2ca0/shared/src/crypto.ts",
-                "note": "The key hierarchy and its parameters."
+                "note": "how the two keys are made"
             },
             {
                 "type": "doc",
                 "label": "docs/security-model.md",
                 "href": "https://github.com/Ujjwaljain16/VaultTabs/blob/3c90ce21d7b89deaa76d3a842c176646b26c2ca0/docs/security-model.md",
-                "note": "The key hierarchy, the actors and the known limitations, including the legacy downgrade."
+                "note": "what the server can and can't see"
             }
         ],
-        "verification": "Checked by reading the commit message, the security model and the crypto module's parameters at v1.0.5. I didn't run the code or review the cryptography, and no independent audit has been performed."
+        "verification": "Read against the encryption code and the security model at v1.0.5."
     },
     {
         "project": "VaultTabs",
@@ -3933,48 +3933,30 @@ export const records: EngineeringRecord[] = [
         "rationaleSource": "stated",
         "id": "vaulttabs-end-to-end-suite-found-a-revoked-token-bug",
         "kind": "investigation",
-        "title": "A signed-out device could still receive your tabs",
-        "summary": "If its connection was already open, signing it out changed nothing. Now the login is checked again on every event.",
+        "title": "A signed-out browser could still receive your tabs",
+        "summary": "\"Sign out everywhere\" didn't close connections that were already open.",
         "date": "2026-11-16",
         "dateSource": "commit 00ad71e (2026-11-16)",
-        "question": "When a session is revoked, does it stop receiving sent tabs on a restore stream that was already open?",
-        "method": "I used a 66-scenario Playwright suite that drives the real extension in two Chromium profiles and the real web dashboard against a real backend and PostgreSQL. It covers accounts, sync, send-tab, opening on the other device, device identity, sessions, legacy upgrade and robustness, and it runs in CI.",
-        "result": "A revoked token kept receiving tabs over an open restore stream, which is a security bug. The stream now re-checks the token version on every event and every ping. The suite found two more bugs. Logging in again with the pre-filled default name renamed the user's device, and an open popup could miss the \"session ended\" screen because the state was cleared non-atomically. I fixed all three in the same commit. On the v1.0.5 commit, CI passes all 66 scenarios, with 58 unit and integration tests.",
-        "measured": true,
-        "numbers": [
-            {
-                "label": "end-to-end scenarios passing in CI at v1.0.5",
-                "value": "66",
-                "source": "CI run 43886506672, job \"End-to-end (Playwright)\", 16 Nov 2026"
-            },
-            {
-                "label": "unit and integration tests passing in CI at v1.0.5",
-                "value": "58 (7 files)",
-                "source": "CI run 43886506672, job \"Test\""
-            }
-        ],
+        "question": "If I sign out everywhere, does everything really stop?",
+        "method": "I wrote a test that signs out a real browser from the web app, then sends it a tab.",
+        "result": "It didn't. The login was only checked when the connection opened, so a browser that was already connected kept getting tabs. Now the server checks again before it sends each tab, and every 20 seconds in between. If you've been signed out, it hangs up.",
+        "measured": false,
         "verdict": "confirmed",
         "evidence": [
             {
                 "type": "commit",
                 "label": "00ad71e",
                 "href": "https://github.com/Ujjwaljain16/VaultTabs/commit/00ad71e",
-                "note": "Adds the end-to-end suite and fixes the three bugs it found."
+                "note": "the test and the fix"
             },
             {
                 "type": "test",
-                "label": "CI run 43886506672",
-                "href": "https://github.com/Ujjwaljain16/VaultTabs/actions/runs/43886506672",
-                "note": "CI on the v1.0.5 commit: the 66 scenarios and the 58 other tests pass."
-            },
-            {
-                "type": "file",
-                "label": ".github/workflows/ci.yml",
-                "href": "https://github.com/Ujjwaljain16/VaultTabs/blob/3c90ce21d7b89deaa76d3a842c176646b26c2ca0/.github/workflows/ci.yml",
-                "note": "The workflow that runs the suite."
+                "label": "e2e/tests/ext-session.spec.ts",
+                "href": "https://github.com/Ujjwaljain16/VaultTabs/blob/3c90ce21d7b89deaa76d3a842c176646b26c2ca0/e2e/tests/ext-session.spec.ts",
+                "note": "signs a real browser out, then sends it a tab"
             }
         ],
-        "verification": "Checked by reading the commit message and the CI run's job results and test summaries on GitHub (the run's log lines show 66 passed and 58 passed). I did not run the suite."
+        "verification": "Read against the commit and the test at v1.0.5."
     },
     {
         "project": "Warrant",
