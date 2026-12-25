@@ -39,7 +39,7 @@ export const measurements: Measurement[] = [
         after: 0.207,
         beforeText: "1,172 ms",
         afterText: "0.2 ms",
-        context: "Offline benchmark on PostgreSQL 17, median of 3 rounds, database time only. The synthetic database holds about a million certificates; the lookup searches its table of 280,000 credentials.",
+        context: "Offline benchmark on PostgreSQL 17, 8 clients at once, median of 3 rounds, database time only. It runs when a certificate is issued or reverted. The synthetic database holds about a million certificates; the lookup searches its table of 280,000 credentials.",
         href: "/investigations#campus-credential-lookup-json-scan-benchmark",
     },
     {
@@ -118,8 +118,8 @@ export const previews: Record<string, { pitch: string; decision: string; limit: 
     },
     campussync: {
         pitch: "Certificates are checked by hand and easy to forge. CampusSync issues signed ones that anyone can check.",
-        decision: "I found the lookup scanning a JSON column that no index could help with. I moved the certificate id into its own indexed column, filled in by a trigger.",
-        limit: "The same cleanup made the production pending list about 9% slower.",
+        decision: "I found the lookup searching inside a JSON column with no index for it. I gave the certificate id its own indexed column, filled in by a trigger.",
+        limit: "I haven't run it through the official credentials conformance tests yet.",
         follow: "Follow a certificate",
     },
     campusslot: {

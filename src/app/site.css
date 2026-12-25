@@ -242,6 +242,25 @@ html.dark .exhibit { --pale: color-mix(in oklab, var(--c) 42%, var(--bg-primary)
 .creds > i { position: absolute; inset: 0; background: var(--c); }
 .creds.is-found > i { left: calc(37 / 56 * 100%); top: 60%; width: calc(100% / 56); height: 20%; }
 .creds::after { content: ""; position: absolute; inset: 0; background: linear-gradient(var(--field, var(--tint)) 2px, transparent 2px) 0 0 / 100% 20%, linear-gradient(90deg, var(--field, var(--tint)) 2px, transparent 2px) 0 0 / calc(100% / 56) 100%; }
+.fingerprint { display: grid; grid-template-columns: repeat(64, minmax(0, 1fr)); gap: 2px; }
+.fingerprint i { aspect-ratio: 1; background: var(--pale); }
+.fingerprint .is-one { background: color-mix(in oklab, var(--c) 72%, var(--bg-primary)); }
+.fingerprint .is-changed { background: var(--text-primary); }
+.sealed .lane { grid-template-columns: var(--rail) minmax(0, 1fr) minmax(12vw, auto); }
+.sealed > .note { margin-top: 24px; }
+.certificate { margin: 0 0 clamp(32px, 3.4vw, 56px) calc(var(--rail) + 24px); padding: clamp(22px, 2.8vw, 44px); background: var(--bg-primary); box-shadow: inset 0 0 0 2px var(--c); }
+.certificate[data-verdict="genuine"] { background: var(--c); color: var(--on); }
+.certificate[data-verdict="changed"] { box-shadow: inset 0 0 0 6px var(--text-primary); }
+.certificate label { display: block; font-size: 16px; }
+.certificate label + label { margin-top: 20px; }
+.certificate input { display: block; width: 100%; padding: 4px 0; border: 0; border-bottom: 1.5px dashed currentColor; border-radius: 0; background: none; color: inherit; font: inherit; font-size: clamp(20px, 2vw, 32px); font-weight: 500; }
+.certificate input.is-name { font-size: clamp(30px, 4.4vw, 72px); font-stretch: 80%; font-weight: 600; letter-spacing: -0.03em; line-height: 1.1; }
+.certificate input:hover, .certificate input:focus { border-bottom-style: solid; }
+.certificate-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 24px; margin-top: 30px; }
+.certificate .verdict { font-size: 18px; }
+.certificate[data-verdict] .verdict { font-size: clamp(24px, 2.2vw, 38px); font-stretch: 80%; font-weight: 600; letter-spacing: -0.02em; line-height: 1.1; }
+.certificate[data-verdict="genuine"] .button { background: var(--on); color: var(--c); }
+
 .exhibit[data-phase="running"] .is-read > i { animation: read var(--ms) steps(5) both; }
 @keyframes read { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
 .narrow { display: grid; gap: 5px; margin-bottom: 7px; }
@@ -668,6 +687,9 @@ html.dark .stage { background: #0F100E; }
   .elapsed-key li:nth-child(2) { background-image: linear-gradient(color-mix(in oklab, var(--c) 72%, var(--bg-primary)) 0 0); }
   .elapsed-key li:nth-child(3) { background-image: linear-gradient(color-mix(in oklab, var(--c) 48%, var(--bg-primary)) 0 0); }
   .elapsed-key li.is-unknown { background-image: repeating-linear-gradient(135deg, var(--c) 0 1px, transparent 1px 4px); }
+  .certificate { margin-left: 0; }
+  .sealed .lane { grid-template-columns: minmax(0, 1fr) auto; }
+  .fingerprint { grid-template-columns: repeat(32, minmax(0, 1fr)); }
   .creds { aspect-ratio: 28 / 5; }
   .creds::after { background-size: 100% 20%, calc(100% / 28) 100%; }
   .creds.is-found > i { left: calc(18 / 28 * 100%); width: calc(100% / 28); }

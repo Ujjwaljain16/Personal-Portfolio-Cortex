@@ -2071,168 +2071,6 @@ export const records: EngineeringRecord[] = [
         "verification": "Checked by grepping for recordFailure, recordSuccess, .approve(, .deny( and WebhookNotifier across src, examples and tests, then running harness4.mjs against the built proxy."
     },
     {
-        "id": "campus-ocr-tesseract-to-gemini-vision",
-        "kind": "decision",
-        "project": "CampusSync",
-        "projectId": "campussync",
-        "title": "I replaced Tesseract with one Gemini call, with no fallback",
-        "summary": "It's simpler, but if the Gemini key is missing or the reply can't be parsed, the upload fails.",
-        "date": "2025-10-15",
-        "dateSource": "commits 9f5427a (2025-10-14, browser stops running Tesseract) and 980ef09 (2025-10-15, server Tesseract route deleted, ocr-gemini route first tracked)",
-        "provenance": "reconstructed",
-        "rationaleSource": "inferred",
-        "origin": "personal",
-        "authors": [
-            "Ujjwaljain16"
-        ],
-        "featured": false,
-        "context": "My first API route (fa6484b, 2025-09-11) ran Tesseract.js on the uploaded file and returned the raw text. A comment says 'Naive extraction heuristics', but the code applies none. On 2025-09-23 (3c573ae) I added Gemini 2.0 Flash to structure the OCR text, with a rule-based extractor (ocrExtract.ts) as the fallback, and also ran Tesseract in the browser on the upload page. That commit also adds a workaround comment for Tesseract worker paths breaking under the Next.js bundler.",
-        "decision": "The upload page now posts the file to /api/certificates/ocr-gemini. That route stores the file in Supabase Storage, sends the raw bytes as base64 inline data to gemini-2.0-flash-exp with a JSON-only prompt, and throws if it can't parse a JSON object from the reply. 980ef09 deletes the old ocr/route.ts (Tesseract, PDF-to-image conversion, regex merge). The page change is in 9f5427a, whose message only covers a delete-confirmation modal. That commit points at a route that isn't in its tree yet; the route is first committed in 980ef09. No commit message gives a reason for the switch. The nearest thing is SIMPLE-CERTIFICATE-GUIDE.md (added in 980ef09), which says the system was simplified 'to avoid all the complex OCR dependencies that were causing errors' (Jimp, Tesseract.js). But that guide describes a different, text-only design that the shipped route doesn't implement, so the reason is inferred.",
-        "alternatives": [
-            {
-                "option": "Tesseract text (browser and server) then Gemini text structuring with regex fallback (the 3c573ae design)",
-                "whyNot": "I removed this in 9f5427a and 980ef09. The only reason in the repo is the dependency-error sentence in SIMPLE-CERTIFICATE-GUIDE.md, and no accuracy comparison between the two approaches turned up in the history."
-            },
-            {
-                "option": "pdf-parse text extraction plus a text-only LLM (described in SIMPLE-CERTIFICATE-GUIDE.md)",
-                "whyNot": "This was documented but never implemented. The 980ef09 tree has no page for it, and the ocr-gemini route sends the image or PDF bytes straight to Gemini."
-            }
-        ],
-        "consequences": "OCR now depends completely on one external service: a missing Gemini key or a reply that won't parse gives a 500 with no fallback. The fallback code is still there (src/lib/ocr/llmExtractor.ts with fallbackExtraction, and src/lib/ocrExtract.ts, 615 lines), but nothing uses it now: only llmExtractor imports ocrExtract, and no file imports llmExtractor. A missing GEMINI_API_KEY counts as a critical failure in runtimeEnvCheck.ts, so in production the middleware returns 503 for every non-API page. tesseract.js ^6.0.1 is still in package.json, and the README still advertises a 'Dual OCR Pipeline: Tesseract.js (local) + Google Gemini'. The route hardcodes gemini-2.0-flash-exp and ignores GEMINI_MODEL. A comment in envValidator.ts says that variable defaults to gemini-2.5-flash, but its getter defaults to gemini-2.0-flash-exp.",
-        "status": "adopted",
-        "evidence": [
-            {
-                "type": "commit",
-                "label": "9f5427a",
-                "href": "https://github.com/Ujjwaljain16/CampusSync/commit/9f5427a",
-                "note": "removes 'import Tesseract' and the browser OCR block from student/upload/page.tsx; page now calls /api/certificates/ocr-gemini, which does not exist in this commit's tree (commit message is about a delete modal)"
-            },
-            {
-                "type": "commit",
-                "label": "980ef09",
-                "href": "https://github.com/Ujjwaljain16/CampusSync/commit/980ef09",
-                "note": "deletes my-app/src/app/api/certificates/ocr/route.ts (Tesseract) and adds ocr-gemini/route.ts and SIMPLE-CERTIFICATE-GUIDE.md"
-            },
-            {
-                "type": "commit",
-                "label": "3c573ae",
-                "href": "https://github.com/Ujjwaljain16/CampusSync/commit/3c573ae",
-                "note": "the earlier design: Gemini structuring with rule-based fallback plus client-side Tesseract"
-            },
-            {
-                "type": "file",
-                "label": "route.ts",
-                "href": "https://github.com/Ujjwaljain16/CampusSync/blob/HEAD/my-app/src/app/api/certificates/ocr-gemini/route.ts",
-                "note": "no fallback path; throws on unparseable response"
-            },
-            {
-                "type": "file",
-                "label": "README.md",
-                "href": "https://github.com/Ujjwaljain16/CampusSync/blob/HEAD/README.md",
-                "note": "still claims Tesseract.js in the pipeline"
-            },
-            {
-                "type": "file",
-                "label": "SIMPLE-CERTIFICATE-GUIDE.md@980ef09",
-                "href": "https://github.com/Ujjwaljain16/CampusSync/blob/980ef09/my-app/SIMPLE-CERTIFICATE-GUIDE.md",
-                "note": "source of the 'complex OCR dependencies that were causing errors' sentence; describes a text-only design that was not built"
-            }
-        ],
-        "verification": "Checked with git log -S'tesseract' and git show per commit, filtered for tesseract lines; by reading ocr-gemini/route.ts and llmExtractor.ts in full; with git grep for importers of LLMExtractor and ocrExtract at HEAD (none outside each other); and with git show 980ef09:my-app/SIMPLE-CERTIFICATE-GUIDE.md."
-    },
-    {
-        "id": "campus-rls-user-roles-recursion",
-        "kind": "decision",
-        "project": "CampusSync",
-        "projectId": "campussync",
-        "title": "My role policies recursed forever, so I moved the check out",
-        "summary": "To check whether you were an admin, the policy read the very table it was protecting. A separate function now does that check.",
-        "date": "2025-09-23",
-        "dateSource": "commit 3c573ae (adds 002_fix_user_roles_policies_v2.sql and 003_fix_recursion_completely.sql); earlier steps in d15304d and d0175ff, both 2025-09-12",
-        "provenance": "recorded",
-        "rationaleSource": "stated",
-        "origin": "personal",
-        "authors": [
-            "Ujjwaljain16"
-        ],
-        "featured": false,
-        "context": "The role table (user_roles) needed two rules: a user can read their own row, and admins can read and write every row. The first version of 001_create_user_roles.sql I committed (1591252, 2025-09-12 01:43) checked for admin with a subquery on user_roles inside each policy on user_roles. POLICY-RECURSION-FIX.md (added in 3c573ae) describes the Postgres error that causes, 'infinite recursion detected in policy', and why: the policy queries the very table it protects. The next commit, 19 minutes later (d15304d), is titled as a fix for RLS policy recursion.",
-        "decision": "The final approach in the committed SQL (002_fix_user_roles_policies_v2.sql and 003_fix_recursion_completely.sql, both added in 3c573ae) is an is_admin() function declared LANGUAGE plpgsql SECURITY DEFINER, so it reads user_roles without going back through the policies. Four admin policies use it (select, insert, update, delete), alongside a 'users read own role' policy. POLICY-RECURSION-FIX.md gives the reason: the function bypasses the policies, and that breaks the recursion. Before that, the table went through four other states: subquery policies (001 as first committed), JWT-claim policies (001 rewritten in d15304d), a second subquery form (002 v1), and RLS switched off (003_disable_rls_temporarily and 007_disable_user_roles_rls). The 007 file says why it switches RLS off: the admin client must read roles without RLS, the policies caused infinite recursion, and role management is handled at the application level.",
-        "alternatives": [
-            {
-                "option": "Subquery on user_roles inside each admin policy (EXISTS in 001 as first committed in 1591252; IN subquery in 002_fix_user_roles_policies.sql, d15304d)",
-                "whyNot": "Both select from user_roles inside a user_roles policy, which is the pattern POLICY-RECURSION-FIX.md names as the cause of the recursion error. The is_admin() version replaced the IN form eleven days later. The repo doesn't record whether the IN form was ever run or how it failed."
-            },
-            {
-                "option": "Admin check via the JWT role claim: auth.jwt() ->> 'role' = 'admin' (001 rewritten in place in d15304d)",
-                "whyNot": "The comment says this was used 'to avoid recursion', but 002 v1 in the same commit went back to a subquery. The repo doesn't say why the claim approach was dropped, and nothing states that the claim never matched."
-            },
-            {
-                "option": "Disable RLS on user_roles and enforce roles in application code with the service-role client (003_disable_rls_temporarily, 007_disable_user_roles_rls)",
-                "whyNot": "003_disable calls itself temporary ('In production, you should re-enable RLS'). 007 (d0175ff, 2025-09-12) turns RLS off again with an application-level rationale, and 002 v2 and 003_fix (3c573ae, 2025-09-23) turn it back on. The d0175ff commit message says role reads and writes go through the admin client."
-            }
-        ],
-        "consequences": "The same five policy names show up in every version; only the admin check changed. I can't tell from git which state was live. There was no migration runner then (I've written one since), the setup docs told you to paste the migration files into the Supabase SQL editor, and by filename 007 (disable) sorts after 002 and 003_fix (enable). None of this SQL is left today. I deleted 003 and 007 on 2025-10-24 (3e030b5) and 001, 002, 002 v2 and 008 on 2025-11-07 (4561505), so the recursion history exists only in git. Many API route files still create the service-role client, which bypasses RLS.",
-        "status": "partial",
-        "evidence": [
-            {
-                "type": "commit",
-                "label": "d0175ff",
-                "href": "https://github.com/Ujjwaljain16/CampusSync/commit/d0175ff",
-                "note": "2025-09-12: adds 007_disable_user_roles_rls.sql with the three-reason comment, and 008_create_get_user_role_function.sql (SECURITY DEFINER)"
-            },
-            {
-                "type": "commit",
-                "label": "3c573ae",
-                "href": "https://github.com/Ujjwaljain16/CampusSync/commit/3c573ae",
-                "note": "2025-09-23: adds 002_fix_user_roles_policies_v2.sql and 003_fix_recursion_completely.sql which re-enable RLS behind is_admin() SECURITY DEFINER (commit message is about OCR; the SQL is bundled into it)"
-            },
-            {
-                "type": "file",
-                "label": "001_create_user_roles.sql@1591252",
-                "href": "https://github.com/Ujjwaljain16/CampusSync/blob/1591252/my-app/supabase-migrations/001_create_user_roles.sql",
-                "note": "first version: one own-row policy and four admin policies that each run an EXISTS subquery on user_roles itself"
-            },
-            {
-                "type": "file",
-                "label": "003_disable_rls_temporarily.sql@d15304d",
-                "href": "https://github.com/Ujjwaljain16/CampusSync/blob/d15304d/my-app/supabase-migrations/003_disable_rls_temporarily.sql",
-                "note": "'Temporarily disable RLS to fix the recursion issue'"
-            },
-            {
-                "type": "commit",
-                "label": "3e030b5",
-                "href": "https://github.com/Ujjwaljain16/CampusSync/commit/3e030b5",
-                "note": "2025-10-24: removes 003, 007, 013, 020, 029 from the repo as 'unnecessary mitigation/fix scripts'"
-            },
-            {
-                "type": "file",
-                "label": "001_create_user_roles.sql@d15304d",
-                "href": "https://github.com/Ujjwaljain16/CampusSync/blob/d15304d/my-app/supabase-migrations/001_create_user_roles.sql",
-                "note": "001 rewritten 19 minutes later to use auth.jwt() ->> 'role', with the comment 'to avoid recursion'"
-            },
-            {
-                "type": "file",
-                "label": "POLICY-RECURSION-FIX.md@3c573ae",
-                "href": "https://github.com/Ujjwaljain16/CampusSync/blob/3c573ae/my-app/POLICY-RECURSION-FIX.md",
-                "note": "author's own explanation of the recursion and of the SECURITY DEFINER fix"
-            },
-            {
-                "type": "file",
-                "label": "002_fix_user_roles_policies_v2.sql@3c573ae",
-                "href": "https://github.com/Ujjwaljain16/CampusSync/blob/3c573ae/my-app/supabase-migrations/002_fix_user_roles_policies_v2.sql",
-                "note": "is_admin() as LANGUAGE plpgsql SECURITY DEFINER used by four admin policies"
-            },
-            {
-                "type": "commit",
-                "label": "4561505",
-                "href": "https://github.com/Ujjwaljain16/CampusSync/commit/4561505",
-                "note": "2025-11-07: removes 001, 002 v1, 002 v2 and 008 ('old migrations'); no user_roles SQL remains at HEAD"
-            }
-        ],
-        "verification": "Checked by running git log --all --diff-filter=A per file to date each migration, using git show <sha>:path to read 001, 002 v1, 002 v2, 003 (both), 007 and 008, and counting CREATE POLICY per file with grep -ic. git grep -l createSupabaseAdminClient HEAD -- src/app/api gives 28 files."
-    },
-    {
         "id": "fuze-weak-match-cross-encoder-not-cosine",
         "kind": "decision",
         "project": "Fuze",
@@ -4859,14 +4697,14 @@ export const records: EngineeringRecord[] = [
         "authors": [
             "Ujjwaljain16"
         ],
-        "title": "Every certificate failed verification because I passed the wrong key",
-        "summary": "The verifier was handed the private key, so even genuine credentials failed.",
+        "title": "Every real certificate failed verification",
+        "summary": "The one feature a recruiter needs was broken, and nothing had told me.",
         "date": "2026-10-14",
         "dateSource": "commit d775688 (2026-10-14), merged to main in pull request #11 on 2026-10-14",
         "featured": true,
-        "question": "Does the public verification endpoint, the thing a recruiter relies on, actually work? And is revocation enforced on every path that answers a verification request?",
-        "method": "I read through the verification routes as they stood at commit 91d0c77 and wrote targeted tests for them. The fix added tests that reproduce the old behaviour as well as tests of the new one.",
-        "result": "Every public verification failed, even for genuine credentials. The old code imported the private signing key and passed it to jwtVerify, which throws, so everything came back as invalid. One regression test, 'importJWK(privateJwk) + jwtVerify throws', reproduces that, and a second shows the old code pinned no algorithm. Revocation was also enforced on only one verification path, and that path read a revocation_list table the database doesn't have and a revoked column that nothing else read. I replaced all of it with one verifyCredential() service that every public endpoint uses. It derives the public key, pins the algorithm and reads status from verifiable_credentials.status. It fails closed: a lookup error, a lookup that throws, or a status it doesn't recognise all make the credential invalid. Tests cover a tampered payload, a token signed by another key, alg:none, an HS256 token signed with the public key bytes (algorithm confusion), expiry and not-before. Anyone calling the public endpoint got wrong answers, so this hurt availability and trust, but it wasn't a data leak. After deployment, the public verify route, /.well-known/did.json and /.well-known/jwks.json were checked on the live site.",
+        "question": "Does the public check actually work?",
+        "method": "I read the verification code, then wrote tests that sign a credential and check it.",
+        "result": "No. I was handing the verifier the private key, so it threw every time and even genuine credentials came back invalid. Revocation was only checked on one path too. Now the public checks share one function that uses the public key. If it can't confirm a credential's status, it says no. A test reproduces the old bug so it can't quietly return.",
         "measured": false,
         "verdict": "confirmed",
         "evidence": [
@@ -4881,21 +4719,9 @@ export const records: EngineeringRecord[] = [
                 "label": "tests/vc/vcVerify.test.ts",
                 "href": "https://github.com/Ujjwaljain16/CampusSync/blob/HEAD/my-app/tests/vc/vcVerify.test.ts",
                 "note": "sign then verify, tampered, wrong key, alg:none, HS256 confusion, revoked, fail-closed lookups, and a 'regression: the old verifyCredentialJws logic' block that reproduces the old failure"
-            },
-            {
-                "type": "file",
-                "label": "src/lib/vcVerify.ts",
-                "href": "https://github.com/Ujjwaljain16/CampusSync/blob/HEAD/my-app/src/lib/vcVerify.ts",
-                "note": "the single verifyCredential() service used by every public endpoint"
-            },
-            {
-                "type": "pr",
-                "label": "Pull request #11",
-                "href": "https://github.com/Ujjwaljain16/CampusSync/pull/11",
-                "note": "where the fix was merged"
             }
         ],
-        "verification": "Checked by reading vcVerify.test.ts and vcVerify.ts at HEAD, then running the whole suite on main on 2026-10-16 (80 files, 1,432 tests pass). The 'old logic' block in the test file is what reproduces the old failure; I did not check out the old commit and run it."
+        "verification": "I read the verifier and its tests. One test reproduces the old failure; I didn't check out the old commit and run it."
     },
     {
         "id": "campus-cross-tenant-admin-escalation",
@@ -4909,13 +4735,13 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "title": "An admin of one organization could act on another",
-        "summary": "Being an admin in one place and a member in another was enough. Access is now checked for the exact organization.",
+        "summary": "Being an admin in one place and a member in another was enough.",
         "date": "2026-10-14",
         "dateSource": "commit 1e4d1cd (2026-10-14), merged to main in pull request #11 on 2026-10-14",
         "featured": false,
-        "question": "Roles are stored per organization in this multi-tenant system. Can an admin of organization A still act on organization B's data?",
-        "method": "I read the authorization code path of every admin route as it stood at commit 91d0c77. Then I wrote route tests against a fake database to demonstrate the problem and pin the fix. I didn't try it against the production database.",
-        "result": "Being an admin in one organization was enough to act on another. Authorization combined a global role check with 'the user has some role row in some organization', so being admin in A and a member anywhere in B was enough. Some guards also compared a value to itself, so they never refused anything. The fix is one function, authorizeOrg(), that reads only the caller's approved role rows and requires the role in the organization being acted on. I replaced the guards, and a per-route test suite under tests/api/authz now runs the real route handlers against a fake database. I also found that users with several role rows were resolved by whichever row was earliest. Those are now ranked deterministically. One limit: the escalation was only shown against the fake database, never against production, and exploiting it needed a signed-in admin account.",
+        "question": "Can an admin of one college touch another college's data?",
+        "method": "I read the permission checks and wrote tests that run the real routes against a fake database.",
+        "result": "Yes. The code asked \"are you an admin anywhere?\" and \"are you a member here?\", never \"are you an admin here?\". Roles were also stored in several places, so removing a recruiter in one left them with access in another. Now one table decides, and the check is for that exact organization. I reproduced this in tests, never on the live database.",
         "measured": false,
         "verdict": "confirmed",
         "evidence": [
@@ -4926,19 +4752,13 @@ export const records: EngineeringRecord[] = [
                 "note": "fix(authz): per-organization authorization core; enforce organization-scoped authorization"
             },
             {
-                "type": "file",
-                "label": "src/lib/api/utils/authorize.ts",
-                "href": "https://github.com/Ujjwaljain16/CampusSync/blob/HEAD/my-app/src/lib/api/utils/authorize.ts",
-                "note": "authorizeOrg(), resolveAdminOrg() and assertSuperAdmin()"
-            },
-            {
                 "type": "test",
                 "label": "tests/api/authz",
                 "href": "https://github.com/Ujjwaljain16/CampusSync/tree/HEAD/my-app/tests/api/authz",
                 "note": "route tests that run the real handlers against a fake database"
-            },
+            }
         ],
-        "verification": "Checked by reading authorize.ts and the authz tests at HEAD, then running the suite on main on 2026-10-16 (80 files, 1,432 tests pass). I did not try the escalation against any database."
+        "verification": "I read the authorization code and its route tests. I didn't try the escalation against any real database."
     },
     {
         "id": "campus-credential-lookup-json-scan-benchmark",
@@ -4951,14 +4771,14 @@ export const records: EngineeringRecord[] = [
         "authors": [
             "Ujjwaljain16"
         ],
-        "title": "One indexed column cut credential lookup from 1,172 ms to 0.2 ms",
-        "summary": "The old lookup scanned JSON across about 280,000 credentials. Now it follows an index.",
+        "title": "One indexed column took a lookup from 1,172 ms to 0.2 ms",
+        "summary": "It was reading 280,000 credentials to find one.",
         "date": "2026-10-15",
         "dateSource": "commit f17aadf (2026-10-15) adds the GitHub Actions reference run and withdraws the insert claim; merged in pull request #30",
         "featured": true,
-        "question": "I cleaned up the schema: 17 tables to 13, fewer indexes, and an indexed certificate_id on credentials. How much of that actually makes queries faster, and which early numbers survive a controlled repeat?",
-        "method": "I ran pgbench-style query shapes on PostgreSQL 17 against synthetic data: about one million certificates and about 280,000 credentials (the lookup searches the credentials table). The original schema and the one produced by the 20261015 migrations held identical rows. Run 1 was a single run on a laptop. Run 2, the reference, ran three rounds on a GitHub Actions runner, with median and range per query. The 'before' schema is a reconstruction of production from my introspection of 2026-10-14. It matches the live database in table count (17) and index count (109), but it isn't a dump of it. All of this is database time only: no API layer, no network, no real traffic.",
-        "result": "At about 280,000 credentials, the median credential lookup went from 1,172 ms to 0.207 ms, and throughput from 6 to 37,280 queries per second. Finding the credential for a certificate used to be a JSON-containment scan on the signed credential, with no index that could serve it. Now it uses an indexed certificate_id column that a trigger fills and the migration backfilled. Run 1 on a laptop showed 434 ms to 0.102 ms, so two machines agree. The other results are less exciting. A paginated top-50 pending query for an organization is about 3.9 times faster, but the production route doesn't use that version. It has no LIMIT and selects every column, and it's about 9 percent slower after the cleanup because rows are wider. Organization analytics didn't change (0.97x). Run 1 also showed a 5.3x insert speed-up that didn't reproduce (about 6 percent in the controlled run), so I withdrew it in writing in the same commit that added the reference run.",
+        "question": "How much faster is finding a certificate's credential once it has its own index?",
+        "method": "I timed the same lookup before and after on PostgreSQL 17, with 8 clients at once, and took the median of 3 rounds on a GitHub Actions runner. The data is synthetic: about one million certificates and about 280,000 credentials. It's database time only, and this lookup runs when a certificate is issued or reverted, not when a recruiter checks one.",
+        "result": "Finding a certificate's credential meant searching inside JSON, which no index covered. I gave the certificate id its own indexed column. With 8 clients at once, the median went from 1,172 ms to 0.207 ms. My first run also said inserts got 5.3 times faster; a controlled repeat said about 6%, so I took that back. Loading the full pending list got about 9% slower in the same benchmark.",
         "measured": true,
         "numbers": [
             {
@@ -4967,34 +4787,18 @@ export const records: EngineeringRecord[] = [
                 "source": "docs/BENCHMARKS.md, run 2 (GitHub Actions run 38721869813), range 883-1,188 / 0.206-0.208 ms over 3 rounds"
             },
             {
-                "label": "Credential lookup throughput, before / after",
-                "value": "6 / 37,280 per second",
-                "source": "docs/BENCHMARKS.md, run 2"
-            },
-            {
-                "label": "Paginated top-50 pending query, before / after",
-                "value": "4,227 / 16,286 per second (about 3.9x)",
-                "source": "docs/BENCHMARKS.md, run 2; not the shape the production route uses"
-            },
-            {
-                "label": "Production pending route (no LIMIT, select all columns)",
+                "label": "Loading the full pending list, same benchmark",
                 "value": "about 9 percent slower",
                 "source": "docs/BENCHMARKS.md, run 2"
             },
             {
                 "label": "Insert throughput, run 1 / run 2",
-                "value": "5.3x claimed / about 6 percent (withdrawn)",
+                "value": "5.3x at first / about 6 percent (taken back)",
                 "source": "docs/BENCHMARKS.md section 5"
             }
         ],
         "verdict": "partial",
         "evidence": [
-            {
-                "type": "commit",
-                "label": "f17aadf",
-                "href": "https://github.com/Ujjwaljain16/CampusSync/commit/f17aadf",
-                "note": "benchmarks: reference run on GitHub Actions (3 rounds, median and range); withdraw the insert speed-up that did not reproduce"
-            },
             {
                 "type": "benchmark",
                 "label": "docs/BENCHMARKS.md",
@@ -5002,151 +4806,13 @@ export const records: EngineeringRecord[] = [
                 "note": "both runs, the baseline definition, what each claim rests on and which were withdrawn"
             },
             {
-                "type": "benchmark",
-                "label": "GitHub Actions run 38721869813",
-                "href": "https://github.com/Ujjwaljain16/CampusSync/actions/runs/38721869813",
-                "note": "the reference run, workflow benchmark-db.yml at revision a704d22"
-            },
-            {
-                "type": "pr",
-                "label": "Pull request #26",
-                "href": "https://github.com/Ujjwaljain16/CampusSync/pull/26",
-                "note": "the schema cleanup the 'after' side measures"
-            },
-            {
-                "type": "pr",
-                "label": "Pull request #30",
-                "href": "https://github.com/Ujjwaljain16/CampusSync/pull/30",
-                "note": "benchmarks: reference run; withdraw the insert claim"
-            }
-        ],
-        "verification": "Checked by reading BENCHMARKS.md and comparing the figures quoted here with its tables (1,172 / 0.207 ms, 6 / 37,280 per second, 3.9x, 9 percent, the withdrawn 5.3x). I did not re-run the benchmark."
-    },
-    {
-        "id": "campus-authorization-from-one-table",
-        "kind": "decision",
-        "project": "CampusSync",
-        "projectId": "campussync",
-        "provenance": "recorded",
-        "rationaleSource": "stated",
-        "origin": "personal",
-        "authors": [
-            "Ujjwaljain16"
-        ],
-        "title": "Keep user roles in one table",
-        "summary": "Roles lived in several places, so revoking a recruiter changed nothing. Now one table decides, and the database protects the last admin.",
-        "date": "2026-10-15",
-        "dateSource": "pull request #26 (schema cleanup, migrations 20261015_*), merged 2026-10-15",
-        "featured": false,
-        "context": "Who had authority was spread over several places: profiles.role, a legacy is_super_admin flag on user_roles, and a recruiter_org_access table that was disjoint from user_roles, so revoking a recruiter changed nothing.",
-        "decision": "user_roles is now the single source of truth for who may do what, and profiles holds profile data only. I changed the application code that read the duplicated columns first, then dropped them, and each drop checks the data before it runs. Revoking access sets approval_status to denied on the role row, and every policy helper function takes approval into account.",
-        "alternatives": [
-            {
-                "option": "Keep the duplicate columns and keep them in sync with triggers",
-                "whyNot": "Users can edit a role copy in profiles, so nothing may trust it. Two copies also drift, and a sync trigger would have to be perfect in both directions."
-            },
-            {
-                "option": "Fix each endpoint to check the right copy",
-                "whyNot": "That's the situation that produced the bugs: each route chose a copy, and some chose wrongly or compared a value to itself."
-            }
-        ],
-        "consequences": "Tables went from 17 to 13 in the schema model, but the migration is larger and had to be deployed in order (see the expand, deploy, contract record). The cost is that role changes now depend on one table being right. That's why I added last-admin and primary-admin guards in the database too.",
-        "status": "adopted",
-        "evidence": [
-            {
-                "type": "pr",
-                "label": "Pull request #26",
-                "href": "https://github.com/Ujjwaljain16/CampusSync/pull/26",
-                "note": "Schema cleanup: code changes and migrations 20261015"
-            },
-            {
-                "type": "doc",
-                "label": "docs/DATABASE-SCHEMA.md",
-                "href": "https://github.com/Ujjwaljain16/CampusSync/blob/HEAD/my-app/docs/DATABASE-SCHEMA.md",
-                "note": "principle 1: user_roles is the single source of truth; the before and after counts and the list of dropped columns"
-            },
-            {
-                "type": "file",
-                "label": "20261015_08_contract.sql",
-                "href": "https://github.com/Ujjwaljain16/CampusSync/blob/HEAD/my-app/supabase/migrations/20261015_08_contract.sql",
-                "note": "the contract step that drops the duplicated objects"
-            }
-        ],
-        "verification": "Checked by reading DATABASE-SCHEMA.md (principle 1, the summary table and the dropped-column list) and the migration file names. The counts are from the schema model, not the production database. I didn't run the migrations."
-    },
-    {
-        "id": "campus-expand-deploy-contract-migrations-with-runner",
-        "kind": "decision",
-        "project": "CampusSync",
-        "projectId": "campussync",
-        "provenance": "recorded",
-        "rationaleSource": "stated",
-        "origin": "personal",
-        "authors": [
-            "Ujjwaljain16"
-        ],
-        "title": "Database migrations now run in stages, not pasted in by hand",
-        "summary": "Nothing recorded which SQL files had run, or in what order. Now a small runner does.",
-        "date": "2026-10-15",
-        "dateSource": "pull requests #26 (the staged migrations) and #32 (the runner), both merged 2026-10-15",
-        "featured": true,
-        "context": "The setup instructions told you to paste SQL files into the Supabase SQL editor. So nothing recorded which files had run, in what order, or against which version of the code. On top of that, the cleanup drops columns and tightens policies that the running code still used.",
-        "decision": "Every migration is now idempotent and phased. Additive changes run before or with the deploy. Changes that break the old code (making the certificates bucket private, dropping a column, adding NOT NULL) carry a post directive and run only after the deployment succeeded. I wrote a zero-dependency runner (Node built-ins and psql) that applies pending files in name order and records each file's SHA-256 checksum in a ledger table. It sits behind an approval gate in a GitHub workflow. For every pull request, CI replays the whole chain on a real PostgreSQL 17, and a model of the schema is checked in an in-process PostgreSQL (PGlite).",
-        "alternatives": [
-            {
-                "option": "One big-bang migration applied with the deploy",
-                "whyNot": "The old code still ran against the old shape for a while after the deploy began. The staged order avoids a window where either one is wrong."
-            },
-            {
-                "option": "Keep applying SQL by hand in the Supabase editor",
-                "whyNot": "There's no ledger, no order, and no check that a file was run or what changed. This is what the cleanup replaced."
-            },
-            {
-                "option": "The Supabase CLI's db push",
-                "whyNot": "My reasoning was its file naming and the lack of a baseline schema in the repository. I never tested that against the CLI, so it's an unverified rejection."
-            }
-        ],
-        "consequences": "On a copy with about one million certificates, the whole chain took about 4.0 minutes on a laptop and about 5.4 minutes on a GitHub runner. Only the expand step, which backfills every row, was long. The runner and the model aren't production, though. The model replays the migrations on a reconstruction of the schema, and the original baseline schema still isn't in the repository (older files are marked baseline and are recorded, never executed). The approval gate is a manual step by design.",
-        "status": "adopted",
-        "evidence": [
-            {
-                "type": "pr",
-                "label": "Pull request #32",
-                "href": "https://github.com/Ujjwaljain16/CampusSync/pull/32",
-                "note": "Automatic migrations: ordered, gated, validated in CI on a real Postgres"
-            },
-            {
                 "type": "commit",
-                "label": "1a569d6",
-                "href": "https://github.com/Ujjwaljain16/CampusSync/commit/1a569d6",
-                "note": "migrations: automatic, ordered, gated application with a zero-dependency runner, a GitHub workflow and a CI replay"
-            },
-            {
-                "type": "doc",
-                "label": "docs/MIGRATIONS.md",
-                "href": "https://github.com/Ujjwaljain16/CampusSync/blob/HEAD/my-app/docs/MIGRATIONS.md",
-                "note": "how it works: phases, directives, ledger, approval gate and the CI replay"
-            },
-            {
-                "type": "file",
-                "label": "supabase/migrate/migrate.mjs",
-                "href": "https://github.com/Ujjwaljain16/CampusSync/blob/HEAD/my-app/supabase/migrate/migrate.mjs",
-                "note": "the runner"
-            },
-            {
-                "type": "pr",
-                "label": "Pull request #26",
-                "href": "https://github.com/Ujjwaljain16/CampusSync/pull/26",
-                "note": "the staged cleanup migrations it applies"
-            },
-            {
-                "type": "benchmark",
-                "label": "docs/BENCHMARKS.md section 7",
-                "href": "https://github.com/Ujjwaljain16/CampusSync/blob/HEAD/my-app/docs/BENCHMARKS.md",
-                "note": "the timings of the whole migration chain on a copy with about one million certificates"
+                "label": "f17aadf",
+                "href": "https://github.com/Ujjwaljain16/CampusSync/commit/f17aadf",
+                "note": "benchmarks: reference run on GitHub Actions (3 rounds, median and range); withdraw the insert speed-up that did not reproduce"
             }
         ],
-        "verification": "Checked by reading MIGRATIONS.md (phases, directives, ledger, CI job) and listing the runner and migration files. I didn't run the runner or the migrations. The Supabase CLI rejection is my reasoning and was never tested."
+        "verification": "I compared the figures here with the tables in BENCHMARKS.md. I didn't run the benchmark again."
     },
     {
         "id": "campus-credentials-written-only-by-the-backend",
@@ -5159,24 +4825,20 @@ export const records: EngineeringRecord[] = [
         "authors": [
             "Ujjwaljain16"
         ],
-        "title": "Only the backend can issue credentials or write the audit log",
-        "summary": "A certificate could be issued more than once, and by more than one role. Now there's one path, and you can't approve your own.",
+        "title": "You can't approve your own certificate",
+        "summary": "A signature is only worth something if the right person said yes first.",
         "date": "2026-10-15",
         "dateSource": "pull request #26 (migrations 20261015_03, _05 and _06) and commit cc9cfc6 (2026-10-14), merged 2026-10-15",
         "featured": false,
-        "context": "A credential is only worth something if one path can issue it. I wanted a certificate to be approved by someone other than its owner, issued once, and recorded in a log nobody can edit. The earlier version let more than one role mark a certificate as verified, could issue it more than once, and wrote its log in three different shapes.",
-        "decision": "Issuing now goes through one state machine in the certificate service. It refuses self-review, revokes the credential when a certificate is reverted or rejected, and makes issuing idempotent. In the database, only the backend can write credentials, using the service role after authorization, and a partial unique index allows one active credential per certificate. Audit rows are also written only by the backend, in one canonical shape, into an append-only table.",
+        "context": "Earlier, approval lived in several routes, each with its own checks, and a certificate could be issued twice.",
+        "decision": "Every approval now goes through one set of rules on the server. You can't review your own, a certificate has one active credential, and undoing an approval revokes it.",
         "alternatives": [
             {
-                "option": "Let owners insert credentials and rely on signature checks",
-                "whyNot": "A signature proves who signed a payload, not that they were entitled to issue it. If users can write to the table, it can be forged."
-            },
-            {
-                "option": "A log that users or browsers can write under row-level security",
-                "whyNot": "Whoever the log describes could write to it, so it could be forged or silently incomplete."
+                "option": "Let users save credentials and trust the signature",
+                "whyNot": "A signature shows who signed, not whether the person was allowed to ask."
             }
         ],
-        "consequences": "Every write goes through the server, so a bug in the server's authorization check no longer has a database rule behind it on those tables. Faculty see only their own audit rows. Tests pin the transitions: for example, a reviewer can't act on their own certificate, and reverting revokes the credential.",
+        "consequences": "The rules live in one place, so a mistake there matters more. Tests cover each allowed and refused step.",
         "status": "adopted",
         "evidence": [
             {
@@ -5190,27 +4852,9 @@ export const records: EngineeringRecord[] = [
                 "label": "tests/certificates/stateMachine.test.ts",
                 "href": "https://github.com/Ujjwaljain16/CampusSync/blob/HEAD/my-app/tests/certificates/stateMachine.test.ts",
                 "note": "every allowed and refused transition, revoke-on-revert, and 'cannot act on own certificate'"
-            },
-            {
-                "type": "file",
-                "label": "20261015_06_credentials_service_only.sql",
-                "href": "https://github.com/Ujjwaljain16/CampusSync/blob/HEAD/my-app/supabase/migrations/20261015_06_credentials_service_only.sql",
-                "note": "credentials writable by the service role only"
-            },
-            {
-                "type": "file",
-                "label": "20261015_05_lock_audit_writes.sql",
-                "href": "https://github.com/Ujjwaljain16/CampusSync/blob/HEAD/my-app/supabase/migrations/20261015_05_lock_audit_writes.sql",
-                "note": "audit rows written only by the backend, append-only"
-            },
-            {
-                "type": "pr",
-                "label": "Pull request #26",
-                "href": "https://github.com/Ujjwaljain16/CampusSync/pull/26",
-                "note": "the schema migrations"
             }
         ],
-        "verification": "Checked by reading the state-machine test names, the two migration file names and the project's own notes. I didn't run the migrations; the state machine is tested against in-memory fakes, not production."
+        "verification": "I read the state machine and its tests, which run against in-memory fakes, not production."
     },
     {
         "id": "campus-private-certificate-bucket-and-signed-urls",
@@ -5228,19 +4872,19 @@ export const records: EngineeringRecord[] = [
         "date": "2026-10-15",
         "dateSource": "commit 38167c0 (2026-10-14); the bucket migration 20261016_01 was applied to production on 2026-10-15; pull request #28 merged 2026-10-15",
         "featured": false,
-        "context": "A certificate is a student's personal document, so the file needs the same role checks as the page that shows it. With the public storage bucket I started with, anyone who had the file's URL could open it.",
-        "decision": "GET /api/certificates/[id]/file checks authorization and returns a signed URL that's valid for 300 seconds. The UI uses it for every view, and a post-deploy migration makes the bucket private. There's no user policy for deletes; the server does them after the check.",
+        "context": "A certificate is a student's personal document, but with public storage anyone who had the file's link could open it.",
+        "decision": "Files are private. The server checks who's asking, then gives them a link that stops working after five minutes.",
         "alternatives": [
             {
-                "option": "Keep the bucket public and rely on unguessable names",
-                "whyNot": "A leaked or logged URL stays valid forever, and the role checks never apply to it."
+                "option": "Keep public URLs and hope nobody shares one",
+                "whyNot": "A shared link would work forever, for anyone."
             },
             {
-                "option": "Proxy every download through the server",
-                "whyNot": "That puts every file's bytes through the application. A short signed URL gives the same access control without that cost."
+                "option": "Send every file through the server",
+                "whyNot": "It would leave no link to pass around, but every file would have to go through the app. Five minutes was a fair trade."
             }
         ],
-        "consequences": "Once the migration was applied, an existing certificate's old public URL went from HTTP 200 to blocked on the live site. It had to run after the deploy, because the old code still linked to public URLs. A signed URL is still a bearer link: anyone who receives it can read the file for five minutes.",
+        "consequences": "On the live site, an old public link went from working to blocked. Anyone who's sent a fresh link can still open it for five minutes.",
         "status": "adopted",
         "evidence": [
             {
@@ -5253,74 +4897,10 @@ export const records: EngineeringRecord[] = [
                 "type": "file",
                 "label": "20261016_01_private_certificates_bucket.sql",
                 "href": "https://github.com/Ujjwaljain16/CampusSync/blob/HEAD/my-app/supabase/migrations/20261016_01_private_certificates_bucket.sql",
-                "note": "the post-deploy migration that makes the bucket private"
-            },
-            {
-                "type": "pr",
-                "label": "Pull request #28",
-                "href": "https://github.com/Ujjwaljain16/CampusSync/pull/28",
-                "note": "Hardening after the schema cleanup: HttpOnly sessions, signed file URLs, global rate limits"
+                "note": "the migration that makes the files private"
             }
         ],
         "verification": "Checked by reading the project's own record of the live check (the old object URL went from HTTP 200 to blocked) and the migration file name. I didn't repeat the live check."
-    },
-    {
-        "id": "campus-postgres-rate-limiter-no-new-service",
-        "kind": "decision",
-        "project": "CampusSync",
-        "projectId": "campussync",
-        "provenance": "recorded",
-        "rationaleSource": "stated",
-        "origin": "personal",
-        "authors": [
-            "Ujjwaljain16"
-        ],
-        "title": "Count rate limits in Postgres, not in each server's memory",
-        "summary": "On the live site, a public endpoint allowed 30 requests, then said wait. If the database is down, the shared limit goes away instead of blocking everyone.",
-        "date": "2026-10-14",
-        "dateSource": "commit 16e1007 (2026-10-14), merged in pull request #28 on 2026-10-15",
-        "featured": false,
-        "context": "CampusSync runs on a serverless host, where an in-memory limiter counts separately in every instance. For a limit to mean anything, all the instances have to share one count.",
-        "decision": "I added a rate_limit_hit database function, called through the service role, that counts hits per key. It covers login completion, signup, the email checks, OCR, public verification, the public portfolio and the selective-disclosure routes. If the database call fails, the request falls back to the in-memory limiter instead of failing.",
-        "alternatives": [
-            {
-                "option": "Redis or another shared store",
-                "whyNot": "That's a new service to run and pay for, in a project that already has a database."
-            },
-            {
-                "option": "Keep the in-memory limiter only",
-                "whyNot": "It counts per instance, so it doesn't bound a distributed caller."
-            }
-        ],
-        "consequences": "After the migration was applied, a public endpoint on the live site allowed 30 requests and then answered 429 with a Retry-After header. Failing open means a database outage removes the global limit instead of blocking users. The windows are fixed, not sliding, and endpoints that aren't on the list above still use the per-instance limiter.",
-        "status": "adopted",
-        "evidence": [
-            {
-                "type": "commit",
-                "label": "16e1007",
-                "href": "https://github.com/Ujjwaljain16/CampusSync/commit/16e1007",
-                "note": "rate limiting: Postgres-backed global limiter on the high-value endpoints, fails open to the in-memory limiter"
-            },
-            {
-                "type": "file",
-                "label": "20261016_02_rate_limits.sql",
-                "href": "https://github.com/Ujjwaljain16/CampusSync/blob/HEAD/my-app/supabase/migrations/20261016_02_rate_limits.sql",
-                "note": "the rate_limit_hit function and its table"
-            },
-            {
-                "type": "doc",
-                "label": "docs/RATE-LIMITING.md",
-                "href": "https://github.com/Ujjwaljain16/CampusSync/blob/HEAD/my-app/docs/RATE-LIMITING.md",
-                "note": "which endpoints use the global limiter and which keep the per-instance one"
-            },
-            {
-                "type": "pr",
-                "label": "Pull request #28",
-                "href": "https://github.com/Ujjwaljain16/CampusSync/pull/28",
-                "note": "Hardening after the schema cleanup"
-            }
-        ],
-        "verification": "Checked by reading the commit message, the migration file name, RATE-LIMITING.md and the project's own record of the live check (30 allowed, then 429 with Retry-After). I didn't repeat the live check."
     },
     {
         "id": "campusslot-rolling-updates-dropped-requests",

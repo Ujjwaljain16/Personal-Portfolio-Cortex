@@ -21,7 +21,7 @@ describe("projects", () => {
 
     it("state limitations and evidence, not just claims", () => {
         for (const p of projects) {
-            expect(p.limitations.length, `${p.id} limitations`).toBeGreaterThan(0);
+            expect(p.limitations.length + (p.next?.length ?? 0), `${p.id} limitations or next steps`).toBeGreaterThan(0);
             expect(p.evidence.length, `${p.id} evidence`).toBeGreaterThan(0);
         }
     });

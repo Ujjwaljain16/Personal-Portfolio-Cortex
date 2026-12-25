@@ -143,7 +143,7 @@ function CampusSync() {
                 </>
             }
         >
-            <Lane title="Before." detail="Read every credential until the right one turns up." value={m.beforeText} style={{ "--ms": `${m.before}ms` }}>
+            <Lane title="Before." detail="Read every credential to find one." value={m.beforeText} style={{ "--ms": `${m.before}ms` }}>
                 <div className="creds is-read" aria-hidden="true">
                     <i />
                 </div>

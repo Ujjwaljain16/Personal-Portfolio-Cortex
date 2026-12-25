@@ -51,14 +51,14 @@ export const deployments: Deployment[] = [
         repo: "CampusSync",
         summary: "Multi-tenant certificate verification on Vercel and Supabase",
         impact:
-            "A Next.js app on Vercel with Supabase for PostgreSQL, auth and storage. Certificates are extracted with Gemini vision, approved by faculty, and issued as RS256-signed credentials with revocation and public verification.",
+            "A Next.js app on Vercel with Supabase for PostgreSQL, auth and storage. Gemini reads each certificate, a faculty member approves it, and CampusSync signs a credential that anyone can check and that can be revoked.",
         category: "live",
         runtime: "Web App",
         host: "Vercel + Supabase",
         liveUrl: "https://campusync1.vercel.app",
         status: "active",
         tags: ["fullstack", "multi-tenant"],
-        relatedRecordIds: ["campus-ocr-tesseract-to-gemini-vision"],
+        relatedRecordIds: ["campus-public-verification-failed-on-every-credential"],
     },
     {
         id: "deploy-007",

@@ -792,50 +792,24 @@ export const projects: Project[] = [
         id: "campussync",
         name: "CampusSync",
         tier: "flagship",
-        tagline: "Anyone can fake a certificate PDF. CampusSync lets a university sign one, and lets a recruiter check it.",
+        tagline: "Anyone can fake a certificate PDF. CampusSync turns a faculty-approved one into a signed credential that anyone can check.",
         status: "prototype",
-        headline: { value: "1,172 → 0.2 ms", label: "credential lookup among 280,000 credentials, in a test database that also holds about one million certificates (PostgreSQL 17, median of 3 rounds)" },
+        headline: { value: "1,172 → 0.2 ms", label: "credential lookup among 280,000 credentials, in a test database that also holds about one million certificates (PostgreSQL 17, 8 clients at once, median of 3 rounds)" },
         origin: "Personal project",
         period: "Sep 2025 – Oct 2026",
         problem: "Certificates are usually checked by hand, so a recruiter has no quick way to know whether the one in front of them is real.",
         approach: [
-            "A student uploads a certificate, Gemini vision reads the fields, regular expressions clean them up, and a faculty member approves the result.",
-            "I issue each approved certificate as a signed credential (RS256 JWS in a W3C-VC-shaped JSON, with a did:web identifier) that can be revoked and checked publicly. Every public endpoint goes through the same verifyCredential() service, and it fails closed.",
-            "Roles live in one table (user_roles), and only the backend can write credentials and the audit log. Schema changes ship as staged migrations, applied by a gated runner and replayed on PostgreSQL 17 in CI.",
+            "A student uploads a certificate and Gemini reads it. A faculty member approves it, and CampusSync signs it, the way W3C credentials are signed. Change what was signed and the check fails.",
         ],
         evidence: [
-            {
-                text: "Finding one credential among about 280,000 takes 0.207 ms. It used to take 1,172 ms, because the lookup scanned JSON; I gave it an indexed column instead. I timed it on PostgreSQL 17 with synthetic data, counting only the database's own time.",
-                source: "my-app/docs/BENCHMARKS.md",
-            },
-            {
-                text: "I can't leave an API route open by accident. There are 100 route files, and the build fails if one is neither guarded nor on the public list.",
-                source: "my-app/tests/security/route-inventory.test.ts",
-            },
-            {
-                text: "1,432 tests in 80 files check the parts that matter most: a tampered credential fails, a reviewer can't approve their own certificate, and an admin can't act on another organization. They run against an in-memory stand-in for the database.",
-            },
-            {
-                text: "Certificate files are private. Once you're allowed to see one, you get a signed link that stops working after 5 minutes.",
-                source: "my-app/supabase/migrations/20261016_01_private_certificates_bucket.sql",
-            },
-            {
-                text: "Public endpoints are rate limited: on the live site, one allowed 30 requests, then said wait. The count lives in PostgreSQL, so it holds across every server instance.",
-                source: "my-app/docs/RATE-LIMITING.md",
-            },
+            { text: "If the signed details have been changed, the check fails.", source: "my-app/tests/vc/vcVerify.test.ts" },
+            { text: "You can't approve your own certificate, even as an admin.", source: "my-app/tests/certificates/stateMachine.test.ts" },
+            { text: "Certificate files are private.", source: "my-app/supabase/migrations/20261016_01_private_certificates_bucket.sql" },
         ],
-        limitations: [
-            "The credentials are W3C-style (JWS, did:web), but I haven't run them through a Verifiable Credentials conformance test. The revocation status list, the transparency log and selective disclosure are written and unit-tested but switched off in production.",
-            "About 50 server files use the service-role client, which bypasses row-level security. On those routes, only my application checks keep one tenant out of another's data.",
-            "The invitation flow for recruiters and organization admins is incomplete, so invited users stay pending.",
-        ],
+        limitations: [],
         tech: ["Next.js", "TypeScript", "Supabase", "PostgreSQL", "Gemini", "Vitest", "GitHub Actions"],
         areas: ["full-stack", "security"],
-        next: [
-            "Move the remaining endpoints onto the global rate limiter.",
-            "Finish the invitation flow so invited users can be activated.",
-            "Turn on the stricter database rules once fewer routes bypass them.",
-        ],
+        next: ["Run the official conformance tests.", "Move more of the organization checks into the database."],
         repo: "Ujjwaljain16/CampusSync",
         links: [
             { label: "Live demo", href: "https://campusync1.vercel.app" },

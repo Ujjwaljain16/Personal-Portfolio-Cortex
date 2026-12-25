@@ -12,6 +12,8 @@ export interface DiagramStep {
 }
 
 export interface Diagram {
+    /** The steps say everything the project's written explanation does, so the page doesn't repeat it. */
+    whole?: true;
     caption: string;
     steps: DiagramStep[];
 }
@@ -109,13 +111,14 @@ export const diagrams: Record<string, Diagram> = {
         ],
     },
     campussync: {
-        caption: "Only faculty-approved certificates are issued as credentials.",
+        caption: "Change anything that was signed and the check fails.",
+        whole: true,
         steps: [
-            { title: "Student upload", detail: "The student uploads a certificate." },
-            { title: "Gemini vision", detail: "Extracts the fields; regular expressions normalise them." },
-            { title: "Faculty approval", detail: "A reviewer verifies or rejects." },
-            { title: "Signed credential", detail: "RS256 JWS in a W3C-VC-shaped JSON, with revocation." },
-            { title: "Public verification", detail: "Anyone can check a credential." },
+            { title: "Upload", detail: "A student uploads a certificate." },
+            { title: "Gemini reads it", detail: "It fills in the details." },
+            { title: "Faculty approves", detail: "Someone other than the student says yes or no." },
+            { title: "CampusSync signs it", detail: "Signed the way W3C credentials are, and it can be revoked." },
+            { title: "Anyone can check it", detail: "A recruiter, or you." },
         ],
     },
     campusslot: {
