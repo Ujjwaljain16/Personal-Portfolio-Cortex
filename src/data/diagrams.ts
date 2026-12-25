@@ -122,13 +122,13 @@ export const diagrams: Record<string, Diagram> = {
         ],
     },
     campusslot: {
-        caption: "Nothing is installed unless every gate passed and the image's signed attestation verifies. The cluster runs in CI (kind) and on a laptop (Minikube), not in production.",
+        caption: "This runs on every code change. The canary and the database failover ran in separate drills.",
         steps: [
-            { title: "Push to main", detail: "Documentation-only changes skip the heavy jobs; the secret scan always runs." },
-            { title: "Gates", detail: "Backend and frontend tests, PostgreSQL tests, static analysis, and Trivy on the images, the Terraform and the Helm chart." },
-            { title: "Build, scan, attest", detail: "Both images are built in parallel, pushed by digest, and given signed provenance and an SBOM." },
-            { title: "Verify, then deploy", detail: "The deploy job refuses an image without a valid attestation, installs the chart into a throw-away kind cluster and smoke-tests it through the ingress." },
-            { title: "Observe", detail: "Prometheus SLO alerts, Loki logs and a Grafana dashboard on the local cluster; Argo CD applies the promoted values." },
+            { title: "Push to main", detail: "Changes to the docs skip the heavy steps." },
+            { title: "Tests and scans", detail: "If anything fails, it stops here." },
+            { title: "Build and sign", detail: "So I can prove where an image came from." },
+            { title: "Try it for real", detail: "On a throwaway cluster, and only if the signature checks out." },
+            { title: "Watch it", detail: "Metrics, logs and alerts, on a cluster on my laptop." },
         ],
     },
 };

@@ -40,7 +40,7 @@ const cases: { about: string; questions: string[]; facts: RegExp[] }[] = [
     {
         about: "CampusSlot's deployment experiment",
         questions: ["What happened with the bad release in CampusSlot?", "does a canary actually help"],
-        facts: [/535 before, 27 after\. 95% fewer failed requests/, /drill on a local cluster with a release that fails 30%/],
+        facts: [/535 before, 27 after\. 95% fewer failed requests/, /same release, failing 30% of its requests, shipped both ways to a test cluster/],
     },
     {
         about: "which CampusSlot drill was not a canary",

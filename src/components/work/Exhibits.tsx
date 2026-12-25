@@ -209,8 +209,8 @@ function CampusSlot() {
             said={`${canary.plainFailed} requests failed without a canary, ${canary.canaryFailed} with one.`}
             note={
                 <>
-                    Each square is one of 1,800 requests over three minutes; the dark ones failed. The counts and the 79 seconds are recorded. The exact
-                    position of each failure is illustrative. Replayed 30 times faster.
+                    Each square is one of 1,800 requests; the dark ones failed. The counts are real, the exact positions aren&apos;t.
+                    Replayed 30 times faster.
                 </>
             }
         >

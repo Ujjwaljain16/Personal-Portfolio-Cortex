@@ -131,7 +131,7 @@ export const records: EngineeringRecord[] = [
         "featured": true,
         "question": "Is it better to search whole pages, or the passages inside them?",
         "method": "I ran a public benchmark (SciFact, 300 queries) through the search code the app uses, then again with each answer buried deep in a long page.",
-        "result": "One embedding per page missed anything past the opening. With the answers buried, searching by passage took the score from 0.016 to 0.504. Plain keyword search ties it there. On the standard version Fuze scores 0.718 against 0.652 for keyword search, but that comes from the embedding model I picked, not from passages.",
+        "result": "One embedding per page missed anything past the opening. With the answers buried, searching by passage took the score from 0.016 to 0.504. Plain keyword search ties it there. On the standard version Fuze scores 0.718 against 0.652 for keyword search, but that comes almost entirely from the embedding model I picked, not from passages.",
         "measured": true,
         "numbers": [
             {
@@ -427,7 +427,7 @@ export const records: EngineeringRecord[] = [
         "featured": false,
         "question": "What breaks first when lots of people use it at once?",
         "method": "I ran the app in Docker on my laptop and simulated 25 users, then 75.",
-        "result": "At 75 simulated users, about 38% of requests were told their login had been revoked. It hadn't: as far as I can tell, Redis had run out of connections, and my code assumed the worst. Now, if Redis can't answer, a login that's otherwise valid gets through, and there are more connections to go round. The next run at 75 users had no failures in 595 requests. The cost: a login I've revoked could still work while Redis is down.",
+        "result": "At 75 simulated users, about 38% of requests were told their login had been revoked. It hadn't: as far as I can tell, Redis had run out of connections, and my code assumed the worst. Now, if Redis can't answer, a login that's otherwise valid gets through, and there are more connections to go round. The next run at 75 users had no failures in 595 requests. The cost: a login I've revoked could still work for up to an hour while Redis is down.",
         "measured": true,
         "numbers": [
             {
@@ -1615,14 +1615,14 @@ export const records: EngineeringRecord[] = [
         ],
         "featured": false,
         "context": "Fuze returns as many results as you ask for, so a project with few good matches got padded with loose ones. A similarity cutoff couldn't tell them apart: some irrelevant pages scored 77% while useful ones sat at 66%.",
-        "decision": "A small second model rereads each result and marks the weak ones. The page folds those behind a \"Show weaker matches\" button. Nothing is deleted.",
+        "decision": "A small second model compares each result's best passage with what you're working on, and marks the weak ones. The page folds those behind a \"Show weaker matches\" button. Nothing is deleted.",
         "alternatives": [
             {
                 "option": "Cut off anything below a similarity score",
                 "whyNot": "No cutoff kept the useful pages and dropped the rest."
             }
         ],
-        "consequences": "On my own library, the results you see first went from 60% clearly useful to 81%. It also folds 23% of the useful ones, which is why they're one click away.",
+        "consequences": "In a check of 150 results from my own library, labelled by an AI assistant, the results you see first went from 60% clearly useful to 81%. It also folds 23% of the useful ones, which is why they're one click away.",
         "status": "adopted",
         "evidence": [
             {
@@ -1638,7 +1638,7 @@ export const records: EngineeringRecord[] = [
                 "note": "The \"Weak matches\" section holds the calibration figures."
             }
         ],
-        "verification": "Checked by reading the three commits and the \"Weak matches\" section of docs/RECOMMENDATIONS.md. The calibration figures are quoted from that section and weren't re-run. The section describes the results as judged by hand, but nothing in the repository shows who assigned the labels, so this record doesn't call them independent."
+        "verification": "Checked by reading the three commits and the \"Weak matches\" section of docs/RECOMMENDATIONS.md. The calibration figures are quoted from that section and weren't re-run. The labels were assigned by the AI assistant that built the check, and the cutoff was chosen on the same results, so it's a calibration, not a benchmark."
     },
     {
         "id": "fuze-redis-command-budget",
@@ -1656,12 +1656,12 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "context": "The free Redis plan allows 500,000 commands a month, then refuses everything. Background workers were asking Redis for work every second, and every stuck bookmark was checked again every five minutes.",
+        "context": "The free Redis plan allows 500,000 commands a month, then refuses everything. Each background worker checked every second for retries that were due, and every stuck bookmark was checked again every five minutes.",
         "decision": "I removed the polling. One pass every five minutes now picks up everything that's due for a retry.",
         "alternatives": [
             {
-                "option": "Keep polling and pay for a bigger plan",
-                "whyNot": "Almost all of those commands were asking a question whose answer was no."
+                "option": "Keep the once-a-second check",
+                "whyNot": "On its own it used about 170,000 commands a day per worker. The free plan works out to about 16,000."
             }
         ],
         "consequences": "In a quiet ten minutes, the live app used 2 commands. The cost: a retry can come up to five minutes late.",
@@ -2374,7 +2374,7 @@ export const records: EngineeringRecord[] = [
         "measured": true,
         "numbers": [
             {
-                "label": "Average score, \"old\" engine / new engine",
+                "label": "Average score on 4 test queries, \"old\" engine / new engine",
                 "value": "0.8750 / 0.8750",
                 "source": "pytest -s tests/test_two_stage_baseline_regression.py, run 2026-09-28"
             }
@@ -4115,6 +4115,67 @@ export const records: EngineeringRecord[] = [
         "verification": "Checked by reading the project's own record of the live check (the old object URL went from HTTP 200 to blocked) and the migration file name. I didn't repeat the live check."
     },
     {
+        "id": "campusslot-canary-pause-shorter-than-analysis",
+        "kind": "investigation",
+        "project": "CampusSlot",
+        "projectId": "campusslot",
+        "title": "My first canary still sent the bad release to half the traffic",
+        "summary": "It needed about 75 seconds to spot a bad release, but moved on after 60. Waiting 90 fixed it.",
+        "date": "2026-10-21",
+        "dateSource": "commit cea1973 (2026-10-21)",
+        "featured": false,
+        "provenance": "recorded",
+        "rationaleSource": "stated",
+        "origin": "personal",
+        "authors": [
+            "Ujjwaljain16"
+        ],
+        "question": "If I ship a broken release to 10% of the traffic, does it stop there?",
+        "method": "I shipped a release that fails 30% of its requests, sent 1,800 requests over three minutes, and watched when the rollout stopped itself.",
+        "result": "It stopped, but late. By the time it had seen enough errors to be sure, it had already moved on to half the traffic, and 45 requests failed. I made the first pause longer than the check needs and ran it again. This time it stopped while still at 10%, and 27 failed. The price is that a good release takes about 30 seconds longer. That's one run of each.",
+        "measured": true,
+        "numbers": [
+            {
+                "label": "Traffic on the bad release when it stopped, before / after",
+                "value": "50% / 10%",
+                "source": "docs/engineering/canary-releases.md"
+            },
+            {
+                "label": "Failed requests out of 1,800, before / after",
+                "value": "45 / 27",
+                "source": "docs/evidence/v2/phase1/bad.txt and docs/evidence/v2/phase1-after-fix/bad.txt"
+            }
+        ],
+        "verdict": "confirmed",
+        "evidence": [
+            {
+                "type": "commit",
+                "label": "cea1973",
+                "href": "https://github.com/Ujjwaljain16/campusslot/commit/cea1973",
+                "note": "the longer first pause"
+            },
+            {
+                "type": "doc",
+                "label": "How the canary was tested",
+                "href": "https://github.com/Ujjwaljain16/campusslot/blob/main/docs/engineering/canary-releases.md",
+                "note": "both runs, with what I expected"
+            },
+            {
+                "type": "file",
+                "label": "First run",
+                "href": "https://github.com/Ujjwaljain16/campusslot/blob/main/docs/evidence/v2/phase1/bad.txt",
+                "note": "stopped at 50% of the traffic"
+            },
+            {
+                "type": "file",
+                "label": "Second run",
+                "href": "https://github.com/Ujjwaljain16/campusslot/blob/main/docs/evidence/v2/phase1-after-fix/bad.txt",
+                "note": "stopped at 10% of the traffic"
+            }
+        ],
+        "verification": "The figures come from the recorded runs in the repository."
+    },
+    {
         "id": "campusslot-rolling-updates-dropped-requests",
         "kind": "investigation",
         "project": "CampusSlot",
@@ -4130,30 +4191,20 @@ export const records: EngineeringRecord[] = [
         "date": "2026-10-06",
         "dateSource": "pull request #5 (merge commit 6f22604), 2026-10-06",
         "featured": true,
-        "question": "The README claimed a deploy loses no requests, and the chart is set up for it (maxUnavailable 0, readiness probes, two replicas). Is that true?",
-        "method": "scripts/probe.py sends one request every 100 ms (about 10 per second) through the ingress and counts timeouts, connection errors and 5xx responses while I roll the backend or frontend. The cluster was a single-node Minikube with 2 backend pods, 2 frontend pods and 1 PostgreSQL pod. The probe runs on a laptop through kubectl port-forward, so that path is in the numbers. Raw transcripts are in docs/evidence.",
-        "result": "It wasn't zero downtime: every rolling update lost one or two requests, always as timeouts and never as error responses. In numbers, 7 of 2,500 backend requests failed (0.28 percent) and 6 of 2,500 frontend requests (0.24 percent), and every before-run had failures (8 of 8). The explanation that fits is that a terminating pod stops accepting connections right away, while the ingress controller hears about the removed endpoint a moment later. I didn't trace that at packet level; the evidence is that the fix made the symptom go away. The fix is a preStop hook that sleeps 8 seconds (preStopDelaySeconds in the chart values), which is shorter than the 30-second grace period. After it, 0 of 1,800 requests failed in 3 backend runs and 0 of 1,800 in 3 frontend runs. The cost is that each rollout takes about 8 seconds longer per pod. This was about 10 requests per second on one machine with 3 repeats per case, so it shows the failure pattern disappeared, not that the rate is exactly zero under real traffic.",
+        "question": "My README said deploys lose no requests. Was that true?",
+        "method": "I sent ten requests a second while I updated the backend, then did the same with the frontend.",
+        "result": "No. All 8 updates lost one or two requests; on the backend that was 7 of 2,500. My best explanation is that the old copy stops taking requests right away, but the router in front of it finds out a moment later. I didn't trace it, but making the old copy wait 8 seconds before it stops fixed it: 0 of 1,800 failed on the backend, and the same on the frontend. Each update now takes a little longer.",
         "measured": true,
         "numbers": [
             {
-                "label": "Backend rolling update, failed requests before",
-                "value": "7 of 2,500 (0.28 percent)",
+                "label": "Backend requests lost before",
+                "value": "7 of 2,500",
                 "source": "docs/engineering/resilience.md, results table"
             },
             {
-                "label": "Frontend rolling update, failed requests before",
-                "value": "6 of 2,500 (0.24 percent)",
-                "source": "docs/engineering/resilience.md, results table"
-            },
-            {
-                "label": "Failed requests after the preStop delay (backend / frontend)",
+                "label": "Lost after, backend / frontend",
                 "value": "0 of 1,800 / 0 of 1,800",
                 "source": "docs/engineering/resilience.md, 3 runs each"
-            },
-            {
-                "label": "Run-to-run variation of one configuration",
-                "value": "up to 18 percent",
-                "source": "docs/engineering/performance.md"
             }
         ],
         "verdict": "confirmed",
@@ -4169,27 +4220,9 @@ export const records: EngineeringRecord[] = [
                 "label": "docs/engineering/resilience.md",
                 "href": "https://github.com/Ujjwaljain16/campusslot/blob/HEAD/docs/engineering/resilience.md",
                 "note": "method, the before and after table, the explanation and its limits"
-            },
-            {
-                "type": "file",
-                "label": "helm/campusslot/values.yaml",
-                "href": "https://github.com/Ujjwaljain16/campusslot/blob/HEAD/helm/campusslot/values.yaml",
-                "note": "preStopDelaySeconds: 8"
-            },
-            {
-                "type": "file",
-                "label": "scripts/probe.py",
-                "href": "https://github.com/Ujjwaljain16/campusslot/blob/HEAD/scripts/probe.py",
-                "note": "the request probe"
-            },
-            {
-                "type": "file",
-                "label": "docs/evidence/rollout-before.txt",
-                "href": "https://github.com/Ujjwaljain16/campusslot/blob/HEAD/docs/evidence/rollout-before.txt",
-                "note": "raw transcript of a rollout that lost requests"
             }
         ],
-        "verification": "Checked by reading resilience.md and comparing the figures quoted here with its table (7 of 2,500, 6 of 2,500, 0 of 1,800), plus the preStopDelaySeconds line in the chart values. I did not re-run the drills. It was one laptop with a single-node Minikube cluster and small samples, and repeats of the same run differ by up to 18 percent."
+        "verification": "The figures come from the recorded runs in the repository."
     },
     {
         "id": "campusslot-database-outage-invisible-to-alerts",
@@ -4202,30 +4235,25 @@ export const records: EngineeringRecord[] = [
         "authors": [
             "Ujjwaljain16"
         ],
-        "title": "My alerts would have slept through a database outage",
+        "title": "My error alerts couldn't see a database outage",
         "summary": "Users got 18 server errors. Prometheus counted none.",
         "date": "2026-10-06",
         "dateSource": "pull request #5 (merge commit 6f22604), 2026-10-06",
         "featured": true,
-        "question": "If the database goes away, do the availability alerts notice?",
-        "method": "I killed the PostgreSQL pod under the same 10-requests-per-second probe and compared what users received with what Prometheus recorded and with the ingress and backend logs. Then I ran an alert drill: I pointed the backend at a database that doesn't exist, so a rollout never became ready, and timed the alert.",
-        "result": "Users got 18 responses with status 500, while Prometheus recorded none and the 5-minute error ratio stayed at 0. The exception escaped outside the request-metrics middleware, so it was never counted. That means the SLO burn-rate alerts built on that metric would have stayed silent in a database outage. The backend now turns OperationalError, InterfaceError and pool timeouts into an explicit 503 with Retry-After: 5. That passes through the middleware, and a test checks that the 503 is counted in the metrics. On the cluster, the next outage produced 16 responses with status 503 and Prometheus counted all 16. The outage itself still lasts about 6 seconds because there's one database pod. The change means the outage gets seen, not that it's shorter, and a 6-second blip correctly doesn't page anyone. In the alert drill, CampusSlotBackendReplicasUnavailable went pending after 62 seconds and fired after 185 seconds. After kubectl rollout undo, it resolved after 52 seconds. The probe sent 1,650 requests during the drill and none failed, so this alert reports a stuck deployment, not user pain.",
+        "question": "If the database goes away, do my error alerts notice?",
+        "method": "I killed the database while requests kept coming in, then compared what users got with what Prometheus counted.",
+        "result": "They didn't. The crash escaped before the code that counts requests, so as far as the numbers knew, nothing had failed. Now the app answers with a proper \"unavailable\" error, and when I did it again all 16 were counted. A separate alert was already watching the database itself. The outage still lasts about 6 seconds. The difference is that I can see it.",
         "measured": true,
         "numbers": [
             {
-                "label": "Responses with status 500 in the outage / counted by Prometheus before",
+                "label": "Errors users got / errors counted, before",
                 "value": "18 / 0",
                 "source": "docs/engineering/resilience.md, finding 2"
             },
             {
-                "label": "Responses with status 503 in the outage / counted by Prometheus after",
+                "label": "Errors users got / errors counted, now",
                 "value": "16 / 16",
                 "source": "docs/engineering/resilience.md, finding 2"
-            },
-            {
-                "label": "Alert drill: pending / firing / resolved after the undo",
-                "value": "62 s / 185 s / 52 s",
-                "source": "docs/engineering/resilience.md, finding 3; docs/evidence/alert-drill.txt"
             }
         ],
         "verdict": "confirmed",
@@ -4247,15 +4275,9 @@ export const records: EngineeringRecord[] = [
                 "label": "docs/engineering/resilience.md",
                 "href": "https://github.com/Ujjwaljain16/campusslot/blob/HEAD/docs/engineering/resilience.md",
                 "note": "findings 2 and 3, and what was not tested (no database replica, no node failure)"
-            },
-            {
-                "type": "file",
-                "label": "docs/evidence/alert-drill.txt",
-                "href": "https://github.com/Ujjwaljain16/campusslot/blob/HEAD/docs/evidence/alert-drill.txt",
-                "note": "transcript of the alert drill"
             }
         ],
-        "verification": "Checked by reading resilience.md findings 2 and 3 and the test name, and confirming that the figures here match. I did not re-run the drills. It was one laptop with a single-node Minikube cluster and small samples, and repeats of the same run differ by up to 18 percent."
+        "verification": "The figures come from the recorded runs in the repository."
     },
     {
         "id": "campusslot-overlap-query-range-gist-index",
@@ -4268,40 +4290,25 @@ export const records: EngineeringRecord[] = [
         "authors": [
             "Ujjwaljain16"
         ],
-        "title": "A better index cut a booking check from 2,469 pages to 30",
-        "summary": "Postgres was right to ignore my index, because my query matched almost every old booking. Rewriting it as a time range fixed that.",
+        "title": "Postgres ignored my index until I rewrote the query",
+        "summary": "My query matched almost every old booking, so reading the whole table really was cheaper. Asking for a time range instead cut it from 2,469 pages to 30.",
         "date": "2026-10-06",
         "dateSource": "pull request #11 (merge commit 1e44832), 2026-10-06",
         "featured": true,
-        "question": "Does the booking API stay fast as the table grows? The indexes looked reasonable, but nobody had checked that PostgreSQL uses them for the questions the API asks.",
-        "method": "scripts/scale-test.sh loads 1,000, 10,000, 50,000 and 200,000 non-overlapping bookings across 6 rooms and runs ANALYZE. Then it runs each query the API sends (day view, overlap check before a booking, statistics) twice under EXPLAIN (ANALYZE, BUFFERS) and keeps the warm run. Pages read is the number to trust, because it's the same on every run. Timings are medians with ranges. After that, I sent the same requests through the API with one backend replica and 4 client threads. The data is synthetic and regular, with no cancelled bookings.",
-        "result": "At 200,000 rows the overlap check now reads 30 pages instead of 2,469 (19.47 ms to 0.41 ms), and the day view of all rooms reads 5 instead of 2,515. Before, the cost grew in exact proportion to the table. I'd written the overlap question as start_time < end AND end_time > start. For a period near today, the first condition is true for almost every old row and no index served it, so PostgreSQL was right to do a sequential scan. Now it's asked as a range, tstzrange(start_time, end_time, '[)') && tstzrange(...), and answered by a GiST index: the existing exclusion constraint for the overlap check, and migration 0004 for the day view and statistics. Pages read stay flat from 1,000 to 200,000 rows. Through the API, the all-rooms day view went from 21 to 113 requests per second (median 197 ms to 14 ms). It does cost something. The index grows from 29 to 43 MB, a 200,000-row bulk load goes from 27 to 37 s, and small tables get slightly slower (the overlap check at 1,000 rows takes 0.37 ms instead of 0.05 ms). So this is headroom for growth, not a fix for a slowness that exists at campus volume. My first scale run missed one query ('rooms in use right now'). It turned up because the statistics endpoint stayed slow, and then I added it. Count(*) of confirmed bookings is still linear (about 57 ms at 200,000 rows), and I left that alone on purpose.",
+        "question": "Does checking for a clash stay fast as bookings pile up?",
+        "method": "I filled the table with up to 200,000 made-up bookings and looked at how much PostgreSQL had to read each time.",
+        "result": "It got slower with every booking. I was asking for bookings that start before mine ends and end after mine starts, and nearly every old booking passes the first half. The index I needed was already there, from the rule that stops double bookings. I just had to ask the question as a time range so PostgreSQL could use it. This is room to grow, not a slowness anyone felt, and on a tiny table it's slightly slower.",
         "measured": true,
         "numbers": [
             {
-                "label": "Overlap check, pages read at 200,000 rows, before / after",
+                "label": "Pages read with 200,000 bookings, before / after",
                 "value": "2,469 / 30",
                 "source": "docs/engineering/data-scale.md, result table"
             },
             {
-                "label": "Overlap check, time at 200,000 rows, median of 3, before / after",
+                "label": "Time for the same check, before / after",
                 "value": "19.47 ms / 0.41 ms",
                 "source": "docs/engineering/data-scale.md, result table"
-            },
-            {
-                "label": "Day view of all rooms, pages read, before / after",
-                "value": "2,515 / 5",
-                "source": "docs/engineering/data-scale.md, result table"
-            },
-            {
-                "label": "Day view of all rooms through the API, before / after",
-                "value": "21 / 113 requests per second",
-                "source": "docs/engineering/data-scale.md, API table (docs/evidence/scale-api.txt)"
-            },
-            {
-                "label": "Index size at 200,000 rows, before / after",
-                "value": "29 MB / 43 MB",
-                "source": "docs/engineering/data-scale.md, what it costs"
             }
         ],
         "verdict": "adopted",
@@ -4311,292 +4318,15 @@ export const records: EngineeringRecord[] = [
                 "label": "Pull request #11",
                 "href": "https://github.com/Ujjwaljain16/campusslot/pull/11",
                 "note": "Measure query cost at scale, load test one pod and size the pods from measurements"
-            },
-            {
-                "type": "commit",
-                "label": "1e44832",
-                "href": "https://github.com/Ujjwaljain16/campusslot/commit/1e44832",
-                "note": "the merge of the scale test, the range queries and ADR 0013"
             },
             {
                 "type": "doc",
                 "label": "docs/engineering/data-scale.md",
                 "href": "https://github.com/Ujjwaljain16/campusslot/blob/HEAD/docs/engineering/data-scale.md",
                 "note": "method, baseline, the change, results, what the first attempt missed and what did not change"
-            },
-            {
-                "type": "file",
-                "label": "0004_index_booking_time_ranges.py",
-                "href": "https://github.com/Ujjwaljain16/campusslot/blob/HEAD/backend/alembic/versions/0004_index_booking_time_ranges.py",
-                "note": "the migration that adds the GiST index on the range"
-            },
-            {
-                "type": "test",
-                "label": "test_postgres.py",
-                "href": "https://github.com/Ujjwaljain16/campusslot/blob/HEAD/backend/tests/test_postgres.py",
-                "note": "the range answer equals two comparisons at every boundary, and overlap queries are answered from an index on a large table"
-            },
-            {
-                "type": "doc",
-                "label": "ADR 0013",
-                "href": "https://github.com/Ujjwaljain16/campusslot/blob/HEAD/docs/adr/0013-range-operator-for-overlap-queries.md",
-                "note": "the decision and the alternatives that were rejected"
             }
         ],
-        "verification": "Checked by reading data-scale.md and comparing the quoted figures with its tables (2,469 to 30 pages, 19.47 to 0.41 ms, 21 to 113 requests per second, 29 to 43 MB), and listing the migration and test names. I did not re-run the load. The data is synthetic, on a shared 4-CPU Minikube node."
-    },
-    {
-        "id": "campusslot-cpu-limit-throttling-and-ideas-removed",
-        "kind": "investigation",
-        "project": "CampusSlot",
-        "projectId": "campusslot",
-        "provenance": "recorded",
-        "rationaleSource": "stated",
-        "origin": "personal",
-        "authors": [
-            "Ujjwaljain16"
-        ],
-        "title": "A CPU limit I'd never measured was halving my throughput",
-        "summary": "Doubling the limit took one pod from 153 to 342 requests a second. Two other ideas didn't help, so I took them out.",
-        "date": "2026-10-06",
-        "dateSource": "pull request #11 (merge commit 1e44832), 2026-10-06",
-        "featured": false,
-        "question": "How many requests can one backend pod serve, what holds it back, and are the requests and limits in the chart right?",
-        "method": "I ran a closed-loop load generator (scripts/loadgen.py) inside the cluster and changed one variable at a time against a baseline (500m CPU limit, one worker), watching throttling and memory. Then I sized the pods from measured usage: 60 requests per second for 4 minutes against the old and the new request settings, with the autoscaler allowed 2 to 5 pods.",
-        "result": "Raising the CPU limit from 500m to 1,000m took one pod from 153 to 342 requests per second on the room list, and p95 from 178 ms to 74 ms. At 500m the kernel was throttling it in 96 to 100 percent of scheduling periods, so it was just waiting for CPU quota. Two uvicorn workers didn't help. At 500m they were a third slower, and at 1,000m they gave 316 against 342 requests per second, while memory per pod went from 75 to 170 MiB and the per-process metrics counters became wrong. I didn't find out why. I ruled out the load generator, the node and sticky connections one by one, so I'm reporting that result without an explanation. An ETag on the room list gave nothing measurable either (155 and 175 against 153, inside the noise), so I removed the code. On sizing, the old settings (100m request, scale at 50 percent) filled the maximum of 5 pods at 60 requests per second. With a measured request of 250m and a 70 percent target, 2 pods were enough, and memory reserved by requests fell from 640 to 192 MiB. I settled on one worker per pod and scaling with pods (ADR 0014).",
-        "measured": true,
-        "numbers": [
-            {
-                "label": "Requests per second on one pod, 500m limit / 1000m limit",
-                "value": "153 / 342",
-                "source": "docs/engineering/performance.md, configurations C0 and C1"
-            },
-            {
-                "label": "Two workers against one at a 1000m limit",
-                "value": "316 / 342 requests per second",
-                "source": "docs/engineering/performance.md"
-            },
-            {
-                "label": "Pods needed for 60 requests per second, old / new sizing",
-                "value": "5 / 2",
-                "source": "docs/engineering/cost-and-sizing.md (docs/evidence/hpa-sizing.txt)"
-            },
-            {
-                "label": "Memory reserved by requests, old / new sizing",
-                "value": "640 / 192 MiB",
-                "source": "docs/engineering/cost-and-sizing.md"
-            }
-        ],
-        "verdict": "adopted",
-        "evidence": [
-            {
-                "type": "pr",
-                "label": "Pull request #11",
-                "href": "https://github.com/Ujjwaljain16/campusslot/pull/11",
-                "note": "Measure query cost at scale, load test one pod and size the pods from measurements"
-            },
-            {
-                "type": "doc",
-                "label": "docs/engineering/performance.md",
-                "href": "https://github.com/Ujjwaljain16/campusslot/blob/HEAD/docs/engineering/performance.md",
-                "note": "the configurations, the throttling, and the two ideas that were removed"
-            },
-            {
-                "type": "doc",
-                "label": "docs/engineering/cost-and-sizing.md",
-                "href": "https://github.com/Ujjwaljain16/campusslot/blob/HEAD/docs/engineering/cost-and-sizing.md",
-                "note": "usage per request rate and the old against the new sizing"
-            },
-            {
-                "type": "doc",
-                "label": "ADR 0014",
-                "href": "https://github.com/Ujjwaljain16/campusslot/blob/HEAD/docs/adr/0014-one-worker-per-pod-scale-with-pods.md",
-                "note": "one worker per pod; what was rejected and the trade-off"
-            }
-        ],
-        "verification": "Checked by reading performance.md and cost-and-sizing.md and comparing the quoted figures (153 and 342 requests per second, 316 against 342, 5 against 2 pods, 640 against 192 MiB). I did not re-run the load. It was one laptop with a single-node Minikube cluster and small samples, and repeats of the same run differ by up to 18 percent."
-    },
-    {
-        "id": "campusslot-bad-release-automatic-rollback",
-        "kind": "investigation",
-        "project": "CampusSlot",
-        "projectId": "campusslot",
-        "provenance": "recorded",
-        "rationaleSource": "stated",
-        "origin": "personal",
-        "authors": [
-            "Ujjwaljain16"
-        ],
-        "title": "I shipped a broken release on purpose, and no requests failed",
-        "summary": "Kubernetes noticed within 6 seconds and the old version kept serving. The release was rolled back after about a minute.",
-        "date": "2026-10-06",
-        "dateSource": "pull request #17 (merge commit db50829), 2026-10-06",
-        "featured": false,
-        "question": "What happens to users, and to the release, when a deployment is broken in a way the tests, the build and the vulnerability scan can't see?",
-        "method": "I used a one-line change that's never committed: the container entrypoint listens on port 8080 while the Kubernetes probes use 8000. It went out as an ordinary rolling update, not a canary (those came later and have their own drill), with helm upgrade --atomic --timeout 60s under a steady 10-requests-per-second stream. I did three runs, plus a control with --wait and no --atomic. To pick the timeout, I measured healthy rollouts first: 9.2 to 9.4 s with the image on the node, 17.3 s when it must be pulled. So 60 s is about 3.5 times the slowest normal rollout. Before the first run I wrote down a hypothesis: no user request fails.",
-        "result": "Across the three runs 0 of 4,800 user requests failed and latency didn't change, because maxUnavailable 0, the readiness probe and the old pods kept serving. Kubernetes saw that the new pod wasn't answering within 3.6 to 5.4 s. Helm decided at 62.1 to 62.3 s, and the broken pod was gone at 71.6 to 72.5 s. The control, without --atomic, gave up at 62 s with the release marked failed and the broken pod left in place. The alert fired at 187 s, and recovery needed a person. So --atomic isn't what protects users (the rolling update already does that). What it removes is the stuck release and the need for a person. The alert reached pending but never fired in the atomic runs, and there's no Alertmanager, so nobody is told a rollback happened. I also made a mistake along the way: the first run tested a missing image, not the planned scenario. The script had reported the image as built when the build had failed without an error code, so it now checks the node's image list.",
-        "measured": true,
-        "numbers": [
-            {
-                "label": "Helm's automatic decision, 3 runs",
-                "value": "62.1 / 62.2 / 62.3 s",
-                "source": "docs/engineering/bad-release-drill.md, results table"
-            },
-            {
-                "label": "User requests failed during the 3 runs",
-                "value": "0 of 4,800",
-                "source": "docs/engineering/bad-release-drill.md"
-            },
-            {
-                "label": "Control without --atomic: alert fired at",
-                "value": "187 s, release stays failed",
-                "source": "docs/engineering/bad-release-drill.md, control table"
-            }
-        ],
-        "verdict": "confirmed",
-        "evidence": [
-            {
-                "type": "pr",
-                "label": "Pull request #17",
-                "href": "https://github.com/Ujjwaljain16/campusslot/pull/17",
-                "note": "Bad release drill with automatic rollback, and the demo guide"
-            },
-            {
-                "type": "doc",
-                "label": "docs/engineering/bad-release-drill.md",
-                "href": "https://github.com/Ujjwaljain16/campusslot/blob/HEAD/docs/engineering/bad-release-drill.md",
-                "note": "scenario, where the timeout comes from, three runs, the control and the limits"
-            },
-            {
-                "type": "file",
-                "label": "scripts/bad-release-drill.sh",
-                "href": "https://github.com/Ujjwaljain16/campusslot/blob/HEAD/scripts/bad-release-drill.sh",
-                "note": "the drill as one script"
-            },
-            {
-                "type": "file",
-                "label": "docs/evidence/bad-release-control-no-atomic.txt",
-                "href": "https://github.com/Ujjwaljain16/campusslot/blob/HEAD/docs/evidence/bad-release-control-no-atomic.txt",
-                "note": "the control run"
-            }
-        ],
-        "verification": "Checked by reading bad-release-drill.md and comparing the quoted timings and counts with its tables. I did not re-run the drill. It was one laptop with a single-node Minikube cluster and small samples, and repeats of the same run differ by up to 18 percent."
-    },
-    {
-        "id": "campusslot-pipeline-238-to-148-seconds",
-        "kind": "investigation",
-        "project": "CampusSlot",
-        "projectId": "campusslot",
-        "provenance": "recorded",
-        "rationaleSource": "stated",
-        "origin": "personal",
-        "authors": [
-            "Ujjwaljain16"
-        ],
-        "title": "Running CI jobs in parallel cut the pipeline from 238 to 148 seconds",
-        "summary": "Setting up the test cluster never needed to wait for the tests. That's the median of three runs, so it's a small sample.",
-        "date": "2026-10-06",
-        "dateSource": "commit 2471aae (pull request #3), 2026-10-06; the secret-scan follow-up is pull request #15",
-        "featured": false,
-        "question": "Where does a push spend its time in CI, and is any of it waste?",
-        "method": "I timed the finished runs on main as a baseline, then rebuilt the pipeline and ran it three times from a branch with workflow_dispatch so that the deployment really runs. I also counted how many past runs touched documentation only.",
-        "result": "Median wall clock went from 238 s (range 211 to 275) to 148 s (range 115 to 205 over three runs), 38 percent faster, even though I added a new static-analysis job of about 55 s. The jobs used to run one after another: gates (about 34 s), build, scan and push (about 98 s), then deploy (about 97 s). But the deploy job spent about 58 s creating a kind cluster and installing the ingress controller before it needed the images, and only the push depended on the tests, not the build. Now the build, scans and cluster setup start at the same time as the gates, and the push waits for every gate. I also found that 13 of the 28 finished runs on main (46 percent) touched documentation only, so change detection now skips the heavy jobs for those. I then found that this had skipped the secret scan on a documentation-only change, so that scan now always runs (pull request #15). Three runs is a small sample.",
-        "measured": true,
-        "numbers": [
-            {
-                "label": "Pipeline wall clock, median before / after",
-                "value": "238 s / 148 s",
-                "source": "docs/engineering/ci-speed.md (3 runs after, range 115-205 s)"
-            },
-            {
-                "label": "Share of past runs that were documentation-only",
-                "value": "13 of 28 (46 percent)",
-                "source": "docs/engineering/ci-speed.md"
-            }
-        ],
-        "verdict": "adopted",
-        "evidence": [
-            {
-                "type": "pr",
-                "label": "Pull request #3",
-                "href": "https://github.com/Ujjwaljain16/campusslot/pull/3",
-                "note": "Run the build and cluster setup in parallel with the gates, and skip heavy jobs for docs"
-            },
-            {
-                "type": "commit",
-                "label": "2471aae",
-                "href": "https://github.com/Ujjwaljain16/campusslot/commit/2471aae",
-                "note": "Document the pipeline speed-up with the baseline, the three measured runs and the failure test"
-            },
-            {
-                "type": "pr",
-                "label": "Pull request #15",
-                "href": "https://github.com/Ujjwaljain16/campusslot/pull/15",
-                "note": "Run the secret scan on every change, including documentation-only ones"
-            },
-            {
-                "type": "doc",
-                "label": "docs/engineering/ci-speed.md",
-                "href": "https://github.com/Ujjwaljain16/campusslot/blob/HEAD/docs/engineering/ci-speed.md",
-                "note": "baseline, what changed, the three runs and the failure test"
-            }
-        ],
-        "verification": "Checked by reading ci-speed.md and comparing the quoted medians, ranges and the 13-of-28 count. I did not re-run the pipeline. The numbers come from GitHub-hosted runners, with three runs after the change."
-    },
-    {
-        "id": "campusslot-eks-first-apply-failed-then-destroyed",
-        "kind": "investigation",
-        "project": "CampusSlot",
-        "projectId": "campusslot",
-        "provenance": "recorded",
-        "rationaleSource": "stated",
-        "origin": "personal",
-        "authors": [
-            "Ujjwaljain16"
-        ],
-        "title": "Trying Kubernetes on AWS: one failed apply, 45 minutes, about 6 cents",
-        "summary": "One network setting made the first try fail. I fixed it, checked the cluster came up, and deleted everything. No app ever ran on it.",
-        "date": "2026-10-05",
-        "dateSource": "commit 80739c6 (2026-10-05) adds the Terraform; apply and destroy are recorded in docs/evidence/terraform-apply*.txt and terraform-destroy.txt",
-        "featured": false,
-        "question": "Does my Terraform for a VPC and an EKS cluster actually apply, and can I tear it down cleanly and cheaply?",
-        "method": "I ran terraform plan (48 to add) and applied it to a real account in ap-south-1. When that failed, I diagnosed it with aws eks describe-nodegroup, fixed it and applied again. Then came terraform plan -destroy and apply, followed by an all-region check for anything left running. I chose public worker subnets and no NAT gateway on purpose, for cost (ADR 0001).",
-        "result": "The first apply failed because the public subnets didn't assign public IPs, and EKS refuses a node group like that when there's no NAT gateway. The group ended up in CREATE_FAILED with Ec2SubnetInvalidConfiguration. Setting map_public_ip_on_launch = true fixed it, and the second apply succeeded. The destroy plan removed exactly the 48 resources about 45 minutes after creation. A final check found no cluster, VPC, subnet, NAT gateway, Elastic IP, instance, volume, load balancer, role or OIDC provider left in the region. The run used about 6 US cents of credit (my first estimate was 10). One limit: I never deployed an application to this cluster. It carried no workload, and Argo CD, Loki and Alloy ran only on the local Minikube cluster.",
-        "measured": false,
-        "verdict": "confirmed",
-        "evidence": [
-            {
-                "type": "commit",
-                "label": "80739c6",
-                "href": "https://github.com/Ujjwaljain16/campusslot/commit/80739c6",
-                "note": "Add Terraform for a VPC and EKS cluster with a reviewed, non-empty plan"
-            },
-            {
-                "type": "file",
-                "label": "docs/evidence/terraform-apply.txt",
-                "href": "https://github.com/Ujjwaljain16/campusslot/blob/HEAD/docs/evidence/terraform-apply.txt",
-                "note": "the failed first apply (CREATE_FAILED, Ec2SubnetInvalidConfiguration)"
-            },
-            {
-                "type": "file",
-                "label": "docs/evidence/terraform-destroy.txt",
-                "href": "https://github.com/Ujjwaljain16/campusslot/blob/HEAD/docs/evidence/terraform-destroy.txt",
-                "note": "ends with 'Apply complete! Resources: 0 added, 0 changed, 48 destroyed.'"
-            },
-            {
-                "type": "file",
-                "label": "docs/evidence/aws-final-sweep.txt",
-                "href": "https://github.com/Ujjwaljain16/campusslot/blob/HEAD/docs/evidence/aws-final-sweep.txt",
-                "note": "the all-region check after the destroy"
-            },
-            {
-                "type": "doc",
-                "label": "ADR 0001",
-                "href": "https://github.com/Ujjwaljain16/campusslot/blob/HEAD/docs/adr/0001-public-subnets-no-nat.md",
-                "note": "public subnets without NAT, the cost and the first-apply failure"
-            }
-        ],
-        "verification": "Checked by reading ADR 0001, README section 12, the failed-apply error line and the last line of terraform-destroy.txt (48 destroyed). I did not run Terraform or query AWS; the cost figure is the repository's own."
+        "verification": "The figures come from the recorded runs in the repository."
     },
     {
         "id": "campusslot-booking-rule-in-three-layers",
@@ -4614,23 +4344,23 @@ export const records: EngineeringRecord[] = [
         "date": "2026-10-06",
         "dateSource": "ADR 0002 (added in commit 96cceea, 2026-10-06); the concurrency test lives in backend/tests/test_postgres.py",
         "featured": true,
-        "context": "The only thing this application must guarantee is that two confirmed bookings in one room never overlap. Checking that in application code alone leaves a race: two requests can both see a free slot and both insert.",
-        "decision": "I used three layers. Request validation comes first (HTTP 422). Then an application overlap check names the blocking booking (HTTP 409). The final safety net is a PostgreSQL EXCLUDE USING gist constraint over tstzrange(start_time, end_time, '[)'), which the API also turns into HTTP 409. The ranges are half-open, so back-to-back slots are legal. A metric, campusslot_booking_conflicts_total{layer}, shows which layer caught each conflict.",
+        "context": "The one thing this app must never do is book a room twice. If only the app checks, two people can ask at the same moment, both see a free slot, and both get it.",
+        "decision": "The app still checks first, so it can tell you which booking is in the way. But PostgreSQL itself refuses any overlap, so even a perfect tie can't get through.",
         "alternatives": [
             {
-                "option": "An application check only",
-                "whyNot": "It's simple, but wrong under concurrency."
+                "option": "Check only in the app",
+                "whyNot": "Simple, but two requests at the same moment both get through."
             },
             {
-                "option": "A database constraint only",
-                "whyNot": "It's correct, but you get a raw database error with no useful message."
+                "option": "Leave it all to the database",
+                "whyNot": "Correct, but people would see a raw database error."
             },
             {
-                "option": "SERIALIZABLE transactions or advisory locks",
-                "whyNot": "These are correct too, but they move complexity into every write path."
+                "option": "Lock everything during a booking",
+                "whyNot": "Also correct, but every write would have to deal with the locks."
             }
         ],
-        "consequences": "The rule is checked redundantly, and I accepted that on purpose. SQLite can't express the constraint, so the fast tests run on SQLite and a separate PostgreSQL suite proves the constraint, including a concurrent race that creates exactly one booking. An idempotency key on the create request, so that a client retry can't create a second booking, is listed as the next production step. It isn't built.",
+        "consequences": "The same rule lives in more than one place, and I'm fine with that. A test fires several requests for one slot at the same time, and exactly one booking gets made.",
         "status": "adopted",
         "evidence": [
             {
@@ -4652,175 +4382,7 @@ export const records: EngineeringRecord[] = [
                 "note": "adds ADR 0002 and ADR 0001"
             }
         ],
-        "verification": "Checked by reading ADR 0002 and listing the three PostgreSQL test names in test_postgres.py. I didn't run the tests. (ADR 0002 was added in commit 96cceea; the code predates the pull-request flow.)"
-    },
-    {
-        "id": "campusslot-verify-image-attestations-before-deploy",
-        "kind": "decision",
-        "project": "CampusSlot",
-        "projectId": "campusslot",
-        "provenance": "recorded",
-        "rationaleSource": "stated",
-        "origin": "personal",
-        "authors": [
-            "Ujjwaljain16"
-        ],
-        "title": "Only deploy images my own pipeline built",
-        "summary": "Anyone who could write to the registry could have swapped an image. Now an image without proof of where it was built is refused.",
-        "date": "2026-10-06",
-        "dateSource": "pull request #6 (merge commit 354b89e), 2026-10-06",
-        "featured": false,
-        "context": "The pipeline scanned the images and pushed them with the commit SHA, but nothing proved afterwards that an image in the registry came from this pipeline and this commit. Anyone with write access to the registry could replace a tag, and the deploy job would install it.",
-        "decision": "I added GitHub artifact attestations (build provenance and an SPDX SBOM from Syft) for both images, bound to the image digest. The deploy job runs gh attestation verify on each one, and installs nothing without a valid attestation made by this repository's workflow. No key is stored anywhere.",
-        "alternatives": [
-            {
-                "option": "Rely on registry permissions",
-                "whyNot": "Anyone with write access can move a tag, and the deploy wouldn't notice."
-            },
-            {
-                "option": "cosign with a long-lived key",
-                "whyNot": "That's a key to store, and one that can leak."
-            },
-            {
-                "option": "cosign keyless",
-                "whyNot": "This would work. GitHub attestations give the same workflow identity and are stored by GitHub, with less to set up."
-            }
-        ],
-        "consequences": "An image from before the change now fails verification (docs/evidence/supply-chain.txt). A full pipeline run takes about a minute longer: 143 s without attestations, 202 and 214 s with them, though three runs is a small sample. The first end-to-end run found a bug in my own check (a wrong SPDX predicate type). Verification proves where the image came from, not that the code has no vulnerabilities; that's what the scans are for. Enforcing the same check inside the cluster with an admission policy is listed as the production step, and it isn't done.",
-        "status": "adopted",
-        "evidence": [
-            {
-                "type": "pr",
-                "label": "Pull request #6",
-                "href": "https://github.com/Ujjwaljain16/campusslot/pull/6",
-                "note": "Attest every image and verify it before the deploy, add Dependabot"
-            },
-            {
-                "type": "doc",
-                "label": "ADR 0012",
-                "href": "https://github.com/Ujjwaljain16/campusslot/blob/HEAD/docs/adr/0012-attest-images-and-verify-before-deploy.md",
-                "note": "options, decision, measured cost and the bug in the first check"
-            },
-            {
-                "type": "doc",
-                "label": "docs/engineering/supply-chain.md",
-                "href": "https://github.com/Ujjwaljain16/campusslot/blob/HEAD/docs/engineering/supply-chain.md",
-                "note": "what the pipeline does and what verification proves"
-            },
-            {
-                "type": "file",
-                "label": "docs/evidence/supply-chain.txt",
-                "href": "https://github.com/Ujjwaljain16/campusslot/blob/HEAD/docs/evidence/supply-chain.txt",
-                "note": "an unattested image failing verification"
-            }
-        ],
-        "verification": "Checked by reading ADR 0012 and supply-chain.md and comparing the 143 s against 202 and 214 s figures. I didn't run the pipeline or the verification."
-    },
-    {
-        "id": "campusslot-backup-in-the-same-cluster-with-restore-drill",
-        "kind": "decision",
-        "project": "CampusSlot",
-        "projectId": "campusslot",
-        "provenance": "recorded",
-        "rationaleSource": "stated",
-        "origin": "personal",
-        "authors": [
-            "Ujjwaljain16"
-        ],
-        "title": "I deleted the data to prove the backup works",
-        "summary": "The restore worked. But the backup lives in the same cluster, so losing the cluster loses it too.",
-        "date": "2026-10-06",
-        "dateSource": "pull request #5 (merge commit 6f22604), 2026-10-06",
-        "featured": true,
-        "context": "All the data lived in one PostgreSQL pod with one volume, and nothing copied it anywhere. And a backup that has never been restored is only a hope.",
-        "decision": "A CronJob in the Helm chart runs pg_dump --format=custom to its own volume. It writes to a .partial name first and keeps the newest few files. scripts/restore-backup.sh restores into the live database inside one transaction. For the drill I wrote and checksummed 40 bookings, took a backup (4 s, 9,138 bytes), added 5 more bookings, ran DELETE FROM bookings with no WHERE clause, and restored. The row count and checksum were identical to the first state, and the constraints were present, including the overlap exclusion.",
-        "alternatives": [
-            {
-                "option": "No backup",
-                "whyNot": "A mistake or a lost volume would lose everything."
-            },
-            {
-                "option": "Copy the backup off the cluster (for example to S3 in another region) or use a managed database with point-in-time recovery",
-                "whyNot": "That's the production answer, and the document names it as the next step. I didn't build it for a course-sized project."
-            }
-        ],
-        "consequences": "The restore worked, but this backup doesn't survive losing the node or the cluster. Its volume is separate from the database volume, so it covers a mistake or a corrupted database volume; lose the node or the cluster and both are gone. Recovery took 4 seconds for a 40-row database and grows with the data. The 5 rows written after the backup were lost, so the recovery point is the backup interval (at most 5 minutes with the dev schedule, at most 24 hours with the default). pg_dump is a snapshot, not point-in-time recovery.",
-        "status": "partial",
-        "evidence": [
-            {
-                "type": "pr",
-                "label": "Pull request #5",
-                "href": "https://github.com/Ujjwaljain16/campusslot/pull/5",
-                "note": "Add SLO alerts, runbooks, resilience fixes and a tested backup and restore"
-            },
-            {
-                "type": "doc",
-                "label": "docs/engineering/backup-drill.md",
-                "href": "https://github.com/Ujjwaljain16/campusslot/blob/HEAD/docs/engineering/backup-drill.md",
-                "note": "what was added, the six-step drill, the results and the limits"
-            },
-            {
-                "type": "file",
-                "label": "docs/evidence/backup-drill.txt",
-                "href": "https://github.com/Ujjwaljain16/campusslot/blob/HEAD/docs/evidence/backup-drill.txt",
-                "note": "the full transcript"
-            },
-            {
-                "type": "file",
-                "label": "scripts/restore-backup.sh",
-                "href": "https://github.com/Ujjwaljain16/campusslot/blob/HEAD/scripts/restore-backup.sh",
-                "note": "the restore script"
-            }
-        ],
-        "verification": "Checked by reading backup-drill.md and confirming the 40 rows, the 4-second restore, the 9,138-byte file and the limits. I didn't run the drill."
-    },
-    {
-        "id": "campusslot-read-only-postgres-instead-of-extending-an-exception",
-        "kind": "decision",
-        "project": "CampusSlot",
-        "projectId": "campusslot",
-        "provenance": "recorded",
-        "rationaleSource": "stated",
-        "origin": "personal",
-        "authors": [
-            "Ujjwaljain16"
-        ],
-        "title": "Fix the security exception instead of extending it",
-        "summary": "My security scan had an exception that was about to expire. I could have moved the date, but I made the database's filesystem read-only instead.",
-        "date": "2026-10-07",
-        "dateSource": "pull request #24 (merge commit 3b94beb), 2026-10-07",
-        "featured": false,
-        "context": "The Trivy exception for the PostgreSQL container (KSV-0014, a writable root filesystem) had an expiry date. Once it passed, the static-analysis job would have started failing on later code pushes.",
-        "decision": "I could have just moved the date. Instead, PostgreSQL now runs with readOnlyRootFilesystem and gets two emptyDir volumes for the paths it writes besides its data volume: the socket directory (memory-backed) and /tmp. Then I deleted the exception.",
-        "alternatives": [
-            {
-                "option": "Extend the exception's expiry date",
-                "whyNot": "That only moves the problem, and leaves a known weakness accepted without a reason."
-            }
-        ],
-        "consequences": "PostgreSQL still works with the read-only filesystem, and the change was checked three ways. The same settings in Docker refuse a write to /etc while the database accepts writes. The real chart ran on a throw-away local kind cluster with the real published images: rooms 200, booking 201, the same slot 409, and the booking was still there after restarting the database pod. The deploy job's own smoke test on main gave HTTP 201 then 409 (my report, not re-checked).",
-        "status": "adopted",
-        "evidence": [
-            {
-                "type": "pr",
-                "label": "Pull request #24",
-                "href": "https://github.com/Ujjwaljain16/campusslot/pull/24",
-                "note": "Run PostgreSQL read-only and drop the expiring Trivy exception"
-            },
-            {
-                "type": "commit",
-                "label": "3b94beb",
-                "href": "https://github.com/Ujjwaljain16/campusslot/commit/3b94beb",
-                "note": "the merge of the change"
-            },
-            {
-                "type": "doc",
-                "label": "docs/engineering/static-analysis.md",
-                "href": "https://github.com/Ujjwaljain16/campusslot/blob/HEAD/docs/engineering/static-analysis.md",
-                "note": "how the scan and its accepted exceptions are handled"
-            }
-        ],
-        "verification": "Checked by reading the pull request description (the read-only filesystem, the two volumes, the Docker check and the kind-cluster check it reports) and static-analysis.md, which says the exception was removed instead of extended. I didn't re-run those checks."
+        "verification": "Read against ADR 0002 and the PostgreSQL tests in the repository."
     },
     {
         "id": "typeaheadx-cache-invalidation-never-invalidated",

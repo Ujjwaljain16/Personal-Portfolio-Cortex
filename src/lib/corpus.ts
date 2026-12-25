@@ -38,6 +38,7 @@ function projectBlock(p: (typeof projects)[number]): string {
         `Problem: ${p.problem}`,
         `How it works:\n${list(p.approach)}`,
         `Evidence:\n${list(p.evidence.map((e) => e.text))}`,
+        p.demo ? `Demo video:\n${list([p.demo].flat().map((d) => d.caption))}` : "",
         p.limitations.length ? `What is not done:\n${list(p.limitations)}` : "",
         p.next?.length ? `Next steps (from the gaps above, not promises):\n${list(p.next)}` : "",
         `Repository: ${p.repo}. Stack: ${p.tech.join(", ")}.`,

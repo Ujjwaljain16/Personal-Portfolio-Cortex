@@ -50,7 +50,7 @@ export const measurements: Measurement[] = [
         after: 27,
         beforeText: "535",
         afterText: "27",
-        context: "A drill on a local cluster with a release that fails 30% of its requests, 1,800 requests each time: a plain deployment, then a canary that stopped itself after 79 seconds.",
+        context: "The same release, failing 30% of its requests, shipped both ways to a test cluster. 1,800 requests each time.",
         href: "/projects/campusslot#evidence",
     },
     {
@@ -113,7 +113,7 @@ export const previews: Record<string, { pitch: string; decision: string; limit: 
     fuze: {
         pitch: "I kept saving useful pages, then struggled to find them again. Fuze finds the few that are relevant to what I'm working on.",
         decision: "I found that every search was making roughly ten round trips to a database more than 200 ms away. I changed the query to fetch the required details alongside the passages, bringing that down to a single round trip.",
-        limit: "I've only benchmarked it from one machine, and never on real bookmarks.",
+        limit: "My search benchmark uses scientific abstracts, not real saved pages.",
         follow: "Follow a saved page",
     },
     campussync: {
@@ -124,8 +124,8 @@ export const previews: Record<string, { pitch: string; decision: string; limit: 
     },
     campusslot: {
         pitch: "A small booking service is easy to make work once. I use this one to see what happens when it is deployed, changed and broken.",
-        decision: "I send a new release 10% of the traffic first. If its error ratio goes over the limit, the rollout stops itself.",
-        limit: "I've declared production and tested it in CI, but never deployed it.",
+        decision: "I tried sending the same bad release to 10% of the traffic first. When its error rate went over the limit, the rollout stopped itself.",
+        limit: "It has never run in production or had real users.",
         follow: "Follow a release",
     },
     firebreak: {
@@ -177,7 +177,7 @@ export const revisions = [
     },
     {
         thought: "I expected tracing to cost a few percent.",
-        found: "It added 53 to 61% to p95 latency at full sampling, so it stays off by default.",
+        found: "With the server running flat out, it added 53 to 61% to p95 latency, so it stays off by default.",
         project: "CampusSlot",
         href: "/projects/campusslot#evidence",
     },
