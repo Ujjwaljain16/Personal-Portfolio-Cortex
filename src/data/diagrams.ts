@@ -89,13 +89,13 @@ export const diagrams: Record<string, Diagram> = {
         ],
     },
     agentbrake: {
-        caption: "Anything the proxy cannot classify is blocked, not forwarded.",
+        caption: "If it can't read a message, it blocks it.",
         steps: [
             { title: "Agent", detail: "Sends JSON-RPC over stdio." },
-            { title: "AgentBrake", detail: "Buffers and parses each message. Unparseable input gets an error." },
-            { title: "Policy chain", detail: "Allow and deny rules, argument regexes, rate and budget limits, circuit breaker." },
-            { title: "MCP server", detail: "Started as a child process; receives only calls that passed." },
-            { title: "Response", detail: "Tool errors are reported back to the circuit breaker." },
+            { title: "AgentBrake", detail: "Reads each message. If it can't, it sends back an error." },
+            { title: "Policy chain", detail: "Which tools, which paths and sites, how many calls, and whether private data is leaving." },
+            { title: "MCP server", detail: "Runs as a child process and only gets the tool calls that passed." },
+            { title: "Response", detail: "Checked for failures and for data worth protecting." },
         ],
     },
     vaulttabs: {

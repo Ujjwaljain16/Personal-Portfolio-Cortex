@@ -39,7 +39,7 @@ export const playbook: Principle[] = [
     },
     {
         title: "Wire the signal before writing the policy",
-        detail: "A safeguard is only real if something drives it; I check that the failure signal actually reaches the policy, not just that the policy exists and passes its tests.",
+        detail: "A safeguard only counts if something sets it off, so I check that the failure signal really reaches it.",
         recordIds: ["ab-circuit-breaker-and-approval-not-driveable"],
     },
     {

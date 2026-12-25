@@ -120,7 +120,7 @@ export const deployments: Deployment[] = [
         repo: "AgentBrake",
         summary: "MCP policy proxy, published to npm (2.0.1)",
         impact:
-            "Published to npm as agentbrake: 2.0.0 and 2.0.1 on 17 Nov 2026, built and published by CI with a provenance attestation. It wraps an MCP server over stdio and checks every tool call against typed path and URL rules and secret-flow tracking.",
+            "On npm as agentbrake. It sits in front of an MCP server and checks every tool call before it goes through.",
         category: "runtime",
         runtime: "CLI + Library",
         host: "npm · Docker Hub (1.0.0 only)",

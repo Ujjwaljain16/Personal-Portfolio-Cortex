@@ -114,11 +114,8 @@ const gh =(repo: string) => `https://github.com/${repo}`;
 /** SSE-Observatory's main after v2.1.0, with the last 90-minute memory run. */
 const SSE_MAIN = "db2b360373578ee74e56175e10442ff327d93f09";
 
-/** AgentBrake v4: the commit on main since 17 Nov 2026. Its new files are pinned to it. */
-const AGENTBRAKE_V4 = "28071e182080c4123f664fc1420fbb2124a650dc";
-
-/** AgentBrake as published to npm as 2.0.0 (17 Nov 2026): the commit its package was built from. */
-const AGENTBRAKE_PUBLISHED = "a6fc101d833ef6786d51c6f5be6cecdc8a4a8ae2";
+/** AgentBrake 2.0.1, as published on npm (17 Nov 2026). Evidence is pinned to it. */
+const AGENTBRAKE_V201 = "91658edc7d9ea9f079b0b7c02203b653345109b9";
 
 /** VaultTabs v1.0.5 (16 Nov 2026), the commit its latest release points at. Evidence is pinned to it. */
 const VAULTTABS_V105 = "3c90ce21d7b89deaa76d3a842c176646b26c2ca0";
@@ -606,7 +603,7 @@ export const projects: Project[] = [
             poster: "/projects/agentbrake/demo-poster.jpg",
             size: [1280, 800],
             caption:
-                "21 scripted attacks and 10 normal tasks. AgentBrake stops 18 attacks and blocks none of the normal tasks. The wait while it builds and runs is cut short.",
+                "21 scripted attacks and 10 normal tasks. AgentBrake stops 18 attacks and lets every normal task through. The wait while it builds and runs is cut short.",
         },
         name: "AgentBrake",
         tier: "more",
@@ -616,60 +613,20 @@ export const projects: Project[] = [
         period: "Feb 2026 – present · 2.0 on npm 17 Nov 2026",
         problem: "I wanted to limit what an agent can do without changing the agent itself. Allow-lists and regex rules miss encoded data, unusual IP spellings and ../ paths. They also can't see that something read in one call is being sent out in a later one.",
         approach: [
-            "The proxy starts the MCP server as a child process, parses JSON-RPC on stdin, runs each tool call through a chain of policies, then forwards or blocks it.",
-            "You write the policies in YAML, validated with zod: per-tool allow and deny rules on arguments, plus rate and budget limits.",
-            "Policies run in two phases. All of them validate first, and rate-limit, budget and approval state is committed only when the call is actually forwarded. Every refusal says how it was decided, and refused tools are hidden from tools/list. (v4)",
-            "Paths are compared by directory boundary after resolving .., ~, file: URLs and Windows forms. URLs go through the WHATWG parser with host allow and deny lists, and loopback, private, link-local and metadata targets are blocked in any numeric spelling. (v4)",
-            "To track secrets, I fingerprint results from the sources you configure by winnowing (k=16, window 5), so any shared normalised run of 20 or more characters is guaranteed to match. Outgoing arguments are checked plain and after base64, hex and percent decoding and reversal. Known credential formats are detected and protected. (v4)",
-            "Once protected data and untrusted content are both in a session (the \"lethal trifecta\"), outgoing calls get an action you choose. (v4)",
+            "It starts your MCP server for you and sits in between. Every tool call goes through your rules first, then gets forwarded or refused.",
+            "You write the rules in a YAML file: which tools are allowed, which folders and sites they can touch, and how many calls or how much estimated cost is too much.",
+            "It reads paths and web addresses the way a computer does, so ../ tricks and odd ways of writing an IP address don't get past as easily as they do with regex.",
+            "It remembers fingerprints of sensitive things the agent read. If they show up in something it's about to send, even in common encodings, the call is refused. You can also make it stricter once a session has both private data and untrusted content.",
         ],
         evidence: [
-            {
-                text: "I sent 21 scripted attacks and 10 ordinary tasks through the real proxy. With everything allowed it blocked 0 attacks, with regex rules 2, and with AgentBrake 18. No setup blocked an ordinary task. I wrote both the attacks and the defence, so it isn't a detection rate.",
-                source: `bench/results/gauntlet.md@${AGENTBRAKE_V4}`,
-            },
-            {
-                text: "The three attacks it misses stay in the suite as expected misses: a shell upload the proxy can't see, a paraphrase with no untrusted content, and an 8-character drip-feed. CI fails if any outcome changes in either direction.",
-                source: `bench/scenarios.ts@${AGENTBRAKE_V4}`,
-            },
-            {
-                text: "It fails closed. Input it can't parse, batches, malformed tool calls and policy errors get a JSON-RPC error instead of being forwarded, and it refuses to start with an invalid or missing policy file. Tests split a tool call at every byte boundary and check that the policy still applies.",
-                source: "tests/proxy.test.ts",
-            },
-            {
-                text: "You can allow a tool and still block sensitive paths, using regex allow and deny rules on each argument.",
-                source: "src/policy/policies/GranularAccessPolicy.ts",
-            },
-            {
-                text: "The circuit breaker sees real tool errors from the server's responses, so it can actually trip.",
-                source: "src/proxy/interceptor.ts",
-            },
-            {
-                text: "It's on npm as agentbrake. 2.0.0 was built and published by CI with a provenance attestation, and 2.0.1, a cleanup release the same day, is current. 1.0.0 doesn't have the September fixes.",
-            },
-            {
-                text: "A property test over 300 seeds checks the guarantee that any shared run of k + w - 1 characters shares a fingerprint.",
-                source: `tests/flow.test.ts@${AGENTBRAKE_V4}`,
-            },
-            {
-                text: "My old README warned that a regex rule could be bypassed. A test shows that it can, and that the typed path rule can't be bypassed the same way.",
-                source: `tests/semantic.test.ts@${AGENTBRAKE_V4}`,
-            },
-            {
-                text: "202 tests, run on Node 20, 22 and 24. One symlink test is skipped on Windows.",
-            },
-            {
-                text: "The checks alone took 114 microseconds at the median with the full config, in one run of 3,000 calls on one laptop. That leaves out pipes and server time.",
-                source: `bench/results/latency.md@${AGENTBRAKE_V4}`,
-            },
-            {
-                text: "I installed 2.0.0 from npm into a clean folder and ran it against a real server process. It passed 8 of 8 checks, in one run on one machine.",
-            },
+            { text: "I sent 21 scripted attacks and 10 ordinary tasks through the real proxy. With everything allowed it blocked 0 attacks, with regex rules 2, and with AgentBrake 18. No setup blocked an ordinary task. I wrote both sides, so it shows what it covers, not how it would do in the wild.", links: [{ label: "See the results", source: `bench/results/gauntlet.md@${AGENTBRAKE_V201}` }] },
+            { text: "The three misses: a shell command that uploads a file, a reworded leak, and data dripped out 8 characters at a time. They stay in the test suite on purpose.", links: [{ label: "See the attacks", source: `bench/scenarios.ts@${AGENTBRAKE_V201}` }] },
+            { text: "A test splits a tool call at every possible byte and checks the rules still apply.", links: [{ label: "See the test", source: `tests/proxy.test.ts@${AGENTBRAKE_V201}` }] },
+            { text: "The checks add about 0.1 ms to a call carrying 1 KB of data, measured on one laptop without pipes or server time.", links: [{ label: "See the timings", source: `bench/results/latency.md@${AGENTBRAKE_V201}` }] },
         ],
         limitations: [
-            "It is not a sandbox: what an allowed tool does is out of scope, and regex rules can still be bypassed. It covers tool calls over stdio only, and human approval isn't built, so a call that needs it is refused.",
-            "The first npm release (1.0.0) and the only image on Docker Hub fail open on input they can't parse. Use 2.0.0 or later.",
-            "I wrote both the Gauntlet's attacks and its defences, and the benign set is small. It shows what the mechanisms cover, not a real-world detection rate.",
+            "It isn't a sandbox. It checks calls to tools over stdio, not what a tool does once it's allowed. Human approval isn't built yet, so a call that needs it is refused.",
+            "Use 2.0.0 or later. The first release let through messages it couldn't read.",
         ],
         tech: ["TypeScript", "Node.js", "zod", "Jest", "Docker"],
         areas: ["security", "ai"],

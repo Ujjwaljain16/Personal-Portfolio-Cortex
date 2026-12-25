@@ -19,7 +19,7 @@ export const changes: Record<string, Change> = {
     agentbrake: {
         decision:
             "My first rules matched text, so a small change in spelling got past them. I added checks that understand paths and URLs, and that notice when something read in one call is being sent out in a later one.",
-        context: "I wrote both the attacks and the defence, so this shows what AgentBrake covers. It isn't a real-world detection rate.",
+        context: "I wrote both the attacks and the defence, so this shows what it covers, not a real-world score.",
         href: "/investigations#agentbrake-the-gauntlet-and-its-kept-misses",
     },
     vaulttabs: {

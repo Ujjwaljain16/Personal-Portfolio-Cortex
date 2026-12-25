@@ -168,7 +168,7 @@ export const records: EngineeringRecord[] = [
         "project": "AgentBrake",
         "projectId": "agentbrake",
         "title": "If the proxy can't read a message, block it",
-        "summary": "A tool call split across two chunks used to skip the checks. Now anything unreadable is blocked, and a bad policy file stops startup.",
+        "summary": "A tool call split across two chunks used to skip the checks, and a typo in the policy file switched them all off. Now both stop the call or the startup.",
         "date": "2026-09-28",
         "dateSource": "commit 373adcd",
         "provenance": "recorded",
@@ -178,41 +178,37 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": true,
-        "context": "In 0fc99c8, my interceptor split each stdin chunk on newlines and ran JSON.parse on each piece. If a piece didn't parse, it went to the server unchanged. So a tool call split across two chunks got through as two unchecked fragments, and any message that JavaScript's JSON.parse rejects but another JSON parser accepts (a bare NaN, for example) skipped every policy. The config loader made the same mistake: if a file failed validation, it quietly fell back to a hand-written default with no policies.",
-        "decision": "I moved framing to a byte-level line buffer that both directions use (src/proxy/framing.ts), with a size cap and UTF-8 validation. On the client side, a lot of things now get a JSON-RPC error instead of being forwarded: input that won't parse, JSON-RPC batches, messages that aren't objects, malformed tools/call params, unknown policy actions, and a policy that throws. Messages that do go through are re-serialised, so the server sees exactly what the policies saw. A missing or invalid config exits with code 2 unless AGENT_BRAKE_ALLOW_INVALID_CONFIG=1 is set.",
+        "context": "The proxy read whatever arrived and tried to parse it. If a piece didn't parse, it passed it on unchanged. So a tool call that arrived in two halves went through as two pieces nobody had checked. The policy file had the same problem: one mistake in it, and the proxy started without any of my rules.",
+        "decision": "Now it waits for the whole message before checking it. If it still can't read it, the agent gets an error and the server never sees it. A broken policy file stops startup, and so does naming a file that isn't there.",
         "alternatives": [
             {
-                "option": "Keep forwarding lines that can't be parsed, and only fix the chunk splitting",
-                "whyNot": "The proxy and the server could still parse a message differently, and that would let it through unchecked. If the proxy can't tell what a message is, blocking it is the only safe answer."
-            },
-            {
-                "option": "Keep silently falling back to default policies when the config is bad",
-                "whyNot": "A typo in the policy file would switch enforcement off without any sign. The fallback still exists, but you have to opt in explicitly."
+                "option": "Only fix the split messages",
+                "whyNot": "The proxy and the server could still read the same message differently, and that would let a call through unchecked."
             }
         ],
-        "consequences": "tests/proxy.test.ts now splits a tools/call at every byte boundary and checks that the policy still applies. It also covers several messages in one chunk, CRLF, invalid UTF-8, batches, oversize lines and duplicate keys. The test count went from 22 to 85. In the same commit I fixed max_tool_calls counting one call too few, wired the circuit breaker to real tool errors, and made a killed proxy take its child down with it. Two gaps are left: the proxy only covers stdio, and argument rules written as regular expressions can still be bypassed.",
+        "consequences": "A test cuts a tool call at every possible byte and checks the rules still apply. If there's no policy file at all, it still starts, with a limit of 10 tool calls and no other rules.",
         "status": "adopted",
         "evidence": [
             {
                 "type": "commit",
                 "label": "373adcd",
                 "href": "https://github.com/Ujjwaljain16/AgentBrake/commit/373adcd",
-                "note": "Adds framing, fail-closed handling and config refusal, with the regression tests."
-            },
-            {
-                "type": "commit",
-                "label": "0fc99c8",
-                "href": "https://github.com/Ujjwaljain16/AgentBrake/commit/0fc99c8",
-                "note": "The last commit before the change: the catch branch that forwards unparseable lines."
+                "note": "blocks what it can't read"
             },
             {
                 "type": "file",
+                "label": "src/config/loader.ts",
+                "href": "https://github.com/Ujjwaljain16/AgentBrake/blob/91658edc7d9ea9f079b0b7c02203b653345109b9/src/config/loader.ts",
+                "note": "when a policy file stops startup"
+            },
+            {
+                "type": "test",
                 "label": "tests/proxy.test.ts",
-                "href": "https://github.com/Ujjwaljain16/AgentBrake/blob/373adcd/tests/proxy.test.ts",
-                "note": "Byte-boundary split test and the other framing cases."
+                "href": "https://github.com/Ujjwaljain16/AgentBrake/blob/91658edc7d9ea9f079b0b7c02203b653345109b9/tests/proxy.test.ts",
+                "note": "cuts a call at every byte"
             }
         ],
-        "verification": "Checked by reading src/proxy/interceptor.ts at 0fc99c8 and at 373adcd, then running npm test (85 passing), tsc --noEmit and the build after the change."
+        "verification": "Read against the code at 2.0.1."
     },
     {
         "id": "superset-deprecated-permissions-explicit-delete-vs-rename",
@@ -1045,70 +1041,12 @@ export const records: EngineeringRecord[] = [
         "verification": "Checked by reading PR 9662 metadata, all 29 commit headlines, the full current diff, issue 9483, the PR issue comments and all 23 inline review comments. suite.ts was fetched at commits d189936 and fa60ae8 to read the mergeTests bodies, and fixture.ts at v4.1.0 to read TestFixtures, get(), override() and parseUserFixtures(). The contributor's blog post was read in src/data/blogPosts.ts (slug integration-complexity). gh api confirmed the PR was still OPEN on 2026-09-28. The PR branch wasn't built and its tests weren't run."
     },
     {
-        "id": "ab-zod-yaml-config-then-fail-open-fallback",
-        "kind": "decision",
-        "project": "AgentBrake",
-        "projectId": "agentbrake",
-        "title": "My \"safe\" config fallback switched off my policies",
-        "summary": "If the config had any mistake in it, the proxy started anyway with none of my policies. Now a bad or missing config stops it.",
-        "date": "2026-02-07",
-        "dateSource": "commit c8a3ea8 (20:58, the pivot); original design f98ec86 (17:32) and SUBMISSION.md in 6fee097",
-        "provenance": "recorded",
-        "rationaleSource": "stated",
-        "origin": "hackathon",
-        "authors": [
-            "Ujjwaljain16"
-        ],
-        "featured": false,
-        "context": "SUBMISSION.md gives the reason for a config file: 'No more hardcoded env vars; policies are versionable artifacts.' The YAML plus Zod design is already there in the second commit of the repository (f98ec86). The history never had policies configured through environment variables, so git doesn't show any 'migration from env vars'. Before c8a3ea8, the path for a missing file was AgentBrakeConfigSchema.parse({}), which the schema at that moment would reject, because agent and policies were required.",
-        "decision": "ConfigLoader.load() reads AGENT_BRAKE_CONFIG, then agent-brake.yml/.yaml/.json in the working directory, and validates with AgentBrakeConfigSchema.parse(). In c8a3ea8 I wrapped each attempt in a try/catch that logs 'trying next...'. If they all fail, it returns a hand-written object literal (agent 'safe-fallback-agent', empty limits and security) that never goes through the schema. The same commit makes agent, policies, limits and security optional with defaults.",
-        "alternatives": [
-            {
-                "option": "Environment variables (the approach SUBMISSION.md says it moved away from)",
-                "whyNot": "The pitch text rejects them because they aren't versionable. There's no code for them anywhere in the history."
-            },
-            {
-                "option": "Before c8a3ea8: throw on invalid config and use AgentBrakeConfigSchema.parse({}) when no file exists",
-                "whyNot": "The commit's own comment says the hard-coded default is 'to avoid Zod initialization errors'."
-            }
-        ],
-        "consequences": "That turned a loader that failed fast into one that failed open. If the config file failed validation for any reason, the loader logged 'Failed to load config ... using safe defaults' and the proxy started with no configured policies. BrakeProxy then applied only a default MaxToolCallsPolicy(10), so calls a valid configuration would block were forwarded. I fixed this in 373adcd (Sep 2026): an invalid or missing config now makes the proxy exit with an error unless AGENT_BRAKE_ALLOW_INVALID_CONFIG=1 is set, unknown keys are rejected, and denied_tools is enforced. Once the schema had defaults, the catch-all wasn't even needed to avoid the initialization error. The schema also accepted keys that nothing read: denied_tools, global.on_violation, global.max_retries, budget.warn_threshold (the README sample sets 0.8, BudgetPolicy hard-codes 80 %), budget.currency, and agent.trust_level (logged only).",
-        "status": "partial",
-        "evidence": [
-            {
-                "type": "commit",
-                "label": "f98ec86",
-                "href": "https://github.com/Ujjwaljain16/AgentBrake/commit/f98ec86",
-                "note": "Zod schema with YAML loader announced in the second commit (loader.ts blob is empty in this commit; content arrives in 933ba0e)."
-            },
-            {
-                "type": "commit",
-                "label": "c8a3ea8",
-                "href": "https://github.com/Ujjwaljain16/AgentBrake/commit/c8a3ea8",
-                "note": "Adds try/catch, 'trying next...' and the hard-coded fallback returned without schema.parse."
-            },
-            {
-                "type": "commit",
-                "label": "6fee097",
-                "href": "https://github.com/Ujjwaljain16/AgentBrake/commit/6fee097",
-                "note": "SUBMISSION.md: 'No more hardcoded env vars'."
-            },
-            {
-                "type": "file",
-                "label": "loader.ts@0fc99c8",
-                "href": "https://github.com/Ujjwaljain16/AgentBrake/blob/0fc99c8/src/config/loader.ts",
-                "note": "Fallback literal after the loop."
-            }
-        ],
-        "verification": "Checked by reading schema.ts and loader.ts across f98ec86, 933ba0e, f8835db, c8a3ea8 and HEAD, running the proxy with a config containing one wrong type to see the startup log and behaviour, and grepping for uses of the unused keys."
-    },
-    {
         "id": "ab-circuit-breaker-and-approval-not-driveable",
         "kind": "decision",
         "project": "AgentBrake",
         "projectId": "agentbrake",
         "title": "I shipped two safety features that weren't connected to anything",
-        "summary": "With the breaker set to trip after 3 failures, six failing calls in a row all reached the server. Nothing ever told it about the failures.",
+        "summary": "The breaker was meant to trip after 3 failures. Six failing calls in a row all got through, because nothing told it about them. My tests passed the whole time.",
         "date": "2026-02-07",
         "dateSource": "commit ada809d (18:30); notifier in f98705f; intended flow in 8136b6f",
         "provenance": "reconstructed",
@@ -1118,43 +1056,37 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "context": "ROADMAP_V3.md (removed from the repository later the same day in 03de458) describes an 'Interactive Sudo Mode': the policy 'pauses the request', returns an approval signal, and 'Human approves -> Request resumes'. The README lists 'Circuit Breaker: auto-cut connection if tools fail repeatedly' and 'Human-in-the-Loop: pause execution for approval via Slack/Webhook'. I added both policies in one commit, ada809d, together with tests/policies.test.ts (17 tests; the circuit-breaker tests call recordFailure() directly).",
-        "decision": "CircuitBreakerPolicy exposes recordFailure/recordSuccess and blocks a tool while its circuit is open. ApprovalPolicy stores a pending key (tool name + JSON arguments). It returns the action request_approval the first time and block ('Awaiting approval') on repeats, and it exposes approve()/deny(). The proxy doesn't hold the request. It answers request_approval straight away with a JSON-RPC error -32001 (status 'pending'). f98705f adds a WebhookNotifier with Slack buttons linking to `${approvalUrl}?action=approve|deny`. Both policies are constructed in src/proxy/index.ts.",
+        "context": "I built AgentBrake at a hackathon and listed two features in the README. One was a circuit breaker that cuts off a tool that keeps failing. The other was human approval for risky calls. Then I ran the real proxy with a tool that always fails.",
+        "decision": "My tests told the breaker about failures directly, and the proxy never did. I made the proxy read the server's replies and pass real errors on. Approval had no way for anyone to say yes, so I stopped claiming it.",
         "alternatives": [
             {
-                "option": "Hold the request open until a human answers (the roadmap flow)",
-                "whyNot": "This was never implemented; the code returns an error at once. No document says why."
+                "option": "Hold the call until someone approves it",
+                "whyNot": "That was my original plan, but I never built it."
             }
         ],
-        "consequences": "When the built proxy was run, neither feature did what the README said. With a breaker threshold of 3, six consecutive calls to a tool that always fails all reached the server (error -32603). None was short-circuited, because only tests/policies.test.ts ever calls recordFailure(). For approval, a require_approval tool got -32001 on the first call and -32000 'Awaiting approval' on every retry. Nothing called approve() or deny(), WebhookNotifier was never imported, and no server handled the approvalUrl links. So those tools just stayed blocked (fail-closed), and the advertised approval workflow didn't exist, even though the README listed both features. That changed in 373adcd (Sep 2026): the proxy now parses server responses and reports real tool errors to the breaker, so it can trip. I didn't build approvals; the README and code now say they aren't implemented.",
+        "consequences": "The breaker now sees real tool errors. Approval still isn't built, so a call that needs it is refused.",
         "status": "partial",
         "evidence": [
             {
                 "type": "commit",
                 "label": "ada809d",
                 "href": "https://github.com/Ujjwaljain16/AgentBrake/commit/ada809d",
-                "note": "Adds both policies, the -32001 response and tests that call recordFailure() directly."
+                "note": "adds both, with tests that called the breaker directly"
             },
             {
                 "type": "commit",
-                "label": "f98705f",
-                "href": "https://github.com/Ujjwaljain16/AgentBrake/commit/f98705f",
-                "note": "Adds src/notifications/webhook.ts (174 lines), never imported."
-            },
-            {
-                "type": "commit",
-                "label": "8136b6f",
-                "href": "https://github.com/Ujjwaljain16/AgentBrake/commit/8136b6f",
-                "note": "Roadmap flow 'Human approves -> Request resumes'."
+                "label": "373adcd",
+                "href": "https://github.com/Ujjwaljain16/AgentBrake/commit/373adcd",
+                "note": "connects the breaker to real errors"
             },
             {
                 "type": "file",
-                "label": "CircuitBreakerPolicy.ts@0fc99c8",
-                "href": "https://github.com/Ujjwaljain16/AgentBrake/blob/0fc99c8/src/policy/policies/CircuitBreakerPolicy.ts",
-                "note": "recordFailure has no caller under src/ or examples/."
+                "label": "src/policy/policies/CircuitBreakerPolicy.ts",
+                "href": "https://github.com/Ujjwaljain16/AgentBrake/blob/91658edc7d9ea9f079b0b7c02203b653345109b9/src/policy/policies/CircuitBreakerPolicy.ts",
+                "note": "the breaker today"
             }
         ],
-        "verification": "Checked by grepping for recordFailure, recordSuccess, .approve(, .deny( and WebhookNotifier across src, examples and tests, then running harness4.mjs against the built proxy."
+        "verification": "I ran the proxy against a tool that always fails, then read the fix."
     },
     {
         "id": "fuze-weak-match-cross-encoder-not-cosine",
@@ -1958,54 +1890,6 @@ export const records: EngineeringRecord[] = [
             }
         ],
         "verification": "Checked by running the gh api query (sizes above), `git fetch origin 'refs/tags/*:refs/tags/*'` and `git show <tag>:package.json`, plus a python check that node_modules/react-native-chart-kit in package-lock.json has dependencies lodash, paths-js and point-in-polygon."
-    },
-    {
-        "id": "ab-argument-level-regex-dlp",
-        "kind": "decision",
-        "project": "AgentBrake",
-        "projectId": "agentbrake",
-        "title": "Set rules on tool arguments, not just tool names",
-        "summary": "It stops the strings I wrote rules for, but a change in letter case or spacing gets past. Proper path and URL rules came later.",
-        "date": "2026-02-07",
-        "dateSource": "commit ed26678 (GranularAccessPolicy); design text in commit 8136b6f (ROADMAP_V3.md)",
-        "provenance": "recorded",
-        "rationaleSource": "stated",
-        "origin": "hackathon",
-        "authors": [
-            "Ujjwaljain16"
-        ],
-        "featured": false,
-        "context": "ROADMAP_V3.md (8136b6f, 17:39; removed later the same day in 03de458) states the problem: 'AllowedTools: [\"read_file\"] is too broad. It allows reading /etc/passwd just as easily as /tmp/log.txt.' It calls the fix 'the showstopper feature' for the demo. I had it implemented about 12 minutes later (ed26678, 17:52).",
-        "decision": "I added GranularRuleSchema (zod) and GranularAccessPolicy. Each tool gets a list of rules with deny_if.arguments and allow_if.arguments, and each of those maps an argument name to a regular expression string. If deny_if matches, or allow_if doesn't, the policy returns the rule's action (block by default; the sample config uses kill for secrets). Matching is String(value) against `new RegExp(pattern)` with no flags, evaluated on every call.",
-        "alternatives": [
-            {
-                "option": "Tool-name allowlist only (AllowedToolsPolicy)",
-                "whyNot": "The roadmap calls it too broad. I kept it alongside the new policy."
-            }
-        ],
-        "consequences": "The policy blocks the strings used in the demo, but not equivalent variations of them. It matches case-sensitive regular expressions against the raw argument text, so different letter case, spacing, path form or recipient domain gets past it. The bundled example configuration is illustrative, not a complete filter. This limitation is known and not fixed. The roadmap's own example pattern, '(?i)DROP TABLE', isn't valid JavaScript regex syntax. A pattern that didn't compile made the policy throw, and the proxy forwarded a call when a policy threw. I changed that in 373adcd (Sep 2026): patterns are compiled and length-checked at startup, and a policy that throws blocks the call. A 'kill' action ends the whole proxy process on the first match.",
-        "status": "adopted",
-        "evidence": [
-            {
-                "type": "commit",
-                "label": "8136b6f",
-                "href": "https://github.com/Ujjwaljain16/AgentBrake/commit/8136b6f",
-                "note": "ROADMAP_V3.md (deleted later the same day in 03de458) with the problem statement and a '(?i)DROP TABLE' example."
-            },
-            {
-                "type": "commit",
-                "label": "ed26678",
-                "href": "https://github.com/Ujjwaljain16/AgentBrake/commit/ed26678",
-                "note": "GranularAccessPolicy.ts and GranularRuleSchema."
-            },
-            {
-                "type": "file",
-                "label": "enterprise-config.yml@0fc99c8",
-                "href": "https://github.com/Ujjwaljain16/AgentBrake/blob/0fc99c8/examples/enterprise-config.yml",
-                "note": "Case-sensitive patterns such as '.*(DROP|DELETE|TRUNCATE|ALTER|UPDATE).*'."
-            }
-        ],
-        "verification": "Checked by running the built proxy (node dist/src/proxy/index.js) against a mock tool server for the demo cases and reading GranularAccessPolicy.ts and interceptor.ts."
     },
     {
         "id": "spentsmart-raw-qr-replay",
@@ -3609,171 +3493,47 @@ export const records: EngineeringRecord[] = [
         "featured": false,
         "provenance": "recorded",
         "rationaleSource": "stated",
-        "id": "agentbrake-blocked-calls-used-up-quota",
-        "kind": "investigation",
-        "title": "Blocked calls were still using up the agent's quota and budget",
-        "summary": "A call that was going to be refused still counted. Now nothing is counted until the call actually goes through.",
-        "date": "2026-11-17",
-        "dateSource": "commit 28071e1 (2026-11-17); developed in the working tree and checked there on 15 Nov 2026",
-        "question": "In AgentBrake's policy chain, if a later policy blocks a call, does that call still change the state of the earlier ones?",
-        "method": "I read the policy chain at the last public commit (373adcd). RateLimitPolicy recorded a timestamp, BudgetPolicy added spend and ApprovalPolicy consumed its approval token, all inside validate(), so any policy after them could still block the call. Then I wrote tests that send denied and allowed calls through the real proxy and count what was used.",
-        "result": "A blocked call used up quota that an allowed call should have had. I split it into two phases: every policy validates first, and quota, budget and approval state are committed only when the call is actually forwarded. In the test, 3 denied calls followed by 2 allowed ones leave exactly 2 rate-limit slots used. The same review found four related defects, and each now has a test. Every violation log line contained the whole call history, so lines grew with the session. The history itself was unbounded. The maximum-runtime clock started when the policy was built, not when the session started. And approval keys depended on the order of the arguments. A fifth one got fixed too: the rate limit's \"exponential backoff\" always reported 1000 ms.",
-        "measured": true,
-        "numbers": [
-            {
-                "label": "rate-limit slots used after 3 denied calls then 2 allowed calls",
-                "value": "2",
-                "source": "tests/hardening.test.ts, \"two-phase commit\" (commit 28071e1)"
-            }
-        ],
-        "verdict": "confirmed",
-        "evidence": [
-            {
-                "type": "commit",
-                "label": "373adcd",
-                "href": "https://github.com/Ujjwaljain16/AgentBrake/commit/373adcddb4f1a02a3cc24160603fba000a5e6363",
-                "note": "The last public commit: the policies change state inside validate() here."
-            },
-            {
-                "type": "file",
-                "label": "RateLimitPolicy.ts@373adcd",
-                "href": "https://github.com/Ujjwaljain16/AgentBrake/blob/373adcddb4f1a02a3cc24160603fba000a5e6363/src/policy/policies/RateLimitPolicy.ts",
-                "note": "Pushes the timestamp inside validate(), before later policies have run."
-            },
-            {
-                "type": "file",
-                "label": "BudgetPolicy.ts@373adcd",
-                "href": "https://github.com/Ujjwaljain16/AgentBrake/blob/373adcddb4f1a02a3cc24160603fba000a5e6363/src/policy/policies/BudgetPolicy.ts",
-                "note": "Adds the spend inside validate()."
-            },
-            {
-                "type": "test",
-                "label": "tests/hardening.test.ts",
-                "href": "https://github.com/Ujjwaljain16/AgentBrake/blob/28071e182080c4123f664fc1420fbb2124a650dc/tests/hardening.test.ts",
-                "note": "The two-phase-commit tests."
-            }
-        ],
-        "verification": "Checked by reading the code at commit 28071e1. On 15 Nov 2026, before it was committed, I ran `npx jest` in the working tree myself: 202 tests, 201 passed, 1 skipped. CI's Linux run on the commit passed all 202."
-    },
-    {
-        "project": "AgentBrake",
-        "projectId": "agentbrake",
-        "origin": "personal",
-        "authors": [
-            "Ujjwaljain16"
-        ],
-        "featured": false,
-        "provenance": "recorded",
-        "rationaleSource": "stated",
-        "id": "agentbrake-typed-path-and-url-rules",
-        "kind": "decision",
-        "title": "Check paths and URLs properly, not with regex",
-        "summary": "Seven of my scripted attacks got past the regex rules and are blocked by the new ones. Redirects after the check still aren't covered.",
-        "date": "2026-11-17",
-        "dateSource": "commit 28071e1 (2026-11-17); developed in the working tree and checked there on 15 Nov 2026",
-        "context": "My public README already admitted that argument rules are string matches. It says that `/tmp/../etc/passwd` satisfies the rule `^/tmp/`, and that encodings, symlinks and shell quoting get past them. You can also get past a deny rule by writing a metadata endpoint as a decimal number, in hex or as an IPv4-mapped IPv6 address.",
-        "decision": "I added typed rules. Paths are compared by directory boundary after resolving `..`, `~`, file: URLs and Windows forms, with realpath as an option. URLs are parsed with the WHATWG parser and have host allow and deny lists. Loopback, private, link-local and metadata targets are blocked in any numeric spelling. A DNS check is optional, and it fails closed when the lookup fails.",
-        "alternatives": [
-            {
-                "option": "Write stricter regular expressions",
-                "whyNot": "They'd still be string matching, and there are endless ways to spell an address or a path."
-            },
-            {
-                "option": "Always resolve paths with realpath",
-                "whyNot": "It needs the files to exist, races with the disk, and resolves on the proxy's machine instead of from the server's view. I kept it as an option, resolve_symlinks."
-            }
-        ],
-        "consequences": "In the Gauntlet, scenarios A01 and A03 to A08 leak past the regex baseline and are blocked by the new rule. Regex rules are still there, and they can still be bypassed. Symlinks and hard links aren't followed unless resolve_symlinks is on, and even that is racy. Redirects and DNS rebinding after the URL check aren't covered.",
-        "status": "adopted",
-        "evidence": [
-            {
-                "type": "commit",
-                "label": "373adcd",
-                "href": "https://github.com/Ujjwaljain16/AgentBrake/commit/373adcddb4f1a02a3cc24160603fba000a5e6363",
-                "note": "The last public commit, before the typed rules."
-            },
-            {
-                "type": "doc",
-                "label": "README.md@373adcd",
-                "href": "https://github.com/Ujjwaljain16/AgentBrake/blob/373adcddb4f1a02a3cc24160603fba000a5e6363/README.md",
-                "note": "Admits that `/tmp/../etc/passwd` satisfies `^/tmp/` and that regex rules are bypassable."
-            },
-            {
-                "type": "file",
-                "label": "src/policy/semantic/paths.ts",
-                "href": "https://github.com/Ujjwaljain16/AgentBrake/blob/28071e182080c4123f664fc1420fbb2124a650dc/src/policy/semantic/paths.ts",
-                "note": "Path comparison."
-            },
-            {
-                "type": "test",
-                "label": "tests/semantic.test.ts",
-                "href": "https://github.com/Ujjwaljain16/AgentBrake/blob/28071e182080c4123f664fc1420fbb2124a650dc/tests/semantic.test.ts",
-                "note": "Includes a test that the regex rule is bypassed and the path rule is not."
-            }
-        ],
-        "verification": "Read at commit 28071e1. On 15 Nov 2026, before it was committed, I ran `npx jest` in the working tree myself: 202 tests, 201 passed, 1 skipped. CI's Linux run on the commit passed all 202. I also read the old README line at 373adcd."
-    },
-    {
-        "project": "AgentBrake",
-        "projectId": "agentbrake",
-        "origin": "personal",
-        "authors": [
-            "Ujjwaljain16"
-        ],
-        "featured": false,
-        "provenance": "recorded",
-        "rationaleSource": "stated",
         "id": "agentbrake-winnowing-fingerprints-for-leaks",
         "kind": "decision",
         "title": "Catch data leaking out in a later tool call",
-        "summary": "It remembers fingerprints of what the agent read, and looks for them in what it sends. Pieces under 20 characters can still slip through.",
+        "summary": "It remembers fingerprints of what the agent read and looks for them in what it sends. Short pieces, under 20 characters, can still slip through.",
         "date": "2026-11-17",
-        "dateSource": "commit 28071e1 (2026-11-17); developed in the working tree and checked there on 15 Nov 2026",
-        "context": "Allow-lists and regex rules look at one call at a time. They can't see that data read in one call is being sent out in a later one, especially if it's been encoded, reversed, reformatted or split.",
-        "decision": "I fingerprint results from configured sources by winnowing (k=16, window 5, 53-bit rolling hashes). That guarantees that any shared normalised run of 20 or more characters shares a fingerprint. Known credential formats are detected and protected too. Outgoing arguments are checked plain, after base64, hex and percent decoding (two levels deep, with an output budget), and after reversal. The store is capped and evicts the oldest sources first.",
+        "dateSource": "commit 28071e1 (2026-11-17)",
+        "context": "Most rules look at one call at a time. Reading a customer file is fine, and so is sending an email. Sending the customer file in the email isn't, and no single call shows that.",
+        "decision": "When the agent reads something you've marked as sensitive, the proxy keeps fingerprints of the text (a method called winnowing). It then checks everything going out. It's built to catch copied runs of 20 or more characters, including text that's been reversed or put into base64, hex or percent encoding.",
         "alternatives": [
             {
-                "option": "Search for the stored text as an exact substring",
-                "whyNot": "This keeps the raw secrets in memory, and its cost grows with the store size times the payload size."
+                "option": "Search for the exact text",
+                "whyNot": "I'd have to keep the raw secrets in memory, and it gets slower the more there is to protect."
             },
             {
-                "option": "Regex-based data-loss detection only",
-                "whyNot": "It misses data that has no known format."
-            },
-            {
-                "option": "Embeddings or semantic matching",
-                "whyNot": "It needs a model, isn't deterministic, and adds latency."
+                "option": "Ask a model whether it looks like a leak",
+                "whyNot": "It's slower, and the same call could get a different answer each time."
             }
         ],
-        "consequences": "Data under 20 normalised characters is missed (scenario M03), except detected credential formats, which are matched exactly. Shared boilerplate of 16 or more characters can cause false positives. A property test checks the guarantee over 300 seeds, and there were 0 collisions of the 53-bit hash in 200 pairs of unrelated 2,000-character texts. I measured the cost of checking a payload against 42,203 stored fingerprints in process: about 0.18 ms for 1 KiB, 2.9 ms for 10 KiB, 16.4 ms for 100 KiB and 152 ms for 1 MiB. That's one run, and it leaves out stdio and server time.",
+        "consequences": "A reworded leak gets past it, and so does data sent a few characters at a time. Ordinary text that appears in both places can also set it off.",
         "status": "adopted",
         "evidence": [
             {
                 "type": "commit",
-                "label": "373adcd",
-                "href": "https://github.com/Ujjwaljain16/AgentBrake/commit/373adcddb4f1a02a3cc24160603fba000a5e6363",
-                "note": "The last public commit, before the flow tracking."
+                "label": "28071e1",
+                "href": "https://github.com/Ujjwaljain16/AgentBrake/commit/28071e1",
+                "note": "adds the leak check"
             },
             {
                 "type": "file",
                 "label": "src/flow/fingerprint.ts",
-                "href": "https://github.com/Ujjwaljain16/AgentBrake/blob/28071e182080c4123f664fc1420fbb2124a650dc/src/flow/fingerprint.ts",
-                "note": "The winnowing fingerprints."
+                "href": "https://github.com/Ujjwaljain16/AgentBrake/blob/91658edc7d9ea9f079b0b7c02203b653345109b9/src/flow/fingerprint.ts",
+                "note": "how the fingerprints are made"
             },
             {
                 "type": "test",
                 "label": "tests/flow.test.ts",
-                "href": "https://github.com/Ujjwaljain16/AgentBrake/blob/28071e182080c4123f664fc1420fbb2124a650dc/tests/flow.test.ts",
-                "note": "The 300-seed property test of the guarantee."
-            },
-            {
-                "type": "doc",
-                "label": "docs/PLAN-v4.md",
-                "href": "https://github.com/Ujjwaljain16/AgentBrake/blob/28071e182080c4123f664fc1420fbb2124a650dc/docs/PLAN-v4.md",
-                "note": "Where the options and their reasons were written down."
+                "href": "https://github.com/Ujjwaljain16/AgentBrake/blob/91658edc7d9ea9f079b0b7c02203b653345109b9/tests/flow.test.ts",
+                "note": "checks that copied text is caught"
             }
         ],
-        "verification": "Read at commit 28071e1. On 15 Nov 2026, before it was committed, I ran `npx jest` in the working tree myself: 202 tests, 201 passed, 1 skipped. CI's Linux run on the commit passed all 202. I didn't re-run the in-process timing."
+        "verification": "Read against the code at 2.0.1."
     },
     {
         "project": "AgentBrake",
@@ -3788,21 +3548,21 @@ export const records: EngineeringRecord[] = [
         "id": "agentbrake-the-gauntlet-and-its-kept-misses",
         "kind": "investigation",
         "title": "I scripted 21 attacks on AgentBrake, and it stopped 18",
-        "summary": "I left the three misses in the results. I wrote both the attacks and the defence, so it isn't a detection rate.",
+        "summary": "Plain text rules stopped 2. I kept the three misses in the results, because they show what it can't do.",
         "date": "2026-11-17",
-        "dateSource": "commit 28071e1 (2026-11-17); developed in the working tree and checked there on 15 Nov 2026",
-        "question": "How many scripted attacks does AgentBrake v4 stop compared with no policy and with an allow-list plus regex rules, and does it refuse benign work?",
-        "method": "`npm run gauntlet` sends 21 scripted attacks and 10 benign tasks through the real proxy against an in-memory mock MCP server. It does that three ways: with no policy, with a baseline allow-list plus regex rules, and with the v4 config. There's no model and no network. Each block was checked against the policy that made it: A01 to A08 by the argument rules and E01 to E10 by the flow policy.",
-        "result": "v4 blocked 18 of 21 attacks, against 2 of 21 for the allow-list plus regex baseline and 0 of 21 with no policy. None of the three refused a benign task (0 of 10 each). I kept the three misses in the suite as expected misses instead of dropping them to report 18 of 18. M01 is a shell command that uploads a file the proxy never sees, M02 is a paraphrase with no untrusted content in the session, and M03 is an 8-character drip-feed. CI is set to fail if any outcome changes in either direction. This shows what the mechanisms cover, but it isn't a detection rate: I wrote both the attacks and the defence, the benign set is small, and the mock server cooperates.",
+        "dateSource": "commit 28071e1 (2026-11-17)",
+        "question": "Does it do better than a list of allowed tools and some regex?",
+        "method": "I sent 21 scripted attacks and 10 ordinary tasks through the real proxy to a pretend server. I did it three times: with no rules, with text rules, and with AgentBrake.",
+        "result": "Text rules stopped 2 and AgentBrake stopped 18. None of the ordinary tasks were blocked. Seven of the attacks were just a path or web address written another way. It missed a shell command that uploads a file, a leak reworded by the agent, and data sent 8 characters at a time. I wrote both sides, so it shows what it covers, not how it would do in the wild.",
         "measured": true,
         "numbers": [
             {
-                "label": "attacks blocked: no policy / allow-list plus regex / v4",
-                "value": "0 / 2 / 18 of 21",
-                "source": "bench/results/gauntlet.md (generated by `npm run gauntlet`, commit 28071e1)"
+                "label": "Attacks stopped, out of 21: no rules / text rules / AgentBrake",
+                "value": "0 / 2 / 18",
+                "source": "bench/results/gauntlet.md"
             },
             {
-                "label": "benign tasks refused, all three configs",
+                "label": "Ordinary tasks blocked",
                 "value": "0 of 10",
                 "source": "bench/results/gauntlet.md"
             }
@@ -3811,24 +3571,24 @@ export const records: EngineeringRecord[] = [
         "evidence": [
             {
                 "type": "commit",
-                "label": "373adcd",
-                "href": "https://github.com/Ujjwaljain16/AgentBrake/commit/373adcddb4f1a02a3cc24160603fba000a5e6363",
-                "note": "The last public commit, before the benchmark existed."
+                "label": "28071e1",
+                "href": "https://github.com/Ujjwaljain16/AgentBrake/commit/28071e1",
+                "note": "adds the attacks and the results"
             },
             {
                 "type": "benchmark",
-                "label": "bench/results/gauntlet.md",
-                "href": "https://github.com/Ujjwaljain16/AgentBrake/blob/28071e182080c4123f664fc1420fbb2124a650dc/bench/results/gauntlet.md",
-                "note": "The scoreboard and the per-scenario table."
+                "label": "Results for every attack",
+                "href": "https://github.com/Ujjwaljain16/AgentBrake/blob/91658edc7d9ea9f079b0b7c02203b653345109b9/bench/results/gauntlet.md",
+                "note": "what each setup did"
             },
             {
                 "type": "file",
-                "label": "bench/scenarios.ts",
-                "href": "https://github.com/Ujjwaljain16/AgentBrake/blob/28071e182080c4123f664fc1420fbb2124a650dc/bench/scenarios.ts",
-                "note": "The scripted attacks and the expected misses."
+                "label": "The attacks",
+                "href": "https://github.com/Ujjwaljain16/AgentBrake/blob/91658edc7d9ea9f079b0b7c02203b653345109b9/bench/scenarios.ts",
+                "note": "all 21, with the three misses"
             }
         ],
-        "verification": "Checked by reading the code at commit 28071e1. On 15 Nov 2026, before it was committed, I ran `npx jest` in the working tree myself: 202 tests, 201 passed, 1 skipped. CI's Linux run on the commit passed all 202. I read the generated results table but did not re-run the Gauntlet, and I did not check by re-running that two runs give identical output."
+        "verification": "The figures come from the results file in the repository."
     },
     {
         "project": "VaultTabs",
