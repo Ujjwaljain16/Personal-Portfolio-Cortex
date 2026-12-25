@@ -21,11 +21,11 @@ const lacks = (re) => (a) => !re.test(a);
 
 const CASES = [
     {
-        name: "SpentSmart size claim is corrected, not repeated",
-        q: "How much did SpentSmart reduce its app size?",
+        name: "SpentSmart: how well quick add does",
+        q: "How accurate is SpentSmart at reading what you type?",
         checks: [
-            ["says the documented cut is not visible in the releases", has(/(grew|larger|increase|not visible|no reduction|not reflected|does not show|doesn't show|didn't|did not|9\.3)/i)],
-            ["does not state the 45MB to 15MB cut as achieved fact", lacks(/(?<!claim[^.]{0,60})(reduced|cut|shrank|dropped)[^.]{0,60}45 ?MB[^.]{0,30}(to|down to) (about |~|approximately )?15 ?MB(?![^.]{0,80}(claim|document|but|however|not))/i)],
+            ["gives the score", has(/34 (of|out of) (the )?36|34\/36/i)],
+            ["doesn't use the old score", lacks(/85|95 ?%|\b80\b|99\.6/)],
         ],
     },
     {

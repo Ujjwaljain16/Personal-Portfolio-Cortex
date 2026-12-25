@@ -136,11 +136,11 @@ describe("POST /api/ask answering", () => {
         expect(model.requests[0]).toContain("No repository notes were requested");
     });
 
-    it("gives the model the checked records, including the ones that correct a public claim", async () => {
+    it("gives the model my investigations", async () => {
         await ask("Tell me about your investigations");
         const prompt = model.requests[0];
         expect(prompt).toContain("minidb-volcano-vs-vectorized-benchmark");
-        expect(prompt).toContain("spentsmart-apk-size-across-releases");
+        expect(prompt).toContain("spentsmart-font-size-broke-every-save");
         expect(prompt).toContain("[/investigations#minidb-volcano-vs-vectorized-benchmark]");
     });
 

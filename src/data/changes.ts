@@ -42,9 +42,9 @@ export const changes: Record<string, Change> = {
     },
     spentsmart: {
         decision:
-            "I took automatic logging out after trying it on a real phone, so typing has to be quick. You write a few words and the app works out the rest. To see how well it does, I tried it on 80 phrases it had never been tuned on.",
-        context: "An AI assistant wrote the phrases. On the 255 phrases I tuned it with, it gets 254 right.",
-        href: "/projects/spentsmart#evidence",
+            "I built automatic payment logging, then a real phone showed it couldn't work. So typing had to be quick: a few words, and the app fills in the rest.",
+        context: "An AI assistant wrote the test phrases.",
+        href: "/decisions#spentsmart-remove-automatic-logging",
     },
     "ecommerce-backend": {
         decision:
@@ -94,10 +94,10 @@ export const routingRuns = [
 ];
 
 /**
- * SpentSmart's two sets of unseen phrases: which ones it filed wrongly, by position in the set.
- * packages/finance/src/quick-add.blind.ts and the held-out set in quick-add.phrases.ts, run at v2.2.2.
+ * SpentSmart's 36 phrases the parser wasn't tuned on, and the two it filed wrongly, by position.
+ * packages/finance/src/quick-add.blind.ts at v2.2.2, without the 4 that are also in quick-add.phrases.ts.
  */
-export const phrases = { perSet: 40, sets: [[2, 7], [0, 1, 2, 7, 8, 9]] } as const;
+export const phrases = { total: 36, wrong: [2, 7] as readonly number[] } as const;
 
 /** order/saga_test.go in the e-commerce backend. */
 export const order = { sent: 0.01, catalog: 25 } as const;

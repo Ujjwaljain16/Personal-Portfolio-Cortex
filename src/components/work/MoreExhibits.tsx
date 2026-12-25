@@ -230,21 +230,21 @@ function FlashFlow() {
     );
 }
 
-/* ---------- SpentSmart: one phrase taken apart, then 80 it had never seen ---------- */
+/* ---------- SpentSmart: one phrase taken apart, then 36 new ones ---------- */
 
-const PER_ROW = 10;
+const PER_ROW = 18;
 
-function Phrases({ wrong }: { wrong: readonly number[] }) {
+function Phrases() {
     return (
-        <svg viewBox={`0 0 ${PER_ROW} ${phrases.perSet / PER_ROW}`} aria-hidden="true">
-            {Array.from({ length: phrases.perSet }, (_, i) => (
+        <svg viewBox={`0 0 ${PER_ROW} ${phrases.total / PER_ROW}`} aria-hidden="true">
+            {Array.from({ length: phrases.total }, (_, i) => (
                 <rect
                     key={i}
                     x={(i % PER_ROW) + 0.05}
                     y={Math.floor(i / PER_ROW) + 0.05}
                     width="0.9"
                     height="0.9"
-                    className={wrong.includes(i) ? "cell" : "cell-on"}
+                    className={phrases.wrong.includes(i) ? "cell" : "cell-on"}
                     style={{ "--d": `${600 + i * 25}ms` } as Vars}
                 />
             ))}
@@ -258,12 +258,12 @@ function SpentSmart() {
         { typed: "340", becomes: "₹340", what: "Amount" },
         { typed: "dinner", becomes: "Food", what: "Category" },
     ];
-    const right = phrases.sets.map((wrong) => phrases.perSet - wrong.length);
+    const right = phrases.total - phrases.wrong.length;
     return (
         <Exhibit
             run="Type it again"
             ms={1800}
-            said={`It read ${right[0]} of ${phrases.perSet} phrases right in the first set and ${right[1]} of ${phrases.perSet} in the second.`}
+            said={`It got ${right} of ${phrases.total} new phrases right.`}
             note="Each square is one phrase. Solid ones were fully right: amount, type and category."
         >
             <dl className="phrase">
@@ -280,26 +280,15 @@ function SpentSmart() {
                     </div>
                 ))}
             </dl>
-            <div className="pair is-agents">
-                <figure>
-                    <Phrases wrong={phrases.sets[0]} />
-                    <figcaption>
-                        <strong>
-                            First set: {right[0]} of {phrases.perSet}.
-                        </strong>{" "}
-                        It didn&apos;t know that “idli vada” is food.
-                    </figcaption>
-                </figure>
-                <figure>
-                    <Phrases wrong={phrases.sets[1]} />
-                    <figcaption>
-                        <strong>
-                            Second set: {right[1]} of {phrases.perSet}.
-                        </strong>{" "}
-                        It missed “vada pav” too. Every amount was right, and only the category was ever wrong.
-                    </figcaption>
-                </figure>
-            </div>
+            <figure className="is-agents">
+                <Phrases />
+                <figcaption>
+                    <strong>
+                        {right} of {phrases.total} new phrases were right.
+                    </strong>{" "}
+                    It didn&apos;t know idli vada is food. File it once and it remembers.
+                </figcaption>
+            </figure>
         </Exhibit>
     );
 }

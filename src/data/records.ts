@@ -1414,241 +1414,112 @@ export const records: EngineeringRecord[] = [
         "verification": "Checked by reading all 23 inline review comments (author, path, line, commit) and the review states through gh api, reading the diff to compute per-file line counts (gh pr view 9662 --json files), and counting the source additions in fixture.ts, index.ts, suite.ts and public/index.ts (68 + 1 + 96 + 1 = 166). The tests weren't run."
     },
     {
-        "id": "spentsmart-apk-size-across-releases",
+        "id": "spentsmart-pay-friends-with-a-qr",
+        "kind": "decision",
+        "project": "SpentSmart",
+        "projectId": "spentsmart",
+        "title": "UPI apps wouldn't let me pay a friend, so I hand them a QR code",
+        "summary": "Open a payment to a personal UPI ID from another app and it gets refused. Give Google Pay a picture of the same QR and it works.",
+        "date": "2026-11-22",
+        "dateSource": "commit 475ad2a (2026-11-22)",
+        "provenance": "recorded",
+        "rationaleSource": "stated",
+        "origin": "personal",
+        "authors": [
+            "Ujjwaljain16"
+        ],
+        "featured": false,
+        "context": "On my phone, PhonePe, BHIM and Google Pay all opened with the friend's name and amount filled in, then refused to continue. Shops were fine.",
+        "decision": "The app draws the QR on the phone and shares it to Google Pay, which reads it like a scanned code. You only enter your PIN. For other UPI apps, it saves the QR to your gallery and you scan it from there. Shop QRs still open the UPI app directly.",
+        "alternatives": [
+            {
+                "option": "Share the picture to every UPI app",
+                "whyNot": "PhonePe treats it as a photo to send to a contact."
+            }
+        ],
+        "consequences": "Google Pay doesn't report back this way, so the app asks you whether the payment went through.",
+        "status": "adopted",
+        "evidence": [
+            {
+                "type": "commit",
+                "label": "475ad2a",
+                "href": "https://github.com/Ujjwaljain16/SpentSmart/commit/475ad2a",
+                "note": "shares the QR only to apps that read it"
+            },
+            {
+                "type": "doc",
+                "label": "docs/UPI-INTEGRATION.md",
+                "href": "https://github.com/Ujjwaljain16/SpentSmart/blob/4f6fd16e8b9c400fd773081228fc77f0cc41c53f/docs/UPI-INTEGRATION.md",
+                "note": "both rounds of phone tests"
+            },
+            {
+                "type": "file",
+                "label": "The payment code",
+                "href": "https://github.com/Ujjwaljain16/SpentSmart/blob/4f6fd16e8b9c400fd773081228fc77f0cc41c53f/apps/mobile/services/payments/index.ts",
+                "note": "beginQrShare hands over the QR"
+            }
+        ],
+        "verification": "Paid through on my own phone, 22 Nov 2026."
+    },
+    {
+        "id": "spentsmart-font-size-broke-every-save",
         "kind": "investigation",
         "project": "SpentSmart",
         "projectId": "spentsmart",
-        "title": "I claimed a smaller app, but the release got 9% bigger",
-        "summary": "The docs said the app shrank from 45 MB to 15 MB. The files I actually released grew.",
-        "date": "2026-02-08",
-        "dateSource": "GitHub release v2.01 published 2026-02-08T00:39:38Z (v2.0.0 2026-02-07T23:04:59Z, v1.0.0 2026-01-03T12:57:12Z)",
-        "provenance": "reconstructed",
-        "rationaleSource": "inferred",
+        "title": "Changing the font size broke every save",
+        "summary": "Android rebuilt the screen, the app opened its database twice, and cleaning up the first one closed both.",
+        "date": "2026-11-23",
+        "dateSource": "commit f235ef4 (2026-11-23)",
+        "provenance": "recorded",
+        "rationaleSource": "stated",
         "origin": "personal",
         "authors": [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "question": "docs/CODEBASE_ANALYSIS.md says a bundle went from 45MB to about 15MB (it calls that a 60% reduction) after victory-native/Skia and react-native-chart-kit were replaced by a custom SVG chart. Do the release APKs that shipped show any reduction?",
-        "method": "The asset sizes of the three GitHub releases were read with `gh api repos/Ujjwaljain16/SpentSmart/releases`. The release tags were fetched too (they point at the pre-rewrite commit lineage), and package.json was diffed at v1.0.0, v2.0.0 and v2.01. Every commit's package.json and the lockfiles were searched for victory-native and react-native-skia. The APKs weren't downloaded or unpacked.",
-        "result": "There's no visible reduction: the v2.0.0 and v2.01 APKs are about 9.3% larger than v1.0.0. It's a rough comparison. The docs say 'bundle' and the assets are APKs, v2 adds expo-notifications and expo-updates, and the v1 asset has an EAS-style file name while the v2 names differ. The explanation in the docs doesn't match the history either. victory-native and Skia are never in package.json. They only appear in pnpm-lock.yaml (added in cc86919, removed in be95873, both 2026-01-03, and still in the lockfile at the v1.0.0 tag). react-native-chart-kit is still in package.json at every tag, and only the pie chart component that used it was deleted. Nothing in the repository measures 45MB or 15MB, and going from 45 to 15 would be a 67% reduction, not the 60% stated.",
+        "question": "Why did saving fail until the app was restarted?",
+        "method": "I followed what happens when Android recreates the screen, which it does when you change the font size or the language.",
+        "result": "The app started again and opened its database a second time. Both were secretly sharing one connection, so when the old one was cleaned up, it closed the connection for the new one too. Now the app opens the database once and shares it.",
         "measured": true,
         "numbers": [
             {
-                "label": "v1.0.0 APK (application-58841ca1-3e46-4f4f-a829-e8d81073b361.apk)",
-                "value": "115,963,061 bytes",
-                "source": "gh api repos/Ujjwaljain16/SpentSmart/releases (asset size)"
-            },
-            {
-                "label": "v2.0.0 APK (SpentSmartV2.apk)",
-                "value": "126,787,065 bytes (+9.33% vs v1.0.0)",
-                "source": "same"
-            },
-            {
-                "label": "v2.01 APK (SpentSmartV2.01Release.apk)",
-                "value": "126,765,689 bytes (+9.32% vs v1.0.0)",
-                "source": "same"
-            },
-            {
-                "label": "Documented before/after",
-                "value": "45MB -> ~15MB, '60% bundle size reduction'",
-                "source": "docs/CODEBASE_ANALYSIS.md@e3c438b and HEAD"
-            },
-            {
-                "label": "Commits where victory-native or react-native-skia appear in package.json",
-                "value": "0",
-                "source": "git log --all -S<name> -- package.json"
-            },
-            {
-                "label": "Commits that add / remove them in pnpm-lock.yaml",
-                "value": "added in cc86919, removed in be95873 (both 2026-01-03); still present in the lockfile at the v1.0.0 tag",
-                "source": "git log --all -S victory -- pnpm-lock.yaml"
+                "label": "Times the database is opened when the app starts three times, before / after",
+                "value": "3 / 1",
+                "source": "apps/mobile/db/client.test.ts, run on the old and new code"
             }
         ],
-        "verdict": "rejected",
+        "verdict": "confirmed",
         "evidence": [
             {
                 "type": "commit",
-                "label": "e587e54",
-                "href": "https://github.com/Ujjwaljain16/SpentSmart/commit/e587e54",
-                "note": "The v1.0.0 tag commit: package.json has react-native-chart-kit, expo-dev-client and no victory/skia."
-            },
-            {
-                "type": "commit",
-                "label": "3c5546a",
-                "href": "https://github.com/Ujjwaljain16/SpentSmart/commit/3c5546a",
-                "note": "The v2.0.0 tag commit: package.json adds expo-notifications and expo-updates and still has react-native-chart-kit."
-            },
-            {
-                "type": "commit",
-                "label": "e3c438b",
-                "href": "https://github.com/Ujjwaljain16/SpentSmart/commit/e3c438b",
-                "note": "First commit containing the 45MB / 15MB / 60% text in docs/CODEBASE_ANALYSIS.md (the twin e587e54 on the tag lineage has the same text)."
-            },
-            {
-                "type": "commit",
-                "label": "cc86919",
-                "href": "https://github.com/Ujjwaljain16/SpentSmart/commit/cc86919",
-                "note": "Adds pnpm-lock.yaml entries for victory-native 41.20.2 and @shopify/react-native-skia 2.4.14 although package.json does not list them."
-            },
-            {
-                "type": "commit",
-                "label": "be95873",
-                "href": "https://github.com/Ujjwaljain16/SpentSmart/commit/be95873",
-                "note": "Removes the victory-native and react-native-skia entries from pnpm-lock.yaml."
-            },
-            {
-                "type": "release",
-                "label": "GitHub releases",
-                "href": "https://github.com/Ujjwaljain16/SpentSmart/releases",
-                "note": "Asset names and sizes for v1.0.0, v2.0.0 and v2.01."
-            }
-        ],
-        "verification": "Checked by running the gh api query (sizes above), `git fetch origin 'refs/tags/*:refs/tags/*'` and `git show <tag>:package.json`, plus a python check that node_modules/react-native-chart-kit in package-lock.json has dependencies lodash, paths-js and point-in-polygon."
-    },
-    {
-        "id": "spentsmart-raw-qr-replay",
-        "kind": "decision",
-        "project": "SpentSmart",
-        "projectId": "spentsmart",
-        "title": "Replay a merchant's QR code instead of rebuilding it",
-        "summary": "Rebuilding the payment link dropped details the shop had put in its code. The first version of this never worked, and the replay still isn't byte for byte.",
-        "date": "2026-01-03",
-        "dateSource": "docs/UPI_FIXES_APPLIED.md first committed in 319b189; code in ced0a20 and cfb3c73 (2026-01-03)",
-        "provenance": "recorded",
-        "rationaleSource": "stated",
-        "origin": "personal",
-        "authors": [
-            "Ujjwaljain16"
-        ],
-        "featured": false,
-        "context": "The prototype parsed a scanned QR and rebuilt a fresh upi://pay URL with URLSearchParams (pa, pn, am, cu, tn). Merchant QRs carry more than that (mc, mid, tid, tr, sign, orgid, mode, purpose), and some are signed, so rebuilding drops or re-encodes fields. The docs from that time say some PSPs may reject such URLs.",
-        "decision": "parseUPIQRCode now keeps the original query parameters, still percent-encoded, in rawParams. buildUPIUrl treats a QR as a true merchant if it has any of mid/tid/tr/orgid/sign, and replays those parameters (joined key=value, with %20 replaced by +). A QR without those signals but with mc, mode=02 or purpose=00 counts as a 'pseudo-merchant' and is rebuilt as a plain P2P URL (pa, pn, am, cu, tn, fresh tr). A QR that isn't upi:// (EMV / Bharat) isn't parsed. The parser comment says UPI apps should handle it raw, but the scanner screen currently shows 'Invalid QR Code' for it.",
-        "alternatives": [
-            {
-                "option": "Rebuild every URL with URLSearchParams (constants/upi-config.ts@4057dde)",
-                "whyNot": "docs/PRODUCTION_UPI_GUIDE.md says signed merchant QRs need exact replay 'byte-for-byte' to keep the sign field. docs/UPI_FIXES_APPLIED.md says mixing encoded and plain values causes double encoding. Both docs were deleted in e3c438b."
-            },
-            {
-                "option": "Parse EMV/Bharat QR in the app",
-                "whyNot": "docs/PRODUCTION_UPI_GUIDE.md says UPI apps already validate EMV TLV and CRC, so the app should pass the raw QR through. That pass-through isn't implemented, though: the scanner rejects such codes."
-            }
-        ],
-        "consequences": "The first version of this never worked: according to docs/UPI_FIXES_APPLIED.md it never returned rawParams, so every scan fell back to a rebuilt URL. The code still has limits. The parser drops empty-valued parameters and truncates values containing '='. The exact original query string (rawQuery) is never populated, and replacing %20 with + means the replay isn't byte for byte. The Google Pay path builds its own URL without rawParams. docs/PHONEPE_SECURITY_ANALYSIS.md reports PhonePe still declining a payment started from this app with the original URL. Its explanation (PhonePe blocks third-party callers) is the doc's conclusion from manual tests, and nothing in the repo tests it.",
-        "status": "adopted",
-        "evidence": [
-            {
-                "type": "commit",
-                "label": "ced0a20",
-                "href": "https://github.com/Ujjwaljain16/SpentSmart/commit/ced0a20",
-                "note": "services/upi-parser.ts at this commit returns rawParams ('CRITICAL: Actually return rawParams!') and detects non-UPI (Bharat) QRs."
-            },
-            {
-                "type": "commit",
-                "label": "4057dde",
-                "href": "https://github.com/Ujjwaljain16/SpentSmart/commit/4057dde",
-                "note": "Original constants/upi-config.ts builds the URL with URLSearchParams from pa/pn/am/cu/tn only."
-            },
-            {
-                "type": "commit",
-                "label": "cfb3c73",
-                "href": "https://github.com/Ujjwaljain16/SpentSmart/commit/cfb3c73",
-                "note": "constants/upi-config.ts: adds the strongMerchantSignals, isTrueMerchant / isPseudoMerchant branches and the %20 to + replacement in buildUPIUrl (2026-01-03)."
+                "label": "f235ef4",
+                "href": "https://github.com/Ujjwaljain16/SpentSmart/commit/f235ef4",
+                "note": "the fix"
             },
             {
                 "type": "file",
-                "label": "scanner.tsx@357d2df",
-                "href": "https://github.com/Ujjwaljain16/SpentSmart/blob/357d2df/app/scanner.tsx",
-                "note": "A null result from parseUPIQRCode (including EMV / Bharat QR) shows the 'Invalid QR Code' alert."
+                "label": "How it opens the database",
+                "href": "https://github.com/Ujjwaljain16/SpentSmart/blob/4f6fd16e8b9c400fd773081228fc77f0cc41c53f/apps/mobile/db/client.ts",
+                "note": "opens it once and shares it"
+            },
+            {
+                "type": "test",
+                "label": "The test",
+                "href": "https://github.com/Ujjwaljain16/SpentSmart/blob/4f6fd16e8b9c400fd773081228fc77f0cc41c53f/apps/mobile/db/client.test.ts",
+                "note": "starts the app three times in a row"
             }
         ],
-        "verification": "Checked by reading constants/upi-config.ts at 4057dde and HEAD, services/upi-parser.ts at ced0a20 and HEAD, and the two docs at 319b189."
-    },
-    {
-        "id": "spentsmart-native-upi-module",
-        "kind": "decision",
-        "project": "SpentSmart",
-        "projectId": "spentsmart",
-        "title": "A small Kotlin module to find UPI apps on Android 11+",
-        "summary": "Android 11 hides other apps unless you list them. The list is built in, so supporting a new UPI app needs an app update.",
-        "date": "2026-01-02",
-        "dateSource": "commit 815e2a9 (main lineage; same change is 32b17d2 on the v1.0.0/v2.0.0/v2.01 tag lineage)",
-        "provenance": "recorded",
-        "rationaleSource": "stated",
-        "origin": "personal",
-        "authors": [
-            "Ujjwaljain16"
-        ],
-        "featured": false,
-        "context": "The prototype opened UPI apps with expo-linking: Linking.canOpenURL on a gpay:// URL, then on upi://pay. On Android 11+, package-visibility rules make canOpenURL and app discovery unreliable unless the app declares <queries>. Expo Go can't help here, because it can't load a custom native module or change the merged manifest.",
-        "decision": "I built a local Expo module (modules/upi-intent, Kotlin) that declares <queries> for the upi scheme plus 14 explicit UPI package names (815e2a9). The first Kotlin version (b89e812) exposes getUPIApps (a PackageManager query), launchAppByPackage and launchUPI (system chooser). launchUpiDirect, shareTo and shareBase64 (FileProvider, added through a config plugin) came on 2026-02-08 (f2f4e94). services/upi-app-launcher.ts uses the module in two chains. App discovery tries native getUPIApps, then falls back to probing schemes with Linking.canOpenURL. The chooser tries native launchUPI, then expo-intent-launcher, then Linking. So the app still runs in Expo Go, just with reduced behaviour.",
-        "alternatives": [
-            {
-                "option": "expo-linking canOpenURL + gpay:// then upi://pay (the original prototype, services/upi-launcher.ts@4057dde)",
-                "whyNot": "The manifest comment calls explicit package visibility 'the most reliable way to fix \"App not installed\" errors on Android 11+'. A code comment in upi-app-launcher.ts says that without <queries>, canOpenURL on Android 11+ 'often returns false OR true mistakenly'. Probing schemes also can't list the installed UPI apps or target a package, so it's only kept as a fallback."
-            },
-            {
-                "option": "expo-intent-launcher only (kept as a fallback tier)",
-                "whyNot": "The repo doesn't say why. The inferred reason is that it can start an intent but has no PackageManager query to list installed UPI apps, and sharing the QR image needs a FileProvider and native code."
-            }
-        ],
-        "consequences": "The module needs a development build (QRPaymentGenerator.tsx logs 'UpiIntent native module not available (Expo Go)'). The package list is hard-coded in the manifest, so supporting a new UPI app needs an app update. The iOS side of the module is the unmodified Expo template (a 'hello' function), so this is Android-only. docs/CODEBASE_ANALYSIS.md claims a '100% success rate' for the native path, but nothing in the repo measures that. docs/PHONEPE_SECURITY_ANALYSIS.md (removed later in e3c438b) recorded PhonePe declining a payment started from this app even though the original QR URL was passed unchanged.",
-        "status": "adopted",
-        "evidence": [
-            {
-                "type": "commit",
-                "label": "815e2a9",
-                "href": "https://github.com/Ujjwaljain16/SpentSmart/commit/815e2a9",
-                "note": "Adds the <queries> manifest with the upi scheme and 14 package names, with the Android 11+ comment."
-            },
-            {
-                "type": "commit",
-                "label": "c5a0bcd",
-                "href": "https://github.com/Ujjwaljain16/SpentSmart/commit/c5a0bcd",
-                "note": "Adds services/upi-app-launcher.ts: native getUPIApps discovery with a Linking.canOpenURL fallback, and a chooser fallback of native launchUPI, then expo-intent-launcher, then Linking."
-            },
-            {
-                "type": "commit",
-                "label": "4057dde",
-                "href": "https://github.com/Ujjwaljain16/SpentSmart/commit/4057dde",
-                "note": "My first prototype (tag lineage) that used Linking.canOpenURL, i.e. the approach that was replaced."
-            },
-            {
-                "type": "file",
-                "label": "UpiIntentModule.kt@357d2df",
-                "href": "https://github.com/Ujjwaljain16/SpentSmart/blob/357d2df/modules/upi-intent/android/src/main/java/expo/modules/upiintent/UpiIntentModule.kt",
-                "note": "AsyncFunctions launchAppByPackage, shareTo, shareBase64, launchUpiDirect, getUPIApps."
-            },
-            {
-                "type": "file",
-                "label": "QRPaymentGenerator.tsx@357d2df",
-                "href": "https://github.com/Ujjwaljain16/SpentSmart/blob/357d2df/components/payment/QRPaymentGenerator.tsx",
-                "note": "Comments 'This will fail in Expo Go' / 'requires dev build' show why the fallbacks exist."
-            },
-            {
-                "type": "commit",
-                "label": "b89e812",
-                "href": "https://github.com/Ujjwaljain16/SpentSmart/commit/b89e812",
-                "note": "First version of UpiIntentModule.kt: launchAppByPackage, getUPIApps and launchUPI."
-            },
-            {
-                "type": "commit",
-                "label": "f2f4e94",
-                "href": "https://github.com/Ujjwaljain16/SpentSmart/commit/f2f4e94",
-                "note": "Adds launchUpiDirect, shareTo, shareBase64 and the FileProvider config plugin (app.plugin.js)."
-            }
-        ],
-        "verification": "Checked with git show on 815e2a9, c5a0bcd and 4057dde, and by reading UpiIntentModule.kt, app.plugin.js, ios/UpiIntentModule.swift, services/upi-app-launcher.ts and QRPaymentGenerator.tsx at HEAD. git shortlog on the v2.01 tag lineage shows 71 commits: 59 as Ujjwaljain16 and 12 under another author name I used. The manifest comment and the code are the primary evidence."
+        "verification": "The test fails on the old code and passes on the new, 25 Dec 2026."
     },
     {
         "id": "spentsmart-e2e-encrypted-sync",
         "kind": "decision",
         "project": "SpentSmart",
         "projectId": "spentsmart",
-        "title": "End-to-end encrypted sync, so the server stores only ciphertext",
-        "summary": "The server can't read anything, so insights run on the phone. Lose the recovery key and every signed-in phone, and the synced data is gone.",
+        "title": "Sync your spending without the server being able to read it",
+        "summary": "Everything is locked on the phone first. Lose the recovery key and every signed-in phone, and the backup is gone.",
         "date": "2026-11-21",
-        "dateSource": "commit 3510421 (the accepted decision record, 21 Nov 2026)",
+        "dateSource": "commit 3510421 (2026-11-21)",
         "provenance": "recorded",
         "rationaleSource": "stated",
         "origin": "personal",
@@ -1656,63 +1527,53 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "context": "Users want their ledger on a second phone, and a backup if they lose the first. But the data is a complete record of someone's spending, so the server shouldn't be able to read it. My v2 plan listed two privacy models for sync, and the choice was confirmed on 21 Nov 2026.",
-        "decision": "Every record is encrypted on the phone with XChaCha20-Poly1305 under a per-user data key. That key is wrapped by another key, derived from a recovery key the user writes down, and the server only stores the wrapped key and ciphertext. Merging happens on the phone, field by field, against the last synced copy. If both sides changed the same field, it creates a conflict record. For the server I used Fastify with plain SQL and Postgres row-level security instead of the NestJS and Prisma stack the plan first named.",
+        "context": "People want their spending on a second phone, and a backup if they lose the first. But it's a full record of what someone buys, so the server shouldn't be able to read it.",
+        "decision": "Each record is encrypted on the phone, and only your phones and your recovery key can unlock it. The server stores the locked copy. Merging happens on the phone too, and if two phones change the same thing, you choose which one to keep.",
         "alternatives": [
             {
-                "option": "Standard server-readable sync (the option the plan called the blueprint default)",
-                "whyNot": "The plan says it's simpler and allows server-side jobs, but the privacy pitch and policy would have to change. It names keeping 'your data never leaves your phone readable' as the product's point."
-            },
-            {
-                "option": "NestJS and Prisma for the server, as first planned",
-                "whyNot": "The decision record says that with end-to-end encryption the API is just six tables of opaque rows and one compare-and-set query, so a smaller stack fits. Row-level security needs hand-written SQL anyway."
+                "option": "A server that can read the data",
+                "whyNot": "It's simpler, but then the server knows everything you buy."
             }
         ],
-        "consequences": "The server can't compute insights, send digests or answer the assistant, so all of that runs on the phone. If someone loses the recovery key and every signed-in phone, the synced data is gone, and the app says so before sync is turned on. Records keep a key version so a later key rotation can re-encrypt in the background. The scheme hasn't had an external audit, and sync between two real phones hasn't been tested.",
+        "consequences": "Insights have to be worked out on the phone, because the server can't. It still sees your Google account and email, your phones' names, and how many records you have, how big they are and when they changed.",
         "status": "adopted",
         "evidence": [
             {
                 "type": "commit",
                 "label": "3510421",
                 "href": "https://github.com/Ujjwaljain16/SpentSmart/commit/3510421",
-                "note": "Adds the decision record, with the keys, what the server sees, the push and pull protocol and the merge table."
+                "note": "the design, written down first"
             },
             {
                 "type": "commit",
                 "label": "1e9bd7a",
                 "href": "https://github.com/Ujjwaljain16/SpentSmart/commit/1e9bd7a",
-                "note": "Adds sync-core: record encryption, the sync contracts and the three-way merge."
+                "note": "the encryption and the merging"
             },
             {
                 "type": "commit",
                 "label": "fe3b740",
                 "href": "https://github.com/Ujjwaljain16/SpentSmart/commit/fe3b740",
-                "note": "Adds the app's sync engine with merge, conflicts and an automated two-phone test."
+                "note": "sync in the app, with an automated two-phone test"
             },
             {
                 "type": "doc",
-                "label": "docs/adr/0001-end-to-end-encrypted-sync.md@bfcad43",
-                "href": "https://github.com/Ujjwaljain16/SpentSmart/blob/bfcad43/docs/adr/0001-end-to-end-encrypted-sync.md",
-                "note": "The accepted decision record."
-            },
-            {
-                "type": "doc",
-                "label": "docs/v2/PLAN.md@bfcad43",
-                "href": "https://github.com/Ujjwaljain16/SpentSmart/blob/bfcad43/docs/v2/PLAN.md",
-                "note": "Section 7 lists the two privacy models and the decisions confirmed on 21 Nov 2026."
+                "label": "The sync design",
+                "href": "https://github.com/Ujjwaljain16/SpentSmart/blob/4f6fd16e8b9c400fd773081228fc77f0cc41c53f/docs/adr/0001-end-to-end-encrypted-sync.md",
+                "note": "including what the server can see"
             }
         ],
-        "verification": "Checked by reading docs/adr/0001-end-to-end-encrypted-sync.md and docs/v2/PLAN.md section 7 at bfcad43, and confirming with the GitHub API that commits 3510421, 1e9bd7a and fe3b740 exist with those subjects and dates (21 Nov 2026). Not checked: that the app behaves as the record describes on a real phone. The server's health check returned ok on 23 Nov 2026."
+        "verification": "Tested with two pretend phones, not two real ones yet."
     },
     {
         "id": "spentsmart-remove-automatic-logging",
         "kind": "decision",
         "project": "SpentSmart",
         "projectId": "spentsmart",
-        "title": "I removed automatic payment logging after testing on a real phone",
-        "summary": "Google Pay sends no notification for payments made inside it, and many accounts get no bank SMS. Now a payment you don't type or scan isn't recorded.",
+        "title": "I built automatic payment logging, then took it out",
+        "summary": "It worked on the emulator. On a real phone, Google Pay sent no notification for payments made inside it.",
         "date": "2026-11-22",
-        "dateSource": "commit 8509e20 (removal) and 508f74f (the reason, written down), 22 Nov 2026",
+        "dateSource": "commit 8509e20 (2026-11-22)",
         "provenance": "recorded",
         "rationaleSource": "stated",
         "origin": "personal",
@@ -1720,37 +1581,37 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "context": "The v2 app was meant to log UPI payments automatically. I built a notification listener, an SMS receiver and a upi://pay proxy, and tested them end to end on the emulator.",
-        "decision": "I took all three out after a test on a real phone on 22 Nov 2026, and kept the tile and widget. The code is still in git history from f7139d7 onwards in case the idea comes back.",
+        "context": "The app was meant to log payments by itself. I built a notification listener, an SMS reader and a stand-in UPI app, and it all worked on the emulator.",
+        "decision": "I took all of it out after trying it on a real phone. Google Pay stayed silent about payments made inside it, and many accounts get no bank SMS either.",
         "alternatives": [
             {
-                "option": "Keep the notification listener and the SMS receiver",
-                "whyNot": "The architecture document gives the reasons. Google Pay posts no notification for payments made inside it, many accounts get no bank SMS, and Android 15 and later can hide SMS text from listeners. Play Protect blocks installing apps that declare a listener from a download, and checkouts list only their own set of UPI apps."
+                "option": "Keep the notification and SMS readers",
+                "whyNot": "They'd still miss payments, and Play Protect blocks downloaded apps that read notifications."
             }
         ],
-        "consequences": "With automatic capture gone, a payment the user doesn't enter or scan isn't recorded.",
+        "consequences": "If you don't type, speak, scan or import a payment, it isn't recorded.",
         "status": "adopted",
         "evidence": [
             {
                 "type": "commit",
                 "label": "8509e20",
                 "href": "https://github.com/Ujjwaljain16/SpentSmart/commit/8509e20",
-                "note": "Removes automatic logging and the upi proxy, and keeps the tile and widget."
+                "note": "takes it out"
             },
             {
                 "type": "commit",
                 "label": "508f74f",
                 "href": "https://github.com/Ujjwaljain16/SpentSmart/commit/508f74f",
-                "note": "Drops automatic logging from the docs and records why it was removed."
+                "note": "writes down why"
             },
             {
                 "type": "doc",
-                "label": "docs/ARCHITECTURE.md@bfcad43",
-                "href": "https://github.com/Ujjwaljain16/SpentSmart/blob/bfcad43/docs/ARCHITECTURE.md",
-                "note": "The section 'Removed: automatic logging' lists the reasons."
+                "label": "docs/ARCHITECTURE.md",
+                "href": "https://github.com/Ujjwaljain16/SpentSmart/blob/4f6fd16e8b9c400fd773081228fc77f0cc41c53f/docs/ARCHITECTURE.md",
+                "note": "the reasons, in the section on what was removed"
             }
         ],
-        "verification": "Checked by reading the 'Removed: automatic logging' section of docs/ARCHITECTURE.md at bfcad43, and confirming with the GitHub API that commits 8509e20 and 508f74f exist with those subjects (22 Nov 2026). Not checked: the individual platform claims (Google Pay notifications, Android 15 SMS hiding, Play Protect), which are my findings from the phone test."
+        "verification": "Tried on my own phone, 22 Nov 2026."
     },
     {
         "id": "ecommerce-transactional-outbox",

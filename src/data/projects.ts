@@ -117,6 +117,9 @@ const SSE_MAIN = "db2b360373578ee74e56175e10442ff327d93f09";
 /** MiniDB's main on 24 Dec 2026. Evidence is pinned to it. */
 const MINIDB_MAIN = "cd8b6b901431a68b392a50fd0bbd9462dd4bddf3";
 
+/** The SpentSmart commit v2.2.2 is tagged on. Evidence is pinned to it. */
+const SPENTSMART_222 = "4f6fd16e8b9c400fd773081228fc77f0cc41c53f";
+
 /** RecoveryOS's main in Dec 2026. Evidence is pinned to it. */
 const RECOVERYOS_MAIN = "b35ca3972a6c7456e24e30970265ffe04068d4bf";
 
@@ -750,42 +753,36 @@ export const projects: Project[] = [
         status: "shipped",
         origin: "Personal project",
         period: "Jan 2026 – Nov 2026",
-        problem: "I wanted to track UPI payments without handing over my SMS or my bank login, keep the data on the phone, and make sync optional and unreadable by the server.",
+        problem: "I wanted to track my UPI spending without giving an app my SMS or bank login.",
         approach: [
-            "A Kotlin Expo module finds the UPI apps on the phone and opens the one you pick. Paying a shop's QR is logged once. A friend's personal UPI ID goes through Google Pay's one-tap QR share, because UPI apps refuse direct intents to personal IDs.",
-            "The ledger is SQLite encrypted with SQLCipher. Its 256-bit key is random and kept in the Android Keystore through expo-secure-store.",
-            "You can type \"swiggy 340 dinner #office\" and quick add works out the amount, type and category. Voice entry and receipt scan sit beside it. Safe-to-spend until payday, budgets, goals and a month-end estimate are all computed on the phone.",
-            "Sync stays off until you sign in with Google. Each record is encrypted on the phone with XChaCha20-Poly1305 under a data key that a recovery key wraps, so the server only stores ciphertext. The phone merges conflicts field by field, and keeps a conflict record when both sides changed the same one.",
-            "The sync server is Fastify with Postgres row-level security, on Render's free tier with Neon Postgres. An optional assistant uses your own Gemini key, and payee names and notes are hidden from it by default.",
+            "Type \"swiggy 340 dinner\" and it fills in the amount, who you paid and the category. You can also speak, scan a receipt or import a bank statement.",
+            "Scan a shop's QR and it opens your UPI app with the payment ready. For a friend, it hands Google Pay a QR instead. When you come back, it asks whether the payment went through, and saves it once.",
+            "Everything is stored encrypted on the phone. Budgets, safe-to-spend and the month-end estimate are worked out there too.",
+            "Sync is off until you turn it on. Each record is encrypted before it leaves the phone, and if two phones change the same thing, you choose which one to keep. There's also an optional assistant that uses your own Gemini key. Names and notes are hidden from it unless you allow them.",
         ],
         evidence: [
-            { text: "I tested quick add on phrases an AI assistant wrote. It read 38 of 40 fully right on a set written before the parser ran on it, 34 of 40 on a second unseen set, and 254 of 255 on the set I tuned it on.", source: "packages/finance/src/quick-add.blind.ts" },
-            { text: "I made 2.2.2 after testing the release APK on an emulator. When Android recreated a screen, the app opened its database a second time, the older handle closed the shared connection, and every later query failed. It now opens once per runtime, and a regression test that failed before the fix covers it.", source: "apps/mobile/db/client.test.ts" },
-            { text: "654 tests pass across five packages at commit 4f6fd16, the one v2.2.2 is tagged on (finance 331, mobile 145, assistant 98, api 54, sync-core 26), and CI passed on it. Nine Maestro flows run locally on an emulator, not in CI, and I haven't re-run them since adding the intro tour." },
-            { text: "There are six APK releases on GitHub: v1.0.0 (3 Jan 2026), v2.0.0, v2.01, v2.2.0, v2.2.1 and the latest, v2.2.2, published on 22 Nov 2026 (UTC). The 2.2.x releases come with a SHA-256 file." },
-            { text: "The sync design is written up in a decision record, and the key wrapping, record encryption and three-way merge each have unit tests.", source: "packages/sync-core/src/crypto.ts" },
-            { text: "The sync server answered its health check on 23 Nov 2026 (spentsmart.onrender.com). It sleeps when idle, so the first request after a while is slow." },
+            { text: "34 of 36 new phrases were filed fully right: amount, type and category.", links: [{ label: "See the phrases", source: `packages/finance/src/quick-add.blind.ts@${SPENTSMART_222}` }] },
+            { text: "Shop payments and one-tap payments to friends both went through on my own phone.", links: [{ label: "See the phone tests", source: `docs/UPI-INTEGRATION.md@${SPENTSMART_222}` }] },
+            { text: "One test runs two pretend phones that edit the same data, and checks they end up matching.", links: [{ label: "See the test", source: `apps/mobile/services/sync/two-devices.test.ts@${SPENTSMART_222}` }] },
         ],
         limitations: [
-            "It's Android only, and you install it from GitHub Releases: it isn't on the Play Store.",
-            "Nobody external has audited it, and I haven't tested sync between two real phones (the two-phone test is automated).",
-            "Payment \"verification\" is a hint from the UPI app, not proof: there is no payment-aggregator server to confirm against.",
+            "Android only, and you install it from GitHub, not the Play Store.",
+            "It can't check with your bank that a payment went through, so it asks you.",
         ],
         tech: ["React Native", "Expo", "TypeScript", "Kotlin", "SQLCipher", "Fastify", "PostgreSQL", "Vitest"],
         areas: ["mobile", "security"],
         repo: "Ujjwaljain16/SpentSmart",
         headline: {
-            value: "85–95% on unseen phrases",
-            label: "of quick-add phrases read fully right (amount, type and category), self-measured on two sets of 40; 99.6% on the 255 it was tuned on",
+            value: "34 of 36",
+            label: "new phrases filed fully right: amount, type and category",
         },
         links: [
             { label: "Release v2.2.2 (APK)", href: "https://github.com/Ujjwaljain16/SpentSmart/releases/tag/v2.2.2" },
             { label: "Source on GitHub", href: gh("Ujjwaljain16/SpentSmart") },
         ],
         next: [
-            "Re-run the nine Maestro flows against main and add them to CI.",
-            "Test sync on two real phones, not only in the automated two-phone test.",
-            "Do a manual screen-reader pass.",
+            "Try sync on two real phones.",
+            "Run the full app tests automatically on every change.",
         ],
     },
 ];

@@ -57,9 +57,7 @@ describe("the data behind the drawings", () => {
     });
 
     it("SpentSmart: matches the scores it reports", () => {
-        const [first, second] = phrases.sets.map((wrong) => phrases.perSet - wrong.length);
-        expect(proof("spentsmart")).toContain(`${first} of ${phrases.perSet} fully right`);
-        expect(proof("spentsmart")).toContain(`${second} of ${phrases.perSet} on a second unseen set`);
+        expect(proof("spentsmart")).toContain(`${phrases.total - phrases.wrong.length} of ${phrases.total} new phrases`);
     });
 
     it("E-commerce: uses the prices in the test it describes", () => {

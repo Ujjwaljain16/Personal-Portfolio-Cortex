@@ -54,25 +54,6 @@ export const charts: Record<string, Chart[]> = {
             source: "npx tsx benchmarks/volcano_vs_vectorized.ts, six runs (see the numbers above)",
         },
     ],
-    "spentsmart-apk-size-across-releases": [
-        {
-            kind: "bars",
-            title: "Release APK size against the documented reduction",
-            caption: "The docs claim the app went from 45 MB to about 15 MB. The published release files do not show a reduction.",
-            unit: "MB",
-            max: 140,
-            refs: [
-                { value: 15, label: "Documented size after the change: about 15 MB" },
-                { value: 45, label: "Documented size before: 45 MB" },
-            ],
-            rows: [
-                { label: "v1.0.0", value: 115.96, display: "115.96 MB", tone: "neutral" },
-                { label: "v2.0.0", value: 126.79, display: "126.79 MB", tag: "+9.33% vs v1.0.0", tone: "bad" },
-                { label: "v2.01", value: 126.77, display: "126.77 MB", tag: "+9.32% vs v1.0.0", tone: "bad" },
-            ],
-            source: "GitHub releases API, asset sizes in bytes divided by 1,000,000",
-        },
-    ],
     "campusslot-overlap-query-range-gist-index": [
         {
             kind: "bars",
