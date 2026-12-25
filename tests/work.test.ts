@@ -21,8 +21,8 @@ describe("measurements drawn on the site", () => {
         }
     });
 
-    it("agree with the project's own headline", () => {
-        for (const m of measurements) {
+    it("agree with the project's own headline, where they lead its page", () => {
+        for (const m of measurements.filter((x) => !x.homeOnly)) {
             const { headline } = getProject(m.projectId)!;
             const text = `${headline!.value} ${headline!.label}`;
             expect(text, m.projectId).toContain(digits(m.beforeText) === "3026" ? "3,026" : m.beforeText.replace(/ ms$/, ""));
@@ -69,7 +69,7 @@ describe("the project archive", () => {
     });
 
     it("repeats the measured numbers exactly", () => {
-        for (const m of measurements) {
+        for (const m of measurements.filter((x) => !x.homeOnly)) {
             const [value] = archive[m.projectId].result!;
             expect(value, m.projectId).toContain(m.beforeText.replace(/ ms$/, ""));
             expect(value, m.projectId).toContain(m.afterText);
@@ -84,7 +84,7 @@ describe("percentages", () => {
             fuze: "45% lower search latency",
             campussync: "99.98% less lookup time",
             campusslot: "95% fewer failed requests",
-            firebreak: "90% fewer tokens for the same score",
+            firebreak: "90% fewer tokens",
             warrant: "95% fewer wrong claims accepted",
             "sse-observatory": "Approximately 95% lower timer delay",
         });
@@ -103,7 +103,11 @@ describe("numbers inside the exhibits", () => {
         const text = getProject("firebreak")!.evidence.map((e) => e.text).join(" ");
         expect(text).toContain(`On nine runs of three tricky incidents, one agent and the team each got ${agents.right} right.`);
         expect(agents.runs).toBe(9);
-        expect(measurements.find((m) => m.projectId === "firebreak")!.context).toContain(`Each got ${agents.right} right`);
+        const m = measurements.find((x) => x.projectId === "firebreak")!;
+        expect(m.context).toContain(`Each got ${agents.right} right`);
+        // The number it loses on is said wherever the number it wins on is drawn.
+        expect(text).toContain("the team got 4 and one agent got 1");
+        for (const t of [m.what, m.context, getProject("firebreak")!.headline!.label]) expect(t).toMatch(/1 of 4|4 to 1|one agent got 1/);
     });
 
     it("agree with the measurement they explain", () => {
@@ -126,7 +130,7 @@ describe("numbers inside the exhibits", () => {
     it("describe the same CampusSync data everywhere", () => {
         const sync = measurements.find((m) => m.projectId === "campussync")!;
         const record = getRecord("campus-credential-lookup-json-scan-benchmark")!;
-        for (const text of [sync.context, getProject("campussync")!.headline!.label, record.kind === "investigation" ? record.method : ""]) {
+        for (const text of [sync.context, record.kind === "investigation" ? record.method : ""]) {
             expect(text).toMatch(/280,000 credentials/);
             expect(text).toMatch(/about (a|one) million certificates/);
         }

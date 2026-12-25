@@ -181,7 +181,7 @@ export const projects: Project[] = [
         status: "finished",
         headline: {
             value: "8.7k vs 86k",
-            label: "median tokens per incident, one agent against a team of six, on the same nine runs. Each got 8 right; on harder incidents the team did better",
+            label: "median tokens per incident, one agent against a team of six. Each got 8 of 9 runs right. On incidents modelled on real outages, the agent got 1 of 4 and the team got 4",
         },
         origin: "Personal project",
         period: "Nov 2026 – Dec 2026",
@@ -200,7 +200,14 @@ export const projects: Project[] = [
                 ],
             },
             {
-                text: "I killed the worker 200 times, half during investigations and half during fixes. Every run ended the same as if I hadn't, and no fix was lost or repeated. These used recorded model answers and a stand-in for the live app.",
+                text: "On the first five incidents I built, one agent got all 25 runs right. When I ran them again a month later, it got 11 of 15. With notes from past incidents it got them all, but those notes came from the same incidents.",
+                links: [
+                    { label: "The first run", source: "evals/reports/20261125T2252Z-m2.md" },
+                    { label: "The rerun", source: "evals/reports/20261222T2054Z-gym-v0-memory-exp7.md" },
+                ],
+            },
+            {
+                text: "I killed the worker 200 times, half during investigations and half during fixes. Every run ended the same as if I hadn't, and no fix was lost or repeated. An earlier try with different timing left a gap in the log on 2 of 100 kills. I fixed that, and the same 100 now pass. These used recorded model answers and a stand-in for the live app.",
                 links: [
                     { label: "Kills while investigating", source: "evals/chaos/20261225T0640Z-kills-seed20261128.jsonl" },
                     { label: "Kills while fixing", source: "evals/chaos/20261225T0640Z-remediation-kills-seed20261128.jsonl" },
@@ -570,7 +577,7 @@ export const projects: Project[] = [
         tier: "flagship",
         tagline: "Anyone can fake a certificate PDF. CampusSync turns a faculty-approved one into a signed credential that anyone can check.",
         status: "prototype",
-        headline: { value: "1,172 → 0.2 ms", label: "credential lookup among 280,000 credentials, in a test database that also holds about one million certificates (PostgreSQL 17, 8 clients at once, median of 3 rounds)" },
+        headline: { value: "Change one letter", label: "of a signed certificate, and the check fails. Try it on the one below." },
         origin: "Personal project",
         period: "Sep 2025 – Oct 2026",
         problem: "Certificates are usually checked by hand, so a recruiter has no quick way to know whether the one in front of them is real.",
