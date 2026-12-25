@@ -60,9 +60,7 @@ describe("projects", () => {
     it("Fuze no longer describes the deleted two-stage pipeline or a paused backend as current", () => {
         const text = JSON.stringify(getProject("fuze")) + JSON.stringify(deployments.find((d) => d.repo === "Fuze"));
         for (const stale of [/paused/i, /shadow mode (currently )?returns/i, /behind feature flags/i, /backend offline/i, /gaps\.md/i]) expect(text).not.toMatch(stale);
-        // records that describe the deleted stack must say they were superseded
-        expect(getRecord("ml-rewrite-rejected-then-two-stage-reintroduced")?.status).toBe("superseded");
-        expect(getRecord("golden-gate-measures-what")?.result).toMatch(/later deleted along with the stack they guarded \(4446a9a/);
+        expect(getRecord("golden-gate-measures-what")?.result).toMatch(/I deleted the old stack/);
     });
 
     it("every alsoBuilt entry names a project that is not also a full page", () => {

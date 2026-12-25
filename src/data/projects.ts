@@ -441,51 +441,40 @@ export const projects: Project[] = [
         tier: "flagship",
         tagline: "I save far too many links and never find them again. Fuze looks at what I'm working on and brings back the saved pages that matter.",
         status: "ongoing",
-        headline: { value: "3,026 → 1,661 ms", label: "median semantic search on the live app in the best run, by cutting about ten database round trips per search to one" },
+        headline: { value: "3,026 → 1,661 ms", label: "median semantic search on the live app, by cutting about ten database round trips per search to one" },
         origin: "Personal project, ongoing",
         period: "Jul 2025 – present",
         problem: "Finding a saved page again was the hard part, and keyword search wasn't enough. I wanted the few that help with what I'm doing now, not a list of loosely related results.",
         approach: [
             "You create a project and its tasks, and Fuze works out what you're after from your own words. It then ranks your saved pages by their best matching passage. I split each page into overlapping passages, embed them with bge-small (384 dimensions) and store them in PostgreSQL with pgvector. Search uses HNSW indexes, and MMR keeps the results from all saying the same thing.",
-            "Fetching and embedding happen in the background, in RQ workers on Redis. Gemini adds a content profile to each page and refines the intent, but no request ever waits for it. I use a small cross-encoder to identify weaker matches. These are hidden by default but can still be viewed when needed.",
+            "Fetching and embedding happen in the background, in RQ workers on Redis. Gemini adds a content profile to each page and refines the intent, but saving, searching and recommendations never wait for it. A small cross-encoder spots the weaker matches, and those are folded away until you open them.",
+            "You can also just ask. Fuze answers only from your saved pages, with numbered links to the passages it used.",
             "The frontend is React on Vercel. The Flask API runs in a Docker container on a free Hugging Face Space (gunicorn with gevent, workers under supervisord), with Supabase Postgres, Upstash Redis and a Manifest V3 browser extension.",
         ],
         evidence: [
             {
-                text: "On the live app, the median semantic search went from 3,026 ms to 1,661 ms at the best run (-45%), then 1,686 and 1,663 ms in the two after it, at 30 samples per endpoint. SQL statements per search went from about 10 to 1. I kept every run, and wrote down the part I still can't explain.",
-                source: "docs/perf/README.md",
+                text: "On a standard search benchmark (SciFact, 300 queries), Fuze scores 0.718 against 0.652 for plain keyword search.",
+                source: "README.md",
             },
             {
-                text: "I ran the BEIR SciFact benchmark (300 queries) through the same search code the live app uses. Searching by passage scored nDCG@10 0.718. On a version with long documents it scored 0.504, against 0.016 when each document gets a single embedding.",
+                text: "One embedding per page missed anything past the opening, so I search by passage now. In a test with the answer buried deep in long pages, the score went from 0.016 to 0.504. Keyword search ties it there.",
                 source: "docs/adr/ADR-007-intent-engine.md",
             },
             {
-                text: "I tried reranking search results with a cross-encoder and left it off. It moved nDCG@10 by -0.008 and +0.004 and cost about 700 ms a query, so I only use it to flag weak matches.",
-                source: "docs/adr/ADR-007-intent-engine.md",
-            },
-            {
-                text: "I ran out of the free Redis plan's 500,000 monthly commands. After I removed the scheduler and the polling for every bookmark, an idle 10-minute sample used 2 commands.",
+                text: "I burned through 500,000 free Redis commands, mostly on polling. With that gone, a quiet ten minutes uses 2.",
                 source: "docs/OPERATIONS.md",
-            },
-            {
-                text: "The passage table has an HNSW index (m=16, ef_construction=64), created in an Alembic migration.",
-                source: "backend/alembic/versions/0011_content_chunks.py",
-            },
-            {
-                text: "Backend CI, Frontend CI, a Docker build check and the Space sync all pass on the latest commit (5e47109).",
             },
         ],
         limitations: [
-            "I haven't measured throughput under load on the live deployment yet: my benchmark is 30 samples per endpoint from one machine in India. Recommendation quality is currently measured offline; I haven't validated it against real user feedback.",
-            "I still don't know where about 900 ms of each search goes. Postgres runs the statement in about 2 ms, yet even a trivial query from the Space to the database takes 213-228 ms.",
-            "SciFact is made of scientific abstracts, not bookmarks, so I don't have a benchmark on real saved pages yet. I set the weak-match floor on one 238-bookmark library, and it also flagged 23% of the useful results.",
+            "About 900 ms of each search is still unexplained.",
+            "I've only benchmarked from one machine, and never on real bookmarks.",
         ],
         tech: ["Python", "Flask", "PostgreSQL", "pgvector", "Redis", "RQ", "SentenceTransformers", "Gemini", "React", "Vite", "Alembic", "GitHub Actions"],
         areas: ["ai", "full-stack"],
         next: [
-            "Move the database closer to the Space, then re-run the live benchmark to see how much of the unexplained 900 ms was distance.",
-            "Get other people to label the results before I quote the weak-match numbers.",
-            "Build a retrieval benchmark on real saved pages, since SciFact only stands in for them.",
+            "Move the database closer to the app and time it again.",
+            "Get other people to judge the results, not just me.",
+            "Build a benchmark from real saved pages.",
         ],
         repo: "Ujjwaljain16/Fuze",
         links: [

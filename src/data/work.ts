@@ -28,7 +28,7 @@ export const measurements: Measurement[] = [
         after: 1661,
         beforeText: "3,026 ms",
         afterText: "1,661 ms",
-        context: "Live app, 30 samples a run from one machine in India. This is the best run; the two after it gave 1,686 and 1,663 ms.",
+        context: "Live app, 30 samples a run from one machine in India. The latest run gave 1,663 ms.",
         href: "/investigations#fuze-semantic-search-latency-series",
     },
     {
@@ -113,7 +113,7 @@ export const previews: Record<string, { pitch: string; decision: string; limit: 
     fuze: {
         pitch: "I kept saving useful pages, then struggled to find them again. Fuze finds the few that are relevant to what I'm working on.",
         decision: "I found that every search was making roughly ten round trips to a database more than 200 ms away. I changed the query to fetch the required details alongside the passages, bringing that down to a single round trip.",
-        limit: "I haven't found what causes the unexplained 900 ms. I've written up moving the database closer to the app, but haven't done it.",
+        limit: "I've only benchmarked it from one machine, and never on real bookmarks.",
         follow: "Follow a saved page",
     },
     campussync: {

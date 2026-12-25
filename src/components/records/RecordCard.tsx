@@ -1,53 +1,16 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ArrowRight, ChevronDown, FileText, GitCommit, GitPullRequest, Link2 } from "lucide-react";
-import { cn } from "@/lib/utils";
-import type { EngineeringRecord, EvidenceType } from "@/data/records";
+import type { EngineeringRecord, EvidenceType, RecordStatus } from "@/data/records";
 import { RecordDeepLink } from "@/components/records/RecordDeepLink";
 import { RecordChart } from "@/components/records/RecordChart";
 import { takeaway } from "@/lib/takeaway";
 import { charts } from "@/data/charts";
 
-/**
- * How a record turned out. Colour lives only in the dot, so a long list does not turn into a column of green labels;
- * `className` (coloured text) is kept for the few places that still print the label alone.
- */
-export const OUTCOME: Record<string, { label: string; className: string; dot: string }> = {
-    adopted: { label: "Adopted", className: "text-(--success)", dot: "bg-(--accent-teal)" },
-    partial: { label: "Partial", className: "text-(--warning)", dot: "bg-(--warning)" },
-    superseded: { label: "Superseded", className: "text-(--accent-primary)", dot: "bg-(--accent-primary)" },
-    reverted: { label: "Reverted", className: "text-(--danger)", dot: "bg-(--danger)" },
-    abandoned: { label: "Abandoned", className: "text-(--danger)", dot: "bg-(--danger)" },
-    rejected: { label: "Didn't hold up", className: "text-(--danger)", dot: "bg-(--danger)" },
-    confirmed: { label: "Confirmed", className: "text-(--success)", dot: "bg-(--accent-teal)" },
-    inconclusive: { label: "Not settled", className: "text-(--warning)", dot: "bg-(--warning)" },
-};
+/** Said next to the date when a decision no longer stands. */
+const SINCE: Partial<Record<RecordStatus, string>> = { superseded: "since replaced", reverted: "since undone", abandoned: "since dropped" };
 
-export function outcomeOf(record: EngineeringRecord) {
-    return OUTCOME[record.kind === "decision" ? (record.status ?? "adopted") : (record.verdict ?? "inconclusive")];
-}
-
-/** The outcome as a coloured dot and a neutral mono label. */
-export function OutcomeLabel({ record, className }: { record: EngineeringRecord; className?: string }) {
-    const outcome = outcomeOf(record);
-    return (
-        <span className={cn("inline-flex items-center gap-2 font-mono text-[14px] text-(--text-secondary)", className)}>
-            <span className={cn("h-2 w-2", outcome.dot)} aria-hidden="true" />
-            {outcome.label}
-        </span>
-    );
-}
-
-const EVIDENCE_LABEL: Record<EvidenceType, string> = {
-    commit: "commit",
-    file: "file",
-    pr: "pull request",
-    issue: "issue",
-    doc: "doc",
-    benchmark: "benchmark",
-    test: "test",
-    release: "release",
-};
+export const sinceThen = (record: EngineeringRecord) => (record.kind === "decision" && record.status ? SINCE[record.status] : undefined);
 
 const EVIDENCE_ICON: Partial<Record<EvidenceType, typeof FileText>> = {
     commit: GitCommit,
@@ -69,8 +32,8 @@ function formatDate(iso: string) {
 }
 
 /**
- * One decision or investigation. Closed, it shows what it is about and how it turned out in one line; open, it shows
- * the full record with its evidence. Native <details>, so it works without JavaScript; a link
+ * One decision or investigation. Closed, it shows what it is about in one line; open, it tells the
+ * story and links to the source. Native <details>, so it works without JavaScript; a link
  * to /decisions#id opens it (RecordDeepLink).
  */
 export function RecordCard({ record }: { record: EngineeringRecord }) {
@@ -86,6 +49,7 @@ export function RecordCard({ record }: { record: EngineeringRecord }) {
                             <span>{record.project}</span>
                             <span aria-hidden="true">·</span>
                             <time dateTime={record.date}>{formatDate(record.date)}</time>
+                            {sinceThen(record) && <span>({sinceThen(record)})</span>}
                         </p>
                         <h2 className="text-[16.5px] md:text-[17px] font-semibold leading-snug tracking-[-0.01em] text-foreground">{record.title}</h2>
                         <p className="text-[14.5px] leading-relaxed text-(--text-secondary) line-clamp-2 group-open/record:hidden">
@@ -93,7 +57,6 @@ export function RecordCard({ record }: { record: EngineeringRecord }) {
                         </p>
                     </div>
                     <div className="flex shrink-0 items-center gap-3 pt-0.5 sm:flex-col sm:items-end sm:gap-2">
-                        <OutcomeLabel record={record} />
                         <ChevronDown
                             className="h-4 w-4 text-(--text-muted) transition-transform group-open/record:rotate-180"
                             aria-hidden="true"
@@ -104,10 +67,12 @@ export function RecordCard({ record }: { record: EngineeringRecord }) {
                 <div className="record-body">
                     {record.kind === "decision" ? (
                         <>
-                            <Field label="Context">{record.context}</Field>
-                            <Field label="Decision">{record.decision}</Field>
+                            <div className="record-story">
+                                <p>{record.context}</p>
+                                <p>{record.decision}</p>
+                            </div>
                             {record.alternatives && record.alternatives.length > 0 && (
-                                <Field label="Alternatives">
+                                <Field label="What else I considered">
                                     <ul className="space-y-3">
                                         {record.alternatives.map((a) => (
                                             <li key={a.option}>
@@ -121,18 +86,17 @@ export function RecordCard({ record }: { record: EngineeringRecord }) {
                         </>
                     ) : (
                         <>
-                            <Field label="Question">{record.question}</Field>
-                            <Field label="Method">{record.method}</Field>
-                            <Field label="Result">{record.result}</Field>
+                            <div className="record-story">
+                                <p className="is-question">{record.question}</p>
+                                <p>{record.method}</p>
+                                <p>{record.result}</p>
+                            </div>
                             {record.numbers && record.numbers.length > 0 && (
-                                <Field label="Numbers">
+                                <Field label="The numbers">
                                     <dl className="record-numbers">
                                         {record.numbers.map((n) => (
                                             <div key={n.label}>
-                                                <dt>
-                                                    {n.label}
-                                                    <span className="mt-0.5 block font-mono text-[14px] text-(--text-muted) break-all">{n.source}</span>
-                                                </dt>
+                                                <dt>{n.label}</dt>
                                                 <dd>{n.value}</dd>
                                             </div>
                                         ))}
@@ -152,26 +116,20 @@ export function RecordCard({ record }: { record: EngineeringRecord }) {
                         </Field>
                     )}
 
-                    <Field label="Evidence">
-                        <ul className="space-y-3.5">
+                    <Field label="In the code">
+                        <ul className="flex flex-wrap gap-2.5">
                             {record.evidence.map((e) => {
                                 const Icon = EVIDENCE_ICON[e.type] ?? FileText;
                                 return (
-                                    <li key={`${e.type}-${e.label}-${e.note.slice(0, 20)}`} className="space-y-1.5">
-                                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                                            <span className="font-mono text-[14px] text-(--text-muted)">
-                                                {EVIDENCE_LABEL[e.type]}
-                                            </span>
-                                            {e.href ? (
-                                                <a href={e.href} target="_blank" rel="noopener noreferrer" className="source-chip">
-                                                    <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                                                    <span className="min-w-0 break-all">{e.label}</span>
-                                                </a>
-                                            ) : (
-                                                <span className="font-mono text-[14px] text-foreground break-all">{e.label}</span>
-                                            )}
-                                        </div>
-                                        <p className="text-[14px] leading-relaxed">{e.note}</p>
+                                    <li key={`${e.type}-${e.label}-${e.note.slice(0, 20)}`}>
+                                        {e.href ? (
+                                            <a href={e.href} target="_blank" rel="noopener noreferrer" className="source-chip" title={e.note}>
+                                                <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                                <span className="min-w-0 break-all">{e.label.split("@")[0]}</span>
+                                            </a>
+                                        ) : (
+                                            <span className="font-mono text-[14px] break-all">{e.label}</span>
+                                        )}
                                     </li>
                                 );
                             })}
@@ -189,7 +147,7 @@ export function RecordCard({ record }: { record: EngineeringRecord }) {
                         )}
                         <a href={`#${record.id}`} className="inline-flex items-center gap-1.5 hover:text-foreground transition-colors">
                             <Link2 className="w-3.5 h-3.5" aria-hidden="true" />
-                            Link to this record
+                            Link to this
                         </a>
                     </div>
                 </div>

@@ -119,7 +119,7 @@ describe("numbers inside the exhibits", () => {
         const parts = fuzeParts();
         expect(Object.values(parts).reduce((a, b) => a + b)).toBe(fuze.after);
         expect(Math.round(parts.unexplained / 100) * 100).toBe(900);
-        const recorded = getRecord("fuze-semantic-search-latency-series")!.numbers!.find((n) => n.label.startsWith("Best run"))!.value;
+        const recorded = getRecord("fuze-semantic-search-latency-series")!.numbers!.find((n) => n.label.startsWith("Where the time goes"))!.value;
         for (const ms of [fuze.after, fuzeSearch.server, fuzeSearch.statementWait]) expect(recorded).toContain(ms.toLocaleString("en-US"));
     });
 

@@ -44,7 +44,7 @@ export const deployments: Deployment[] = [
         liveUrl: "https://itsfuze.vercel.app",
         status: "active",
         tags: ["fullstack", "ai"],
-        relatedRecordIds: ["verify-against-real-infrastructure", "fuze-semantic-search-latency-series", "fuze-redis-command-budget"],
+        relatedRecordIds: ["fuze-semantic-search-latency-series", "fuze-redis-command-budget"],
     },
     {
         id: "deploy-002",

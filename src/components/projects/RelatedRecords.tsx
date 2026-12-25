@@ -1,11 +1,10 @@
 import Link from "next/link";
-import { OutcomeLabel } from "@/components/records/RecordCard";
 import { takeaway } from "@/lib/takeaway";
 import type { EngineeringRecord } from "@/data/records";
 
 export { takeaway };
 
-/** The decisions and findings that shaped a project, each with its kind, outcome and the one-line result. */
+/** The decisions and findings that shaped a project, each with its kind and the one-line result. */
 export function RelatedRecords({ records }: { records: EngineeringRecord[] }) {
     return (
         <ul className="rows">
@@ -18,8 +17,6 @@ export function RelatedRecords({ records }: { records: EngineeringRecord[] }) {
                         </span>
                         <span className="row-side">
                             {r.kind === "decision" ? "Decision" : "Investigation"}
-                            <br />
-                            <OutcomeLabel record={r} />
                         </span>
                     </Link>
                 </li>

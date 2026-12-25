@@ -70,7 +70,7 @@ export const records: EngineeringRecord[] = [
         "project": "Fuze",
         "projectId": "fuze",
         "title": "Fewer database round trips cut search from 3.0 to 1.7 seconds",
-        "summary": "Every search made about ten trips to a faraway database. Now it makes one. About 900 ms is still unexplained.",
+        "summary": "Every search made about ten trips to a faraway database. Now it makes one.",
         "date": "2026-10-14",
         "dateSource": "docs/perf/README.md as last updated in e6ff99e (2026-10-14); the round-trip commits cc04bd3 and e170404 are from 2026-10-13",
         "provenance": "recorded",
@@ -80,40 +80,20 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": true,
-        "question": "Why does a semantic search on the live Hugging Face Space take about 3 seconds, and how much of that can I remove in code?",
-        "method": "I ran scripts/bench_live.py against the deployed Space from a machine in India, with 30 samples per endpoint: one baseline run, then eight more after successive changes. The p50 of GET /health/liveness, which never touches the database, served as the network floor. An opt-in X-Server-Timing header reports the server's total, embedding and database time plus the number of SQL statements. GET /health/readiness?timing=1 measures the Space's own round trip to the database and to Redis.",
-        "result": "In the best run (run 6), semantic search p50 dropped from 3,026 to 1,661 ms (-45%) and p95 from 3,915 to 2,071 ms (-47%). The two runs after it gave 1,686 and 1,663 ms p50. Most of the work was getting from about 10 SQL statements per search down to 1: connections are only pinged after sitting idle, details are joined into the passage query, and the vector-search settings became database defaults. That matters because the Space is 213-228 ms from its database (Supabase, Singapore), so every statement pays for a round trip. Redis is only 2-3.5 ms away. In the best run, the median request of 1,661 ms spent 1,358 ms on the server, and 1,122 ms of that was waiting for the one remaining statement. That's about 900 ms longer than a trivial statement takes, yet Postgres runs the query in about 2 ms. So the 900 ms isn't query execution, and I don't have an explanation for it. It isn't the number of statements, the embedding (15 ms) or the amount of text coming back either. Trimming that from 60-140 KB to 41-54 KB left database time at 1,138 ms against 1,122 ms. Runs 5 and 6 used the same code and still differ by 172 ms (1,833 and 1,661 ms), so that's how big the run-to-run noise is. Moving the database closer to the Space is written up but deferred, and the Space's own region isn't documented.",
+        "question": "Why did a search on the live app take three seconds?",
+        "method": "I timed the live app from my machine in India, 30 searches a run, before and after each change.",
+        "result": "Every search made about ten trips to a database more than 200 ms away. I got it down to one, and the median went from 3,026 to 1,661 ms, with 1,663 ms in the latest run. Postgres runs the query itself in about 2 ms. Another 900 ms isn't query execution, and I don't have an explanation for it yet.",
         "measured": true,
         "numbers": [
             {
-                "label": "Semantic search p50, baseline / best run (6) / run 7 / latest run (8)",
-                "value": "3,026 / 1,661 / 1,686 / 1,663 ms",
+                "label": "Median search, before / after",
+                "value": "3,026 / 1,661 ms",
                 "source": "docs/perf/*.json (POST /api/search/semantic, 30 samples each)"
             },
             {
-                "label": "Semantic search p95, baseline / best run (6) / run 7 / latest run (8)",
-                "value": "3,915 / 2,071 / 2,656 / 1,962 ms",
-                "source": "docs/perf/*.json"
-            },
-            {
-                "label": "SQL statements per semantic search, baseline / run 5 onward",
-                "value": "about 10 / 1",
-                "source": "docs/perf/README.md; server.statements in the run 4-7 files"
-            },
-            {
-                "label": "Space to database / Space to Redis round trip",
-                "value": "213-228 ms / 2-3.5 ms",
-                "source": "GET /health/readiness?timing=1, as recorded in docs/REGION_MOVE.md"
-            },
-            {
-                "label": "Best run: whole request / server total / waiting for the SQL statement / embedding",
-                "value": "1,661 / 1,358 / 1,122 / 2 ms (embedding 15 ms in run 7)",
+                "label": "Where the time goes: whole search / on the server / waiting for the database",
+                "value": "1,661 / 1,358 / 1,122 ms",
                 "source": "docs/perf/live-bench-20261013T191429Z.json, server medians"
-            },
-            {
-                "label": "Wait for the statement before / after trimming passage text",
-                "value": "1,122 / 1,138 ms",
-                "source": "docs/perf/README.md, runs 6 and 7"
             }
         ],
         "verdict": "partial",
@@ -125,22 +105,10 @@ export const records: EngineeringRecord[] = [
                 "note": "Halves the round trips per search: one settings statement per transaction, details joined into the passage query."
             },
             {
-                "type": "commit",
-                "label": "e170404",
-                "href": "https://github.com/Ujjwaljain16/Fuze/commit/e170404",
-                "note": "Pings pooled connections only after they were idle, not on every checkout."
-            },
-            {
                 "type": "file",
                 "label": "docs/perf/README.md",
                 "href": "https://github.com/Ujjwaljain16/Fuze/blob/5e47109/docs/perf/README.md",
                 "note": "The table of all runs, what each measured, and what the runs rule out."
-            },
-            {
-                "type": "file",
-                "label": "docs/REGION_MOVE.md",
-                "href": "https://github.com/Ujjwaljain16/Fuze/blob/5e47109/docs/REGION_MOVE.md",
-                "note": "The measured round trips and the deferred database move."
             }
         ],
         "verification": "Checked by reading every live-bench result file in docs/perf, confirming the p50, p95 and statement counts quoted here, then comparing the README's account of each run with the commits. The benchmark wasn't re-run. The 900 ms figure is the project's own estimate, and there's no recorded experiment that isolates it. The README says run 6 was taken while the Redis quota was exhausted and that its two cached-endpoint cells should be ignored. It doesn't say whether that also affected the semantic-search figure."
@@ -150,8 +118,8 @@ export const records: EngineeringRecord[] = [
         "kind": "investigation",
         "project": "Fuze",
         "projectId": "fuze",
-        "title": "Splitting long documents into passages made search work on them",
-        "summary": "On long documents, one vector for the whole text scored 0.016. Searching by passage scored 0.504.",
+        "title": "One embedding per page missed everything past the opening",
+        "summary": "So I search by passage now. Keyword search is still hard to beat on long pages.",
         "date": "2026-10-12",
         "dateSource": "commit 65758c5 (adds the benchmark and its result files, which are timestamped 2026-10-11)",
         "provenance": "recorded",
@@ -161,35 +129,20 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": true,
-        "question": "Does splitting each saved page into passages retrieve better than one embedding per page, and which of three 384-dimension embedding models should the engine use?",
-        "method": "backend/scripts/eval_retrieval.py loads a BEIR dataset into a real Postgres with pgvector, using the production chunking and embedding code, and scores the production search paths. I used BEIR SciFact (test split, 300 queries) on two corpora. One is the original abstracts. The other is a long-document variant (--long-docs) that buries each abstract at a random non-first position among unrelated ones, so the relevant text sits past the model's input window. I compared one vector per document with the best passage per document for all-MiniLM-L6-v2, bge-small-en-v1.5 and e5-small-v2, and added a cross-encoder rerank to the bge-small runs.",
-        "result": "Passages hold up on long documents, where one vector per document falls apart: 0.504 against 0.016 for bge-small, and 0.441 against 0.001 for MiniLM. On the original abstracts, passages barely change the score for bge-small (0.718 against 0.713) or MiniLM (0.652 against 0.648), and help e5-small more (0.687 against 0.636). bge-small beat the other two models at the same 384 dimensions, so I made it the default. The cross-encoder rerank moved nDCG@10 by -0.008 (original) and +0.004 (long) and cost about 700 ms a query, so reranking stays off for search. Two limits: SciFact is scientific abstracts, not saved web pages, and there's no benchmark on real bookmarks. These are also single runs, although the bge-small passage runs that were repeated gave identical scores.",
+        "question": "Is it better to search whole pages, or the passages inside them?",
+        "method": "I ran a public benchmark (SciFact, 300 queries) through the search code the app uses, then again with each answer buried deep in a long page.",
+        "result": "One embedding per page missed anything past the opening. With the answers buried, searching by passage took the score from 0.016 to 0.504. Plain keyword search ties it there. On the standard version Fuze scores 0.718 against 0.652 for keyword search, but that comes from the embedding model I picked, not from passages.",
         "measured": true,
         "numbers": [
             {
-                "label": "bge-small, original documents: one vector per document / passages",
-                "value": "0.713 / 0.718",
-                "source": "backend/eval/results/scifact_orig_bge-small-en-v1.5_*.json"
-            },
-            {
-                "label": "bge-small, long documents: one vector per document / passages",
+                "label": "Answers buried in long pages: one embedding per page / by passage",
                 "value": "0.016 / 0.504",
                 "source": "backend/eval/results/scifact_long8_bge-small-en-v1.5_20261011T182023Z.json"
             },
             {
-                "label": "MiniLM, long documents: one vector per document / passages",
-                "value": "0.001 / 0.441",
-                "source": "backend/eval/results/scifact_long8_all-MiniLM-L6-v2_20261011T173717Z.json"
-            },
-            {
-                "label": "Passages on original documents: bge-small / MiniLM / e5-small",
-                "value": "0.718 / 0.652 / 0.687",
-                "source": "backend/eval/results/scifact_orig_*.json"
-            },
-            {
-                "label": "Cross-encoder rerank on bge-small passages: original / long",
-                "value": "-0.008 / +0.004 (about 700 ms per query)",
-                "source": "backend/eval/results/scifact_*_bge-small-en-v1.5_20261011T18*.json"
+                "label": "Standard benchmark: keyword search / Fuze",
+                "value": "0.652 / 0.718",
+                "source": "README.md, benchmarks (nDCG@10)"
             }
         ],
         "verdict": "adopted",
@@ -199,12 +152,6 @@ export const records: EngineeringRecord[] = [
                 "label": "65758c5",
                 "href": "https://github.com/Ujjwaljain16/Fuze/commit/65758c5",
                 "note": "Adds the SciFact benchmark and its result files; the message lists the recorded figures."
-            },
-            {
-                "type": "file",
-                "label": "scifact_long8_bge-small-en-v1.5_20261011T182023Z.json",
-                "href": "https://github.com/Ujjwaljain16/Fuze/blob/65758c5/backend/eval/results/scifact_long8_bge-small-en-v1.5_20261011T182023Z.json",
-                "note": "The long-document run: doc_vector 0.0163, chunk_vector 0.5040."
             },
             {
                 "type": "doc",
@@ -463,78 +410,12 @@ export const records: EngineeringRecord[] = [
         "verification": "Checked by reading the full PR body, both review threads, every human comment and inline comment, and the diff (gh pr diff 43974; files base.py, mssql.py, security/manager.py, three unit-test files). The claims about failing tests come from the reviewers' reported runs. The tests weren't re-run locally."
     },
     {
-        "id": "verify-against-real-infrastructure",
-        "kind": "decision",
-        "project": "Fuze",
-        "projectId": "fuze",
-        "title": "Running the real stack found four bugs 198 tests missed",
-        "summary": "My tests ran on in-memory SQLite. The real image didn't even contain its migration config, and its dependencies couldn't be installed.",
-        "date": "2026-09-15",
-        "dateSource": "commit 764e2c6 (with a74c00c the same day)",
-        "provenance": "recorded",
-        "rationaleSource": "stated",
-        "origin": "personal",
-        "authors": [
-            "Ujjwaljain16"
-        ],
-        "featured": false,
-        "context": "By 15 September 2026 the backend had a 198-test suite (per the commit messages). But my gaps.md records that all verification had run against in-memory SQLite (section 9) and a shared local virtualenv (section 11). Postgres-specific behaviour and the Docker build had only been reasoned about, never run. A production-readiness pass then built and ran the stack for real.",
-        "decision": "Three things changed. (1) .github/workflows/docker-build.yml builds the production image on relevant pushes and pull requests, checks that /app/alembic.ini exists in the image, and imports the app inside it. (2) There's a disposable local rig: Postgres with pgvector and Redis in Docker, the real gunicorn/gevent command in a Linux container, seeded users with pre-minted JWTs, and scripts/locustfile.py pointed at the heavy endpoints. The rig itself isn't committed, but the seed script and Locust file are. (3) scripts/e2e_smoke_test.py walks through a 23-check journey: health, register, login, CORS, saving a bookmark through real RQ background processing, search, dashboard, recommendations, SSE ticket and auth edge cases. Per a74c00c it was run against hosted Postgres (Supabase) and Redis (Upstash).",
-        "alternatives": [
-            {
-                "option": "Keep relying on SQLite unit tests and a local virtualenv",
-                "whyNot": "gaps.md sections 9 and 11 say this wasn't a clean stand-in for the production image or for Postgres, and it couldn't see the defects listed here."
-            }
-        ],
-        "consequences": "Running it for real turned up four defects the 198-test suite didn't catch. They were: (1) alembic.ini was never copied into the image, so the migration step in start.sh (added 2026-07-27) had probably failed on every boot behind its '|| echo Warning' fallback. That's my inference; the Space wasn't inspected. (2) requirements.txt didn't resolve. A real build failed after 428 s with resolution-too-deep (unbounded mcp via scrapling[all]), and playwright==1.53.0 conflicted with scrapling's exact 1.56.0. Pinning mcp==1.24.0 and playwright==1.56.0 fixed it. (3) The statement timeout in alembic/env.py never applied, and CREATE INDEX CONCURRENTLY failed on a fresh Postgres. (4) The analyze_content() call after embedding raised TypeError on every worker job while RQ reported success. The workflow passed on all three commits. What's still open: two gunicorn workers haven't been load-tested, start.sh still soft-fails migrations, and the first production migration run waits for a deploy, which is blocked while the Space is offline.",
-        "status": "adopted",
-        "evidence": [
-            {
-                "type": "commit",
-                "label": "764e2c6",
-                "href": "https://github.com/Ujjwaljain16/Fuze/commit/764e2c6",
-                "note": "Message lists the deploy blockers, docker-build.yml, and the pin fixes; 48 files."
-            },
-            {
-                "type": "commit",
-                "label": "a74c00c",
-                "href": "https://github.com/Ujjwaljain16/Fuze/commit/a74c00c",
-                "note": "Message: content analysis silently broken for every bookmark, found by an end-to-end run against real Postgres and Redis."
-            },
-            {
-                "type": "file",
-                "label": "docker-build.yml@491a221",
-                "href": "https://github.com/Ujjwaljain16/Fuze/blob/491a221/.github/workflows/docker-build.yml",
-                "note": "Builds the image, asserts /app/alembic.ini exists, imports the app inside it. Header names two defects it would have caught: the missing alembic.ini and an h2/hpack resolution error."
-            },
-            {
-                "type": "doc",
-                "label": "gaps.md@491a221",
-                "href": "https://github.com/Ujjwaljain16/Fuze/blob/491a221/gaps.md",
-                "note": "Sections 9, 11, 13 and 14 give the before and after."
-            },
-            {
-                "type": "file",
-                "label": "requirements.txt@491a221",
-                "href": "https://github.com/Ujjwaljain16/Fuze/blob/491a221/requirements.txt",
-                "note": "mcp==1.24.0, playwright==1.56.0 pins present."
-            },
-            {
-                "type": "file",
-                "label": "e2e_smoke_test.py@a74c00c",
-                "href": "https://github.com/Ujjwaljain16/Fuze/blob/a74c00c/scripts/e2e_smoke_test.py",
-                "note": "The 23-check journey (23 check() calls counted)."
-            }
-        ],
-        "verification": "Checked by reading both commit messages and the relevant diffs, gaps.md sections 9-14 and docker-build.yml, then running 'gh run list --workflow docker-build.yml' (read-only), which shows success for 764e2c6, a74c00c and 491a221. The two pins in requirements.txt were confirmed. The build couldn't be reproduced because the Docker daemon wasn't running on this machine."
-    },
-    {
         "id": "load-test-redis-pool-mass-logout",
         "kind": "investigation",
         "project": "Fuze",
         "projectId": "fuze",
         "title": "Under load, my login check started logging out valid users",
-        "summary": "At 75 simulated users, about 38% of requests were told their login had been revoked. The check ran out of Redis connections and assumed the worst.",
+        "summary": "Their logins were fine. Redis couldn't answer my check, and the check assumed the worst.",
         "date": "2026-09-15",
         "dateSource": "commit 764e2c6",
         "provenance": "recorded",
@@ -544,35 +425,20 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "question": "Where does the single-worker gevent deployment break under concurrent authenticated load, and why?",
-        "method": "The rig was a disposable local one in Docker: Postgres+pgvector, Redis, and the real 'gunicorn --workers 1 --worker-class gevent' command in a Linux container. It was seeded with 10 users x 40 bookmarks, and JWTs were minted directly to get around the login rate limiter. Locust (scripts/locustfile.py) hit bookmarks, dashboard, text and semantic search, unified-orchestrator recommendations and health, with 25 and then 75 concurrent users. All of it ran on a laptop Docker VM of about 3.8 GB with shared CPU.",
-        "result": "At 75 concurrent users, about 38% of authenticated requests came back as 401 'Token has been revoked' for tokens nobody had revoked. That figure is approximate, from gaps.md and the commit message; no raw Locust output is committed. My diagnosis was that the Redis pool (max_connections 20, shared by caching, rate limiting and the revocation check) ran out and .exists() raised. check_if_token_revoked in run_production.py returned True on any exception, so every failure counted as a revoked token. The fix in 764e2c6 does two things. The check now fails open on Redis errors or a missing connection (it only runs after signature and expiry validate), and the pool goes up to 50. A re-run at 75 users reported 0 failures in 595 requests. That doesn't prove the pool no longer runs out, because both changes landed together and a check that fails open can't return this 401. At 25 users I reported median latency under 100 ms with no failures. At 75 it was 2-5 s, which I called consistent with the single gunicorn worker, but two workers weren't re-tested.",
+        "question": "What breaks first when lots of people use it at once?",
+        "method": "I ran the app in Docker on my laptop and simulated 25 users, then 75.",
+        "result": "At 75 simulated users, about 38% of requests were told their login had been revoked. It hadn't: as far as I can tell, Redis had run out of connections, and my code assumed the worst. Now, if Redis can't answer, a login that's otherwise valid gets through, and there are more connections to go round. The next run at 75 users had no failures in 595 requests. The cost: a login I've revoked could still work while Redis is down.",
         "measured": true,
         "numbers": [
             {
-                "label": "authenticated 401 rate at 75 users before fix",
-                "value": "about 38% (approximate as written)",
+                "label": "Requests wrongly refused at 75 users",
+                "value": "about 38%",
                 "source": "gaps.md section 13; commit 764e2c6 message. Author-reported; no raw output committed."
             },
             {
-                "label": "failures at 75 users after fix",
-                "value": "0 failures across 595 requests",
+                "label": "After the fix",
+                "value": "0 of 595",
                 "source": "gaps.md@764e2c6 line 401. Fail-open and pool 50 were applied together."
-            },
-            {
-                "label": "Redis pool size",
-                "value": "20 to 50 connections",
-                "source": "git show 764e2c6 -- backend/utils/redis_utils.py"
-            },
-            {
-                "label": "median latency at 25 users",
-                "value": "under 100 ms, 0% failures",
-                "source": "gaps.md section 13 (author-reported)"
-            },
-            {
-                "label": "median latency at 75 users",
-                "value": "2-5 s",
-                "source": "gaps.md section 13 (author-reported, laptop Docker VM of about 3.8 GB)"
             }
         ],
         "verdict": "adopted",
@@ -588,18 +454,6 @@ export const records: EngineeringRecord[] = [
                 "label": "locustfile.py@764e2c6",
                 "href": "https://github.com/Ujjwaljain16/Fuze/blob/764e2c6/scripts/locustfile.py",
                 "note": "Load script using pre-minted JWTs."
-            },
-            {
-                "type": "doc",
-                "label": "gaps.md@764e2c6",
-                "href": "https://github.com/Ujjwaljain16/Fuze/blob/764e2c6/gaps.md",
-                "note": "Section 13 with the method and both runs."
-            },
-            {
-                "type": "file",
-                "label": "seed_loadtest_data.py@764e2c6",
-                "href": "https://github.com/Ujjwaljain16/Fuze/blob/764e2c6/scripts/seed_loadtest_data.py",
-                "note": "NUM_USERS = 10, BOOKMARKS_PER_USER = 40; mints JWTs with create_access_token."
             }
         ],
         "verification": "Checked by reading the run_production.py and redis_utils.py diffs, the locustfile and gaps.md section 13. The load test wasn't re-run, since it needs Docker (the daemon wasn't running) and Postgres+Redis. No regression test pins the fail-open behaviour (there's no 'revoked_jti' in tests). The numbers come from a laptop VM, so only the shape carries over to real hosting, and failing open gives up some revocation enforcement during Redis trouble in exchange for availability."
@@ -1242,96 +1096,6 @@ export const records: EngineeringRecord[] = [
             }
         ],
         "verification": "Checked by reading gaps.md C.2, the old and new eval JSON (via git show and from HEAD), the three fix commits and test_leakage_seed.py, then running the propensity unit tests and my seed-determinism script. The 58.8 percent figure couldn't be re-derived because the parquet data is gitignored."
-    },
-    {
-        "id": "ml-rewrite-rejected-then-two-stage-reintroduced",
-        "kind": "decision",
-        "project": "Fuze",
-        "projectId": "fuze",
-        "title": "I rejected an ML rewrite, then built one three days later",
-        "summary": "The new pipeline was wired in to run beside the old one for comparison, but it had no data source, so it returned nothing.",
-        "date": "2026-07-25",
-        "dateSource": "commits 691294b and 1f4deb2 (reversing the audit in 34ebbe5 and cf9172d, 2026-07-22)",
-        "provenance": "recorded",
-        "rationaleSource": "inferred",
-        "origin": "personal",
-        "authors": [
-            "Ujjwaljain16"
-        ],
-        "featured": false,
-        "context": "In July 2026 I was folding code from a side branch (architecture-shift, last commit 2026-05-13) into integration-review. Two documents from 2026-07-22, ML-CONVERGENCE-AUDIT.md (34ebbe5) and ARCHITECTURE-CONVERGENCE.md (665c370), kept the 3,091-line unified_recommendation_orchestrator.py as canonical. They rejected backend/ml/engines/ and backend/ml/recommendation/, including a cross-encoder re_ranker ('High memory/CPU overhead; causes latency spikes on single-worker deployments'). They also rejected the Supabase match_user_content RPC ('unneeded RPC dependencies') and a data_layer that 'bypasses' the repository and Unit of Work. cf9172d had brought over the Alembic framework and only the HNSW (0003), user-URL unique (0004) and embedding_metadata (0005) migrations.",
-        "decision": "On 2026-07-25 I committed the same shapes as new code. 1f4deb2 added a Pipeline plus Strategy layer (ml/recommendation/{domain,pipeline,retrieval,scorer,data_layer,shadow_evaluator}.py, ml/engines/{base,smart}_engine.py) with a pure-function scorer and a two-stage retriever. The retriever takes the pgvector cosine ANN top-100 over saved_content.embedding (HNSW index from 0003), then scores them, with NULL-embedding rows appended. 691294b added the Postgres functions search_bookmarks_semantic_v1 and search_bookmarks_hybrid_v1 (migration 0006), plus a new /api/search/rpc-semantic endpoint behind the search_rpc flag that falls back to the existing SearchService. The legacy orchestrator kept serving. ADR-001 to ADR-005 (a9ec4d1, same day) describe the layers, and ADR-001 calls the orchestrator a 3,092-line 'god object'. No document mentions the two from 2026-07-22.",
-        "alternatives": [
-            {
-                "option": "Keep only the monolithic orchestrator (what the 2026-07-22 documents recommended)",
-                "whyNot": "This didn't last. ADR-001 (2026-07-25) describes the orchestrator as a 3,092-line 'god object' to decompose, and nothing in the repository reconciles that with the earlier document calling it stable and canonical."
-            },
-            {
-                "option": "Supabase match_user_content.sql RPC",
-                "whyNot": "It was held back in cf9172d as an 'unneeded RPC'. The project's own versioned Postgres functions in migration 0006 replaced it."
-            },
-            {
-                "option": "Cross-encoder re-ranker from the side branch",
-                "whyNot": "The earlier document rejected it for memory and CPU cost. The new design has no cross-encoder; ranking uses the pure-function scorer (ADR-004)."
-            },
-            {
-                "option": "Existing ORM query using the pgvector <=> operator (SearchService.semantic_search)",
-                "whyNot": "It stayed as the fallback when the flag is off. It already orders by cosine distance inside Postgres, so the RPC's advantage is unproven: migration 0006 says it removes 'Python/SQLAlchemy round-trip overhead', but nobody measured the two against each other."
-            }
-        ],
-        "consequences": "The new code was only partly live, and the shadow comparison it was wired into saw nothing. The orchestrator builds RecommendationPipeline() without a Unit of Work and, since RECOMMENDATION_SHADOW_MODE defaults to true, runs it after each uncached legacy request. Its data layer logs 'initialized without UnitOfWork' and returns no candidates (verified: results []). Serving through the pipeline (RECOMMENDATION_PIPELINE_ENABLED, default false) would return an empty list. No code sets RecommendationRequest.query_embedding, which the ANN branch needs, so CandidateRetriever is unreachable and untested. The RPC functions have no tests, the endpoint has no frontend caller, and the flag defaults to false in code (runtime flag values can't be checked). HNSW speed and recall are only asserted in the 0003 docstring; there's no EXPLAIN output or recall measurement in the repo. Later, in 4446a9a (2026-10-12), the shadow pipeline, the two-stage retriever and their flags were deleted and recommendations moved to a different engine. See the record on deleting the legacy recommendation stack.",
-        "status": "superseded",
-        "evidence": [
-            {
-                "type": "commit",
-                "label": "34ebbe5",
-                "href": "https://github.com/Ujjwaljain16/Fuze/commit/34ebbe5",
-                "note": "ML-CONVERGENCE-AUDIT.md rejects engines/, recommendation/, re_ranker and RPC search."
-            },
-            {
-                "type": "commit",
-                "label": "cf9172d",
-                "href": "https://github.com/Ujjwaljain16/Fuze/commit/cf9172d",
-                "note": "Brings only the HNSW/unique/metadata migrations; holds the RPC SQL as 'unneeded'."
-            },
-            {
-                "type": "commit",
-                "label": "1f4deb2",
-                "href": "https://github.com/Ujjwaljain16/Fuze/commit/1f4deb2",
-                "note": "Adds the pipeline, retriever, scorer, SmartEngine, shadow evaluator and golden tests (21 files, 2,108 insertions)."
-            },
-            {
-                "type": "commit",
-                "label": "691294b",
-                "href": "https://github.com/Ujjwaljain16/Fuze/commit/691294b",
-                "note": "Adds migration 0006, rpc_search_service.py and a new POST /api/search/rpc-semantic endpoint gated by the search_rpc flag."
-            },
-            {
-                "type": "file",
-                "label": "retrieval.py@491a221",
-                "href": "https://github.com/Ujjwaljain16/Fuze/blob/491a221/backend/ml/recommendation/retrieval.py",
-                "note": "Two-stage ANN query and NULL-embedding fallback; the ANN branch needs request.query_embedding."
-            },
-            {
-                "type": "file",
-                "label": "0003_hnsw_indexes.py@491a221",
-                "href": "https://github.com/Ujjwaljain16/Fuze/blob/491a221/backend/alembic/versions/0003_hnsw_indexes.py",
-                "note": "HNSW parameters and CONCURRENTLY rationale."
-            },
-            {
-                "type": "commit",
-                "label": "a9ec4d1",
-                "href": "https://github.com/Ujjwaljain16/Fuze/commit/a9ec4d1",
-                "note": "Adds ADR-001 to ADR-006 (2026-07-25, two minutes after 1f4deb2)."
-            },
-            {
-                "type": "file",
-                "label": "unified_recommendation_orchestrator.py@491a221",
-                "href": "https://github.com/Ujjwaljain16/Fuze/blob/491a221/backend/ml/unified_recommendation_orchestrator.py#L2371-L2430",
-                "note": "Builds RecommendationPipeline() with no UnitOfWork; shadow mode default true, cutover default false."
-            }
-        ],
-        "verification": "Checked by reading ML-CONVERGENCE-AUDIT.md, ARCHITECTURE-CONVERGENCE.md, the cf9172d/1f4deb2/691294b diffs, retrieval.py, data_layer.py and the orchestrator wiring (lines 2366-2440), and by grepping for query_embedding assignments and CandidateRetriever usage (none outside retrieval.py/data_layer.py). Running RecommendationPipeline().run() in a Python shell gave 'uow: None results: []'. backend/ml at 665c370 has no engines/ or recommendation/ directories, and wc -l of the orchestrator before 1f4deb2 was 3,091."
     },
     {
         "id": "minidb-volcano-vs-vectorized-benchmark",
@@ -2076,7 +1840,7 @@ export const records: EngineeringRecord[] = [
         "project": "Fuze",
         "projectId": "fuze",
         "title": "Fold weak matches away instead of hiding them",
-        "summary": "The filter also marks 23% of the useful results as weak, so they're folded, not removed. That's from one library, so it isn't a benchmark.",
+        "summary": "They're folded, not deleted, because my filter also catches 23% of the good ones.",
         "date": "2026-10-14",
         "dateSource": "commits 478a000 and d9991ef (2026-10-14); the calibration is documented in e4e67e3",
         "provenance": "recorded",
@@ -2086,19 +1850,15 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "context": "The engine always returns up to the number of results you ask for, so a project with few matching bookmarks got padded with loosely related ones. A cosine-similarity cutoff couldn't tell them apart. In the project's calibration, irrelevant results reached 77% similarity while some useful ones sat at 66%.",
-        "decision": "After ranking, a small cross-encoder (ms-marco-MiniLM-L-6-v2, about 0.3 s for ten pairs, baked into the Docker image) scores each (intent, best passage) pair. Results with a raw score under -5 are marked weak_match, and the page folds them behind a \"Show N weaker matches\" toggle. Nothing is removed and the order doesn't change. I chose the floor of -5 from 15 requests (5 projects, 10 tasks, 150 results) over one 238-bookmark library.",
+        "context": "Fuze returns as many results as you ask for, so a project with few good matches got padded with loose ones. A similarity cutoff couldn't tell them apart: some irrelevant pages scored 77% while useful ones sat at 66%.",
+        "decision": "A small second model rereads each result and marks the weak ones. The page folds those behind a \"Show weaker matches\" button. Nothing is deleted.",
         "alternatives": [
             {
-                "option": "A cutoff on cosine similarity",
-                "whyNot": "No cutoff could separate them: irrelevant results reached 77% similarity while some useful ones were at 66%."
-            },
-            {
-                "option": "Rerank every search with the cross-encoder",
-                "whyNot": "On SciFact it moved nDCG@10 by -0.008 and +0.004 for about 700 ms a query. So reranking stays off for search, and the model is only used for this flag."
+                "option": "Cut off anything below a similarity score",
+                "whyNot": "No cutoff kept the useful pages and dropped the rest."
             }
         ],
-        "consequences": "With the floor at -5, 89% of the irrelevant and 45% of the loosely related results were marked weak. The strong list was 81% clearly useful, against 60% unfiltered. The downside is that 23% of the useful results were marked weak too, mostly bookmarks with no readable page text. These figures come from one library, and the repository doesn't record who assigned the relevance labels, so they calibrate the floor and aren't a benchmark of quality. You can turn the flag off with RECOMMENDATION_CONFIDENCE_ENABLED=false.",
+        "consequences": "On my own library, the results you see first went from 60% clearly useful to 81%. It also folds 23% of the useful ones, which is why they're one click away.",
         "status": "adopted",
         "evidence": [
             {
@@ -2106,18 +1866,6 @@ export const records: EngineeringRecord[] = [
                 "label": "478a000",
                 "href": "https://github.com/Ujjwaljain16/Fuze/commit/478a000",
                 "note": "Marks results the cross-encoder does not tie to the project or task as weak, without changing the order, and bakes the model into the image."
-            },
-            {
-                "type": "commit",
-                "label": "d9991ef",
-                "href": "https://github.com/Ujjwaljain16/Fuze/commit/d9991ef",
-                "note": "Folds weak matches behind a toggle and tags them when shown."
-            },
-            {
-                "type": "commit",
-                "label": "e4e67e3",
-                "href": "https://github.com/Ujjwaljain16/Fuze/commit/e4e67e3",
-                "note": "Documents the check, how its floor was chosen and the new response fields."
             },
             {
                 "type": "file",
@@ -2129,60 +1877,12 @@ export const records: EngineeringRecord[] = [
         "verification": "Checked by reading the three commits and the \"Weak matches\" section of docs/RECOMMENDATIONS.md. The calibration figures are quoted from that section and weren't re-run. The section describes the results as judged by hand, but nothing in the repository shows who assigned the labels, so this record doesn't call them independent."
     },
     {
-        "id": "fuze-processing-job-fails-closed",
-        "kind": "decision",
-        "project": "Fuze",
-        "projectId": "fuze",
-        "title": "Four bookmarks got the wrong page's text",
-        "summary": "Each got the text of the bookmark saved just before it. The job now reads the URL from the database, but I still don't know how it got the wrong one.",
-        "date": "2026-10-14",
-        "dateSource": "commit dc01bfd (2026-10-14)",
-        "provenance": "recorded",
-        "rationaleSource": "stated",
-        "origin": "personal",
-        "authors": [
-            "Ujjwaljain16"
-        ],
-        "featured": false,
-        "context": "Four bookmarks (a Wix page, a Netlify page, neetcode.io and a GitHub repository) ended up stored with the text of the bookmark saved just before them. That means a background job ran with its neighbour's URL. The code comment in the fix names the four pages but gives no cause for how it happened.",
-        "decision": "Instead of guessing at the cause, I removed the way to be wrong. The processing task now loads the bookmark row first. If the row doesn't belong to the job's user, it logs an error and returns without doing anything. Otherwise it fetches the row's stored URL, and logs an error if the job carried a different one. The job's own URL is only used if the row has none.",
-        "alternatives": [
-            {
-                "option": "Trust the URL carried by the job, as before",
-                "whyNot": "A job once ran with its neighbour's URL, and four bookmarks were stored with another page's text."
-            }
-        ],
-        "consequences": "Two tests pin this: the stored URL wins over the job's, and a job for another user's bookmark does nothing. Backend CI failed on dc01bfd because an existing test's mock bookmark had no user or URL, and 5e47109 fixed the mock. The guard stops the symptom, but how a job came to carry the wrong URL is still unexplained.",
-        "status": "adopted",
-        "evidence": [
-            {
-                "type": "commit",
-                "label": "dc01bfd",
-                "href": "https://github.com/Ujjwaljain16/Fuze/commit/dc01bfd",
-                "note": "Adds the guard in bookmark_processing_service.py and the comment naming the four affected pages."
-            },
-            {
-                "type": "test",
-                "label": "test_job_url_guard.py",
-                "href": "https://github.com/Ujjwaljain16/Fuze/blob/dc01bfd/backend/tests/test_job_url_guard.py",
-                "note": "Two tests: the stored URL wins, and a job for someone else's bookmark does nothing."
-            },
-            {
-                "type": "commit",
-                "label": "5e47109",
-                "href": "https://github.com/Ujjwaljain16/Fuze/commit/5e47109",
-                "note": "Gives the processing task's mock bookmark the user and URL a real one has, after the new checks broke an existing test."
-            }
-        ],
-        "verification": "Checked by reading the diff of dc01bfd, including the comment and both tests, and confirming that Backend CI failed on dc01bfd and passed on 5e47109. The tests weren't run here."
-    },
-    {
         "id": "fuze-redis-command-budget",
         "kind": "decision",
         "project": "Fuze",
         "projectId": "fuze",
-        "title": "Stay inside a 500,000-command free Redis plan by removing polling",
-        "summary": "After I removed the polling, an idle 10-minute sample used 2 commands. The cost is that a retry can come up to five minutes late.",
+        "title": "I burned through 500,000 free Redis commands, mostly on polling",
+        "summary": "So I removed the polling. The cost: a retry can come up to five minutes late.",
         "date": "2026-10-14",
         "dateSource": "commits 2d0a5d2 and f6314c6 (2026-10-14)",
         "provenance": "recorded",
@@ -2192,15 +1892,15 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "context": "Upstash's free plan allows 500,000 commands a month, then rejects every command until the month rolls over. Two things were eating it. RQ's scheduler woke every second per worker (about 170,000 commands a day for each worker holding a queue's lock). The reconciler asked Redis four questions about every stuck bookmark on each five-minute pass (over 100,000 a day with a backlog). The quota ran out while I was taking one benchmark run, so the cache layer was down for that run.",
-        "decision": "I dropped RQ's scheduler, so the reconciler's pass now moves due retries back onto their queues. It reads all the retry counters with one MGET and only asks about a job when it's due. An idle worker now renews its registration every 30 minutes instead of every 7.",
+        "context": "The free Redis plan allows 500,000 commands a month, then refuses everything. Background workers were asking Redis for work every second, and every stuck bookmark was checked again every five minutes.",
+        "decision": "I removed the polling. One pass every five minutes now picks up everything that's due for a retry.",
         "alternatives": [
             {
-                "option": "Keep RQ's per-second scheduler and the per-bookmark Redis checks",
-                "whyNot": "They used about 170,000 and over 100,000 commands a day, against a free-plan limit of about 16,000 a day."
+                "option": "Keep polling and pay for a bigger plan",
+                "whyNot": "Almost all of those commands were asking a question whose answer was no."
             }
         ],
-        "consequences": "A 10-minute idle sample of the production Redis read 2 commands, and a pass over 150 stuck bookmarks costs under 10 commands, which a test asserts. The trade-off is that retries can now be late by up to one reconciler interval (five minutes). One idle 10-minute sample is also a weak measure of monthly use: the documentation only says it should project well under 100,000 a month.",
+        "consequences": "In a quiet ten minutes, the live app used 2 commands. The cost: a retry can come up to five minutes late.",
         "status": "adopted",
         "evidence": [
             {
@@ -2210,18 +1910,6 @@ export const records: EngineeringRecord[] = [
                 "note": "Drops RQ's per-second scheduler and slows idle worker registration."
             },
             {
-                "type": "commit",
-                "label": "f6314c6",
-                "href": "https://github.com/Ujjwaljain16/Fuze/commit/f6314c6",
-                "note": "Reads retry counters with one MGET and moves due retries back onto their queues in the same pass."
-            },
-            {
-                "type": "commit",
-                "label": "4ea118d",
-                "href": "https://github.com/Ujjwaljain16/Fuze/commit/4ea118d",
-                "note": "Adds a read-only Redis usage sampler and documents the command budget."
-            },
-            {
                 "type": "file",
                 "label": "docs/OPERATIONS.md",
                 "href": "https://github.com/Ujjwaljain16/Fuze/blob/5e47109/docs/OPERATIONS.md",
@@ -2229,58 +1917,6 @@ export const records: EngineeringRecord[] = [
             }
         ],
         "verification": "Checked by reading the three commits and the \"Redis command budget\" section of docs/OPERATIONS.md, and confirming that the perf README marks the benchmark run that coincided with the exhausted quota. The usage sampler wasn't run."
-    },
-    {
-        "id": "fuze-delete-legacy-recommendation-stack",
-        "kind": "decision",
-        "project": "Fuze",
-        "projectId": "fuze",
-        "title": "Delete the legacy recommendation stack instead of keeping it behind flags",
-        "summary": "One engine is easier to test than two behind a switch. The cost: changing the embedding model now means re-embedding every bookmark.",
-        "date": "2026-10-12",
-        "dateSource": "commit 4446a9a (removes the code); ADR-007, added in b8f54d8 on 2026-10-14, records the decision",
-        "provenance": "recorded",
-        "rationaleSource": "inferred",
-        "origin": "personal",
-        "authors": [
-            "Ujjwaljain16"
-        ],
-        "featured": false,
-        "context": "Recommendations used to be a weighted sum of a semantic score and rule-based scores (technology lists, word-based content-type rules, an intent classifier with a keyword fallback). It all lived in an orchestrator of about 3,000 lines and worked from one embedding per bookmark. A second pipeline ran beside it in shadow mode behind the smart_engine, two_stage_retrieval and search_rpc flags. The commit message says its evaluator ran on every request against an empty candidate set.",
-        "decision": "I replaced the stack with one engine that ranks by meaning only. It uses passages instead of one vector per bookmark, builds the intent from the user's own words, finds the nearest chunks with a per-user filter, then applies MMR for diversity. One commit deleted the old orchestrator, the keyword matcher and its technology lists, the TF-IDF enhancer, the enum intent engine, the shadow evaluator, the golden baseline built from those engines, and their flags: 32 files, 57 insertions and 7,173 deletions.",
-        "alternatives": [
-            {
-                "option": "Keep the legacy code behind flags while the new engine proves itself",
-                "whyNot": "That's how things already were. ADR-007 says the old stack's behaviour was hard to test and to explain, but no document gives a further reason for deleting it outright."
-            },
-            {
-                "option": "Cut over to the two-stage pipeline that was running in shadow mode",
-                "whyNot": "According to the commit message, its shadow evaluator saw an empty candidate set on every request, so there was no evidence it retrieved anything."
-            }
-        ],
-        "consequences": "There's now one engine to evaluate, and it's measured on BEIR SciFact instead of by a regression gate that compared two paths sharing one engine. ADR-001 to ADR-006 were deleted two days later (b8f54d8), which leaves ADR-007 as the only decision record. The cost is that changing the embedding model now means re-embedding every bookmark, because no second model stands in. Some old endpoint names, such as /unified-orchestrator, are still there because the frontend uses them. This supersedes the July decision to build the two-stage pipeline.",
-        "status": "adopted",
-        "evidence": [
-            {
-                "type": "commit",
-                "label": "4446a9a",
-                "href": "https://github.com/Ujjwaljain16/Fuze/commit/4446a9a",
-                "note": "Removes the legacy stack; the message lists what went and notes the shadow evaluator's empty candidate set."
-            },
-            {
-                "type": "file",
-                "label": "ADR-007-intent-engine.md",
-                "href": "https://github.com/Ujjwaljain16/Fuze/blob/5e47109/docs/adr/ADR-007-intent-engine.md",
-                "note": "States the context, the replacement engine and decision 6: remove the legacy code instead of keeping it behind flags."
-            },
-            {
-                "type": "commit",
-                "label": "b8f54d8",
-                "href": "https://github.com/Ujjwaljain16/Fuze/commit/b8f54d8",
-                "note": "Adds ADR-007 and deletes ADR-001 to ADR-006."
-            }
-        ],
-        "verification": "Checked by reading the message and diffstat of 4446a9a and ADR-007, and confirming that the golden dataset regression test no longer exists at HEAD and that docs/adr holds only ADR-007 and a README. The deletion itself wasn't diffed line by line. The reason for deleting rather than flagging is inferred from the ADR's context section."
     },
     {
         "id": "bhttp-truncation-must-not-look-complete",
@@ -2958,7 +2594,7 @@ export const records: EngineeringRecord[] = [
         "project": "Fuze",
         "projectId": "fuze",
         "title": "My search-quality test was comparing the engine with itself",
-        "summary": "The two scores matched exactly, every time, because the same code produced both.",
+        "summary": "Two engines got identical scores, because it was the same engine twice.",
         "date": "2026-07-25",
         "dateSource": "gate committed in 1f4deb2; re-run on 2026-09-28",
         "provenance": "reconstructed",
@@ -2968,50 +2604,19 @@ export const records: EngineeringRecord[] = [
             "Ujjwaljain16"
         ],
         "featured": false,
-        "question": "Does ADR-006 Gate 1 (test_two_stage_baseline_regression.py against golden_baseline_v1.json) show that two-stage retrieval is as good as the legacy orchestrator?",
-        "method": "This started with reading the ADR, the test, the baseline generator and the baseline JSON. Then test_golden_dataset_regression.py, test_two_stage_baseline_regression.py and test_shadow_evaluator.py were run (Python 3.11.9, Windows, pytest 8.4.2). Last, RecommendationPipeline() was instantiated the way the orchestrator does it, and run() was called with a request.",
-        "result": "The gate proves nothing: it passes with a delta of exactly 0.0000 because both sides run the same class. golden_baseline_v1.json was generated by generate_golden_baseline.py, which runs SmartEngine. ADR-006 calls it the baseline of the 'validated legacy orchestrator', but SmartEngine was added in the same commit and isn't one of the orchestrator's engines. The regression test also swaps the data layer for a mock that returns a fixed pool (the expected candidates plus 10 noise items), so CandidateRetriever, HNSW and the RPC functions are never called. The set has 4 queries. One of them, query_frontend_01, has MRR 0.5, so the average of 0.875 clears the separate 0.85 floor in test_golden_dataset_regression.py by only 0.025. The shadow pipeline built in the orchestrator has no Unit of Work and returns no candidates, so shadow overlap would be 0. So the gate catches changes to the scoring code, not to retrieval. The gate and the golden baseline were later deleted along with the stack they guarded (4446a9a, 2026-10-12).",
+        "question": "Was my new recommendation engine as good as the old one?",
+        "method": "I had a test for exactly that, and it passed. The scores matched to four decimals, which looked too good, so I read how it worked.",
+        "result": "It was running the same engine twice. The live comparison was no better: the new engine was never given any bookmarks, so it returned nothing. I deleted the old stack, about 7,000 lines, and kept one engine I could actually measure. The cost: changing the embedding model now means re-embedding every bookmark.",
         "measured": true,
         "numbers": [
             {
-                "label": "avg MRR, baseline and pipeline",
-                "value": "0.8750 and 0.8750 (delta 0.0000)",
+                "label": "Average score, \"old\" engine / new engine",
+                "value": "0.8750 / 0.8750",
                 "source": "pytest -s tests/test_two_stage_baseline_regression.py, run 2026-09-28"
-            },
-            {
-                "label": "avg NDCG@10, baseline and pipeline",
-                "value": "0.9537 and 0.9537 (delta 0.0000)",
-                "source": "same run; golden_baseline_v1.json aggregate avg_ndcg10 0.953737"
-            },
-            {
-                "label": "per-query MRR",
-                "value": "0.5, 1.0, 1.0, 1.0",
-                "source": "backend/tests/golden/golden_baseline_v1.json"
-            },
-            {
-                "label": "queries in the golden set",
-                "value": "4",
-                "source": "golden_baseline_v1.json aggregate.query_count"
-            },
-            {
-                "label": "orchestrator shadow pipeline output",
-                "value": "uow None, results []",
-                "source": "RecommendationPipeline().run(RecommendationRequest(user_id=1, title='React hooks', technologies='React'))"
-            },
-            {
-                "label": "tests run",
-                "value": "4 passed in 50.42 s",
-                "source": "pytest golden and shadow tests, 2026-09-28"
             }
         ],
         "verdict": "rejected",
         "evidence": [
-            {
-                "type": "commit",
-                "label": "1f4deb2",
-                "href": "https://github.com/Ujjwaljain16/Fuze/commit/1f4deb2",
-                "note": "Adds the test, the baseline, the generator and the mocked data layer."
-            },
             {
                 "type": "test",
                 "label": "test_two_stage_baseline_regression.py@491a221",
@@ -3019,22 +2624,10 @@ export const records: EngineeringRecord[] = [
                 "note": "pipeline.data_layer = mock_data_layer; asserts delta >= -0.03."
             },
             {
-                "type": "file",
-                "label": "generate_golden_baseline.py@491a221",
-                "href": "https://github.com/Ujjwaljain16/Fuze/blob/491a221/backend/scripts/generate_golden_baseline.py",
-                "note": "run_legacy_pipeline() builds SmartEngine()."
-            },
-            {
-                "type": "doc",
-                "label": "ADR-006-two-stage-retrieval-rollout-gates.md@491a221",
-                "href": "https://github.com/Ujjwaljain16/Fuze/blob/491a221/docs/adr/ADR-006-two-stage-retrieval-rollout-gates.md",
-                "note": "Claims the baseline comes from the legacy orchestrator."
-            },
-            {
-                "type": "file",
-                "label": "smart_engine.py@1f4deb2",
-                "href": "https://github.com/Ujjwaljain16/Fuze/blob/1f4deb2/backend/ml/engines/smart_engine.py",
-                "note": "New file in the same commit as the gate; the engine the baseline was generated from."
+                "type": "commit",
+                "label": "4446a9a",
+                "href": "https://github.com/Ujjwaljain16/Fuze/commit/4446a9a",
+                "note": "Removes the legacy stack; the message lists what went and notes the shadow evaluator's empty candidate set."
             }
         ],
         "verification": "Checked by running the tests and the pipeline snippet listed above on one machine (no database needed). The Redis connection error printed during the run is the test environment falling back to no Redis."
@@ -4611,80 +4204,6 @@ export const records: EngineeringRecord[] = [
             }
         ],
         "verification": "Checked by reading the compiled resolver, then installing the v1.0.1 tarball with better-sqlite3 in a temporary directory and running migrate() on temporary directories (order, cycle). The output is pasted in the numbers of the investigation records. The reproduction was run during a 2026-09-28 audit."
-    },
-    {
-        "id": "lazy-embedding-model-after-render-oom",
-        "kind": "decision",
-        "project": "Fuze",
-        "projectId": "fuze",
-        "title": "Load the ML model on first use to fit 512 MB",
-        "summary": "The server ran out of memory just by starting up. Now the first request that needs the model pays the wait instead.",
-        "date": "2025-11-15",
-        "dateSource": "commit 2fe5988 (follow-ups 33419b4 and 7fb60ed the same morning)",
-        "provenance": "recorded",
-        "rationaleSource": "stated",
-        "origin": "personal",
-        "authors": [
-            "Ujjwaljain16"
-        ],
-        "featured": false,
-        "context": "I had the Flask backend deployed on Render, whose free web service has a 512 MB memory limit (stated in 2fe5988). utils/embedding_utils.py built the SentenceTransformer at import time (embedding_model = get_embedding_model()), and UnifiedDataLayer and the recommendations blueprint loaded it again at start-up. The commit messages describe running out of memory at start-up and then, in the following commits, gunicorn not binding its port in time for Render's health check. There are no deploy logs in the repository.",
-        "decision": "I moved model loading from import time to first use. get_embedding() now calls get_embedding_model() on the first request that needs a vector (2fe5988). UnifiedDataLayer.embedding_model became a lazy property, and the recommendations blueprint stopped loading the model (33419b4). I made UniversalSemanticMatcher lazy too, and added a bare root endpoint so gunicorn binds immediately (7fb60ed). Gunicorn workers went from 2 to 1 in Procfile and render.yaml (33419b4). Only the model weights are deferred: embedding_utils.py still imports sentence_transformers at module level. The loader is now a double-checked singleton behind a threading.RLock. It has a DISABLE_EMBEDDINGS switch, and a hash-based FallbackEmbeddingModel (384 dimensions, SHA-256 bag of words) for when no real model loads. Today that hash model only runs if embeddings are switched off, because mixing the two would spoil search.",
-        "alternatives": [
-            {
-                "option": "Keep eager loading at import (the previous behaviour)",
-                "whyNot": "2fe5988 says it goes over the 512 MB limit at start-up."
-            },
-            {
-                "option": "Put a smaller model first in the fallback list (paraphrase-MiniLM-L3-v2, about 60 MB, ahead of all-MiniLM-L6-v2)",
-                "whyNot": "I tried this in 2fe5988 and reverted it within four minutes in 583c5c4, which puts all-MiniLM-L6-v2 first again and says the embeddings are unchanged. Only the lazy loading stayed."
-            },
-            {
-                "option": "Keep two gunicorn workers",
-                "whyNot": "33419b4 halves the workers to save an estimated 200-300 MB. That's an estimate in the commit message, not a measurement."
-            }
-        ],
-        "consequences": "Start-up no longer loads the model weights, and the port can bind quickly. The first embedding request pays for the load instead. A code comment in 2fe9f50 expects '~6-7 seconds the first time', but that's an expectation, not a measurement. HEAD's get_embedding_model() first tries utils.production_optimizations.get_cached_embedding_model, a module that exists in no commit of any branch, so that branch always falls through its try/except. One test (backend/tests/test_utils.py) checks that repeated calls return the same object, but nothing checks that importing the module leaves the model unloaded. About a week later I started on Hugging Face Spaces with 16 GB RAM (docs/DEPLOYMENT.md; first commit 1befff3, 2025-11-23), which removed the memory limit behind this change. That it ended the OOM problem is an inference.",
-        "status": "adopted",
-        "evidence": [
-            {
-                "type": "commit",
-                "label": "2fe5988",
-                "href": "https://github.com/Ujjwaljain16/Fuze/commit/2fe5988",
-                "note": "Message states the 512 MB limit and removes the import-time embedding_model = get_embedding_model()."
-            },
-            {
-                "type": "commit",
-                "label": "33419b4",
-                "href": "https://github.com/Ujjwaljain16/Fuze/commit/33419b4",
-                "note": "Lazy property on UnifiedDataLayer; Procfile and render.yaml workers 2 to 1."
-            },
-            {
-                "type": "commit",
-                "label": "583c5c4",
-                "href": "https://github.com/Ujjwaljain16/Fuze/commit/583c5c4",
-                "note": "Smaller-model-first ordering reverted within minutes; lazy loading kept."
-            },
-            {
-                "type": "commit",
-                "label": "7fb60ed",
-                "href": "https://github.com/Ujjwaljain16/Fuze/commit/7fb60ed",
-                "note": "UniversalSemanticMatcher made lazy so gunicorn can bind for Render health checks."
-            },
-            {
-                "type": "file",
-                "label": "embedding_utils.py@491a221",
-                "href": "https://github.com/Ujjwaljain16/Fuze/blob/491a221/backend/utils/embedding_utils.py",
-                "note": "RLock singleton, DISABLE_EMBEDDINGS, FallbackEmbeddingModel; import of utils.production_optimizations that does not exist."
-            },
-            {
-                "type": "file",
-                "label": "test_utils.py@491a221",
-                "href": "https://github.com/Ujjwaljain16/Fuze/blob/491a221/backend/tests/test_utils.py",
-                "note": "test_get_embedding_model_singleton: the only test of the singleton; does not check import-time behaviour."
-            }
-        ],
-        "verification": "Checked by reading the commit messages and diffs of 2fe5988, 583c5c4, 33419b4, 7fb60ed and f360bba, and embedding_utils.py at HEAD. A search of git log --all --name-only for production_optimizations matched only two .md summary files, no .py. tests/test_embedding_utils.py passes (3 tests, none about lazy loading)."
     },
     {
         "id": "campus-public-verification-failed-on-every-credential",

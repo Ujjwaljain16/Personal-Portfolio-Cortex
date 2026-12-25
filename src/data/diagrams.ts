@@ -63,7 +63,7 @@ export const diagrams: Record<string, Diagram> = {
         caption: "I never run a browser on the server to get a page's text, and a weak match is flagged, never silently dropped.",
         steps: [
             { title: "Save a page", detail: "From the browser extension, which can send the text the browser already rendered, or from a URL.", holds: "A URL or captured page text" },
-            { title: "Acquire the text", detail: "Tries the extension's capture first, then official site APIs, the backend's own fetch, a remote reader and the Wayback Machine, with SSRF and robots.txt checks before any fetch.", holds: "Extracted page content" },
+            { title: "Acquire the text", detail: "Tries the extension's capture first, then official site APIs, the backend's own fetch, a remote reader and the Wayback Machine. It checks the address is safe before any fetch.", holds: "Extracted page content" },
             { title: "RQ workers on Redis", detail: "Split the text into overlapping passages of about 200 words and embed them with bge-small (384 dimensions); Gemini adds a content profile.", holds: "Overlapping passages, each converted into a 384-dimensional embedding" },
             { title: "PostgreSQL with pgvector", detail: "Passages and profiles stored with HNSW indexes; every vector records its embedding model.", holds: "Indexed passages in PostgreSQL" },
             { title: "Retrieve and rank", detail: "Nearest passages for your project and task, diversified with MMR; a cross-encoder flags weak matches.", holds: "Ranked recommendations" },

@@ -30,7 +30,7 @@ export const playbook: Principle[] = [
     {
         title: "I test on the real thing",
         detail: "Mocks can pass while the real app is broken, so I build it, run it and watch.",
-        recordIds: ["verify-against-real-infrastructure", "campusslot-rolling-updates-dropped-requests"],
+        recordIds: ["load-test-redis-pool-mass-logout", "campusslot-rolling-updates-dropped-requests"],
     },
     {
         title: "If my code isn't sure, it says no",
