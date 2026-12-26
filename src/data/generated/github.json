@@ -1,5 +1,5 @@
 {
-    "syncedAt": "2026-12-25T09:46:11.064Z",
+    "syncedAt": "2026-12-26T11:40:35.750Z",
     "merged": [
         {
             "repo": "apache/superset",
@@ -187,6 +187,15 @@
             "repo": "apache/superset",
             "project": "Apache Superset",
             "stars": "76k",
+            "number": 48639,
+            "title": "Send failure emails for reports owned by groups or roles",
+            "url": "https://github.com/apache/superset/pull/48639",
+            "note": "In review"
+        },
+        {
+            "repo": "apache/superset",
+            "project": "Apache Superset",
+            "stars": "76k",
             "number": 48382,
             "title": "Make concurrent user deletes take turns",
             "url": "https://github.com/apache/superset/pull/48382",
@@ -238,7 +247,7 @@
             "archived": false
         },
         "Ujjwaljain16/Fuze": {
-            "committed": "2026-12-25",
+            "committed": "2026-12-26",
             "archived": false
         },
         "Ujjwaljain16/SSE-Observatory": {
