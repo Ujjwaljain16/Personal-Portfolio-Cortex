@@ -1,6 +1,24 @@
 {
-    "syncedAt": "2026-12-27T11:47:40.224Z",
+    "syncedAt": "2026-12-28T14:15:17.152Z",
     "merged": [
+        {
+            "repo": "apache/superset",
+            "project": "Apache Superset",
+            "stars": "76k",
+            "number": 48639,
+            "title": "Send failure emails for reports owned by groups or roles",
+            "url": "https://github.com/apache/superset/pull/48639",
+            "merged": "2026-12-28"
+        },
+        {
+            "repo": "apache/superset",
+            "project": "Apache Superset",
+            "stars": "76k",
+            "number": 48765,
+            "title": "Limit how many engines are cached per connection",
+            "url": "https://github.com/apache/superset/pull/48765",
+            "merged": "2026-12-27"
+        },
         {
             "repo": "apache/superset",
             "project": "Apache Superset",
@@ -187,9 +205,27 @@
             "repo": "apache/superset",
             "project": "Apache Superset",
             "stars": "76k",
-            "number": 48639,
-            "title": "Send failure emails for reports owned by groups or roles",
-            "url": "https://github.com/apache/superset/pull/48639",
+            "number": 48804,
+            "title": "Keep the SQL when a selection is replaced with the same text",
+            "url": "https://github.com/apache/superset/pull/48804",
+            "note": "In review"
+        },
+        {
+            "repo": "apache/superset",
+            "project": "Apache Superset",
+            "stars": "76k",
+            "number": 48775,
+            "title": "Keep the MySQL table when a replace upload fails",
+            "url": "https://github.com/apache/superset/pull/48775",
+            "note": "In review"
+        },
+        {
+            "repo": "apache/superset",
+            "project": "Apache Superset",
+            "stars": "76k",
+            "number": 48766,
+            "title": "Let a database with datasets be renamed",
+            "url": "https://github.com/apache/superset/pull/48766",
             "note": "In review"
         },
         {
@@ -235,7 +271,7 @@
             "archived": false
         },
         "Ujjwaljain16/firebreak": {
-            "committed": "2026-12-25",
+            "committed": "2026-12-27",
             "archived": false
         },
         "Ujjwaljain16/Warrant": {
@@ -247,7 +283,7 @@
             "archived": false
         },
         "Ujjwaljain16/Fuze": {
-            "committed": "2026-12-27",
+            "committed": "2026-12-28",
             "archived": false
         },
         "Ujjwaljain16/SSE-Observatory": {
