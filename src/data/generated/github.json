@@ -1,6 +1,15 @@
 {
-    "syncedAt": "2026-12-28T14:15:17.152Z",
+    "syncedAt": "2026-12-29T13:30:41.404Z",
     "merged": [
+        {
+            "repo": "apache/superset",
+            "project": "Apache Superset",
+            "stars": "76k",
+            "number": 48804,
+            "title": "Keep the SQL when a selection is replaced with the same text",
+            "url": "https://github.com/apache/superset/pull/48804",
+            "merged": "2026-12-29"
+        },
         {
             "repo": "apache/superset",
             "project": "Apache Superset",
@@ -205,10 +214,10 @@
             "repo": "apache/superset",
             "project": "Apache Superset",
             "stars": "76k",
-            "number": 48804,
-            "title": "Keep the SQL when a selection is replaced with the same text",
-            "url": "https://github.com/apache/superset/pull/48804",
-            "note": "In review"
+            "number": 48926,
+            "title": "Respect per-column cell bar, align and color settings",
+            "url": "https://github.com/apache/superset/pull/48926",
+            "note": "Approved, waiting to merge"
         },
         {
             "repo": "apache/superset",
@@ -226,7 +235,7 @@
             "number": 48766,
             "title": "Let a database with datasets be renamed",
             "url": "https://github.com/apache/superset/pull/48766",
-            "note": "In review"
+            "note": "Approved, waiting to merge"
         },
         {
             "repo": "apache/superset",
@@ -258,7 +267,7 @@
         {
             "repo": "seebom-labs/BOMHort",
             "project": "BOMHort",
-            "stars": "99",
+            "stars": "100",
             "number": 700,
             "title": "Walk protobom scoped edges and PACKAGE_OF / OPTIONAL_COMPONENT_OF backward",
             "url": "https://github.com/seebom-labs/BOMHort/pull/700",
