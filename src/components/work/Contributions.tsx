@@ -24,9 +24,9 @@ const tally = (r: Repo) => {
 };
 
 /** Every pull request as one bar, grouped by project. Choosing a bar shows what it was about. */
-export function Contributions({ repos }: { repos: Repo[] }) {
+export function Contributions({ repos, start }: { repos: Repo[]; /** The pull request shown first, by URL. */ start?: string }) {
     const all = repos.flatMap((r) => r.prs.map((p) => ({ ...p, repo: r.name })));
-    const [at, setAt] = useState(Math.min(1, all.length - 1));
+    const [at, setAt] = useState(() => Math.max(0, all.findIndex((p) => p.url === start)));
     const strip = useRef<HTMLDivElement>(null);
     const chosen = all[at];
 

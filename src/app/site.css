@@ -392,8 +392,10 @@ html.dark .exhibit { --pale: color-mix(in oklab, var(--c) 42%, var(--bg-primary)
 .prs { margin-top: clamp(48px, 5vw, 84px); }
 .pr-strip { display: flex; justify-content: space-between; gap: 16px; }
 .pr-group { min-width: 7.6vw; }
+/* Superset keeps growing: its bars narrow instead of running into the next project. */
+.pr-group:first-child { flex: 1 1 0; min-width: 0; }
 .pr-bars { display: flex; gap: 4px; height: clamp(96px, 11vw, 180px); }
-.pr-bars button { flex: none; width: clamp(23px, 1.98vw, 48px); align-self: flex-end; height: 84%; background: var(--accent-primary); cursor: pointer; transition: height var(--transition-base); }
+.pr-bars button { flex: 0 1 clamp(23px, 1.98vw, 48px); min-width: 10px; align-self: flex-end; height: 84%; background: var(--accent-primary); cursor: pointer; transition: height var(--transition-base); }
 .pr-bars button.is-open { background: none; border: 2px solid var(--accent-primary); }
 .pr-bars [aria-checked="true"] { height: 100%; background: var(--text-primary); }
 .pr-bars .is-open[aria-checked="true"] { background: none; border-color: var(--text-primary); }

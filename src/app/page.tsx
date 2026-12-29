@@ -136,7 +136,7 @@ function OpenSource({ posts }: { posts: WritingItem[] }) {
                     </p>
                 </div>
             </div>
-            <Contributions repos={contributions()} />
+            <Contributions repos={contributions()} start={STORY_PR} />
             {story && (
                 <article className="story">
                     <div className="story-text">

@@ -36,6 +36,15 @@ export interface OpenPR {
 
 /** Hand-written summaries and titles for pull requests worth explaining better than their own description does. */
 const CURATED: Record<string, { title?: string; summary: string }> = {
+    "https://github.com/apache/superset/pull/48804": {
+        summary: "In SQL Lab, selecting your query and pasting the same text over it left the editor blank. Now the query stays.",
+    },
+    "https://github.com/apache/superset/pull/48639": {
+        summary: "When a report failed and its only editor was a group or a role, nobody got the failure email. Now the person who made it and the last person to change it do, if they're still in that group.",
+    },
+    "https://github.com/apache/superset/pull/48765": {
+        summary: "With an SSH tunnel or a Trino login, Superset saved a new database engine on every query and never dropped one, so memory kept growing. Now each connection keeps at most 100.",
+    },
     "https://github.com/apache/superset/pull/48373": {
         summary: "On a dataset with its own timezone, \"today\" and \"now\" followed the server's clock. Now its charts follow the dataset's.",
     },
