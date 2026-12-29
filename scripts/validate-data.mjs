@@ -83,8 +83,9 @@ for (const pr of [...mergedPRs, ...openPRs]) {
         else if (pr.merged > today) err(w, `merged date ${pr.merged} is in the future`);
     }
     if (!nonEmpty(pr.title)) err(w, "missing title");
-    // Summaries are generated from pull request text, so they get the checks a hand-written one would not need.
     if (/[\w.+-]+@[\w-]+\.[\w.]+/.test(pr.summary ?? "")) err(w, "summary contains an email address");
+    // A warning, not an error: the daily sync runs these checks and would stop updating the counts.
+    if (pr.merged && !nonEmpty(pr.summary)) warn(w, "merged, but has no hand-written summary yet");
 }
 const mergedDates = mergedPRs.map((p) => p.merged);
 if (mergedDates.join() !== [...mergedDates].sort().reverse().join()) err("openSource", "merged pull requests are not newest first");

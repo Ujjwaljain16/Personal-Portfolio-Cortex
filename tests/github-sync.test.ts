@@ -102,6 +102,11 @@ describe("the generated data as the site uses it", () => {
         expect(orphanedCurated).toEqual([]);
     });
 
+    it("still has the Stop button fix, written up, to open the section on", () => {
+        const stop = mergedPRs.find((p) => p.url === "https://github.com/apache/superset/pull/47541");
+        expect(stop?.summary).toMatch(/Stop/);
+    });
+
     it("lists every open pull request in the Now section, marked approved or in review", () => {
         for (const pr of openPRs) {
             const status = pr.note.includes("Approved") ? "Approved" : "In review";
