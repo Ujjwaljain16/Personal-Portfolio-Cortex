@@ -1,6 +1,15 @@
 {
-    "syncedAt": "2026-12-29T13:30:41.404Z",
+    "syncedAt": "2026-12-30T12:50:14.469Z",
     "merged": [
+        {
+            "repo": "apache/superset",
+            "project": "Apache Superset",
+            "stars": "76k",
+            "number": 48926,
+            "title": "Respect per-column cell bar, align and color settings",
+            "url": "https://github.com/apache/superset/pull/48926",
+            "merged": "2026-12-29"
+        },
         {
             "repo": "apache/superset",
             "project": "Apache Superset",
@@ -214,10 +223,37 @@
             "repo": "apache/superset",
             "project": "Apache Superset",
             "stars": "76k",
-            "number": 48926,
-            "title": "Respect per-column cell bar, align and color settings",
-            "url": "https://github.com/apache/superset/pull/48926",
-            "note": "Approved, waiting to merge"
+            "number": 48958,
+            "title": "Keep dataset catalogs when turning multi-catalog off",
+            "url": "https://github.com/apache/superset/pull/48958",
+            "note": "In review"
+        },
+        {
+            "repo": "apache/superset",
+            "project": "Apache Superset",
+            "stars": "76k",
+            "number": 48941,
+            "title": "don't record report runs as edits of the schedule",
+            "url": "https://github.com/apache/superset/pull/48941",
+            "note": "In review"
+        },
+        {
+            "repo": "apache/superset",
+            "project": "Apache Superset",
+            "stars": "76k",
+            "number": 48940,
+            "title": "Release the metadata connection while a query runs",
+            "url": "https://github.com/apache/superset/pull/48940",
+            "note": "In review"
+        },
+        {
+            "repo": "apache/superset",
+            "project": "Apache Superset",
+            "stars": "76k",
+            "number": 48934,
+            "title": "Warn that deleting a connection deletes its saved queries",
+            "url": "https://github.com/apache/superset/pull/48934",
+            "note": "In review"
         },
         {
             "repo": "apache/superset",
