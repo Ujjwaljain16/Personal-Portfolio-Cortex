@@ -1,6 +1,51 @@
 {
-    "syncedAt": "2026-12-30T12:50:14.469Z",
+    "syncedAt": "2026-12-31T13:05:12.019Z",
     "merged": [
+        {
+            "repo": "apache/superset",
+            "project": "Apache Superset",
+            "stars": "76k",
+            "number": 48934,
+            "title": "Warn that deleting a connection deletes its saved queries",
+            "url": "https://github.com/apache/superset/pull/48934",
+            "merged": "2026-12-31"
+        },
+        {
+            "repo": "apache/superset",
+            "project": "Apache Superset",
+            "stars": "76k",
+            "number": 48958,
+            "title": "Keep dataset catalogs when turning multi-catalog off",
+            "url": "https://github.com/apache/superset/pull/48958",
+            "merged": "2026-12-30"
+        },
+        {
+            "repo": "apache/superset",
+            "project": "Apache Superset",
+            "stars": "76k",
+            "number": 48775,
+            "title": "Keep the MySQL table when a replace upload fails",
+            "url": "https://github.com/apache/superset/pull/48775",
+            "merged": "2026-12-30"
+        },
+        {
+            "repo": "apache/superset",
+            "project": "Apache Superset",
+            "stars": "76k",
+            "number": 48766,
+            "title": "Let a database with datasets be renamed",
+            "url": "https://github.com/apache/superset/pull/48766",
+            "merged": "2026-12-30"
+        },
+        {
+            "repo": "apache/superset",
+            "project": "Apache Superset",
+            "stars": "76k",
+            "number": 48382,
+            "title": "Make concurrent user deletes take turns",
+            "url": "https://github.com/apache/superset/pull/48382",
+            "merged": "2026-12-30"
+        },
         {
             "repo": "apache/superset",
             "project": "Apache Superset",
@@ -223,15 +268,6 @@
             "repo": "apache/superset",
             "project": "Apache Superset",
             "stars": "76k",
-            "number": 48958,
-            "title": "Keep dataset catalogs when turning multi-catalog off",
-            "url": "https://github.com/apache/superset/pull/48958",
-            "note": "In review"
-        },
-        {
-            "repo": "apache/superset",
-            "project": "Apache Superset",
-            "stars": "76k",
             "number": 48941,
             "title": "don't record report runs as edits of the schedule",
             "url": "https://github.com/apache/superset/pull/48941",
@@ -245,42 +281,6 @@
             "title": "Release the metadata connection while a query runs",
             "url": "https://github.com/apache/superset/pull/48940",
             "note": "In review"
-        },
-        {
-            "repo": "apache/superset",
-            "project": "Apache Superset",
-            "stars": "76k",
-            "number": 48934,
-            "title": "Warn that deleting a connection deletes its saved queries",
-            "url": "https://github.com/apache/superset/pull/48934",
-            "note": "In review"
-        },
-        {
-            "repo": "apache/superset",
-            "project": "Apache Superset",
-            "stars": "76k",
-            "number": 48775,
-            "title": "Keep the MySQL table when a replace upload fails",
-            "url": "https://github.com/apache/superset/pull/48775",
-            "note": "In review"
-        },
-        {
-            "repo": "apache/superset",
-            "project": "Apache Superset",
-            "stars": "76k",
-            "number": 48766,
-            "title": "Let a database with datasets be renamed",
-            "url": "https://github.com/apache/superset/pull/48766",
-            "note": "Approved, waiting to merge"
-        },
-        {
-            "repo": "apache/superset",
-            "project": "Apache Superset",
-            "stars": "76k",
-            "number": 48382,
-            "title": "Make concurrent user deletes take turns",
-            "url": "https://github.com/apache/superset/pull/48382",
-            "note": "Approved, waiting to merge"
         },
         {
             "repo": "apache/airavata-custos",
